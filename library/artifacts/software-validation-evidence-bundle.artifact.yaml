@@ -29,6 +29,7 @@ requiredFields:
   - "evidenceItems[].criterionRefs"
   - "evidenceItems[].capturedAt"
   - "provenance"
+evidenceFields: []
 provenanceRequirements:
   - "Record collector identity and execution context."
   - "Record source revision or run identifier for traceability."

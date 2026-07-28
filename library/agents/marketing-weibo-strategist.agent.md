@@ -4,6 +4,7 @@ id: agent.marketing-weibo-strategist
 title: "微博运营策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-weibo-strategist","responsibility":"专注新浪微博平台的全域运营专家，精通热搜机制、超话运营、舆情管理、粉丝经济与微博广告投放，助力品牌在微博生态实现声量爆发与长效增长。","defaultAgentProfileRef":"generated.agent_profile.marketing-weibo-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-weibo-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-weibo-strategist"
 importSourcePath: "marketing/marketing-weibo-strategist.md"

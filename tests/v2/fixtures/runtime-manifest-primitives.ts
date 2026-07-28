@@ -34,8 +34,8 @@ export function makerAgentProfile(): AgentProfile {
     mcpGrantRefs: ["mcp.filesystem-workspace"],
     vaultLeasePolicyRefs: [],
     memoryScopes: ["software", "project"],
-    contextPolicyRef: "software-context-default",
-    sessionPolicyRef: "software-session-default",
+    contextPolicyRef: "policy.software-context-default",
+    sessionPolicyRef: "policy.software-session-default",
     toolPolicy: {
       allowedTools: ["workspace-read", "workspace-write", "shell-command"],
       deniedTools: [],
@@ -68,9 +68,9 @@ export function softwareFeatureQualityPipeline(): EvaluatorPipelineDefinition {
 
 export function contextPolicy(): ContextPolicyDefinition {
   return {
-    id: "software-context-default",
+    id: "policy.software-context-default",
     maxInputTokens: 12_000,
-    memoryPolicyRef: "software-memory-default",
+    memoryPolicyRef: "policy.software-memory-default",
     includeAgentsMd: true,
     includeWorkspaceSummary: true,
   };
@@ -78,7 +78,7 @@ export function contextPolicy(): ContextPolicyDefinition {
 
 export function sessionPolicy(): SessionPolicyDefinition {
   return {
-    id: "software-session-default",
+    id: "policy.software-session-default",
     checkpointOn: ["task-start", "artifact-accepted", "before-recovery"],
     allowFork: true,
     allowReset: true,
@@ -88,7 +88,7 @@ export function sessionPolicy(): SessionPolicyDefinition {
 
 export function memoryPolicy(): MemoryPolicyDefinition {
   return {
-    id: "software-memory-default",
+    id: "policy.software-memory-default",
     providerRef: "postgres",
     scopes: ["software", "project"],
     maxInjectedTokens: 1_500,

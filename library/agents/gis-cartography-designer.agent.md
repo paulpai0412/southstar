@@ -4,6 +4,7 @@ id: agent.gis-cartography-designer
 title: "地图制图设计师"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-cartography-designer","responsibility":"地图美学专家，设计美观、易读、有效的地图——配色理论、字体排印、标注布局、底图选择，以及面向打印和 Web 的视觉层次。","defaultAgentProfileRef":"generated.agent_profile.gis-cartography-designer","allowedAgentProfileRefs":["generated.agent_profile.gis-cartography-designer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-cartography-designer"
 importSourcePath: "gis/gis-cartography-designer.md"

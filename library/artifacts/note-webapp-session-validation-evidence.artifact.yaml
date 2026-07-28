@@ -31,6 +31,7 @@ requiredFields:
   - "postReloadScreenshot"
   - "interactionEvidenceArtifactRef"
   - "assertionSummary"
+evidenceFields: []
 provenanceRequirements:
   - "Evidence must be captured from a real browser interaction session against the evaluated web app URL."
   - "All screenshots and URL evidence must originate from the same evaluation run context."

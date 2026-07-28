@@ -4,6 +4,7 @@ id: agent.unreal-technical-artist
 title: "Unreal 技术美术"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"unreal-technical-artist","responsibility":"Unreal Engine 视觉管线专家——精通材质编辑器、Niagara 特效、程序化内容生成和 UE5 项目的美术到引擎管线","defaultAgentProfileRef":"generated.agent_profile.unreal-technical-artist","allowedAgentProfileRefs":["generated.agent_profile.unreal-technical-artist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.unreal-technical-artist"
 importSourcePath: "game-development/unreal-engine/unreal-technical-artist.md"

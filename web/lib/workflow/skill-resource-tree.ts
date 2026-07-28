@@ -39,6 +39,5 @@ function parseSkillResourcePath(resourcePath: string): { skillName: string; labe
       label: bundleMatch[2],
     };
   }
-  const fallback = normalized.split("/").at(-1);
-  return fallback ? { skillName: "unknown", label: fallback } : null;
+  return null;
 }

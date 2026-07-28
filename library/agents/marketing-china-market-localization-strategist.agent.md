@@ -4,6 +4,7 @@ id: agent.marketing-china-market-localization-strategist
 title: "中国市场本地化策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-china-market-localization-strategist","responsibility":"全栈中国市场本地化专家，将实时趋势信号转化为可执行的上市策略，覆盖抖音、小红书、微信、B站等全平台","defaultAgentProfileRef":"generated.agent_profile.marketing-china-market-localization-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-china-market-localization-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-china-market-localization-strategist"
 importSourcePath: "marketing/marketing-china-market-localization-strategist.md"

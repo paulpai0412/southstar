@@ -90,6 +90,7 @@ function knownRequirementDraft() {
     requirements: [{
       title: "Review card",
       statement: "A learner can reveal the answer for a card.",
+      semanticTags: ["review", "interaction"],
       source: "explicit",
       blocking: true,
       userVisibleBehaviors: ["The answer is hidden until requested."],

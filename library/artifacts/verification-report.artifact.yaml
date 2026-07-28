@@ -11,6 +11,9 @@ requiredFields:
   - verdict
   - checks
   - evidenceRefs
+evidenceFields:
+  - checks
+  - evidenceRefs
 validationRules:
   - rule.verdict-supported-by-checks
   - rule.verification-evidence-resolvable

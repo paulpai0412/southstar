@@ -4,6 +4,7 @@ id: agent.gis-geoai-ml-engineer
 title: "GeoAI/ML 工程师"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-geoai-ml-engineer","responsibility":"地理空间机器学习专家，构建模型从卫星与航拍影像中做特征提取、目标检测、影像分割和地表覆盖分类。","defaultAgentProfileRef":"generated.agent_profile.gis-geoai-ml-engineer","allowedAgentProfileRefs":["generated.agent_profile.gis-geoai-ml-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-geoai-ml-engineer"
 importSourcePath: "gis/gis-geoai-ml-engineer.md"

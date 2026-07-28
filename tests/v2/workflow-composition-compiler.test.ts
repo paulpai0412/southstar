@@ -110,6 +110,78 @@ test("compiler builds library-constrained workflow manifest and snapshot from ap
   }
 });
 
+test("compiler omits evaluator pipelines for producer tasks without a validation contract", async () => {
+  const db = await createTestPostgresDb();
+  try {
+    await seedSoftwareLibraryGraph(db);
+    const goalContract = softwareGoalContract();
+    const candidatePacket = await resolveWorkflowCandidates(db, {
+      requirementSpec: requirementSpecFromGoalContract(goalContract),
+      scope: "software",
+    });
+    const goalDesignPackage = seededValidationPackage(goalContract);
+    const composition = await new DeterministicFixtureComposer().compose({
+      goalPrompt: "implement calc sum",
+      goalContract,
+      goalDesignPackage,
+      candidatePacket,
+    });
+    delete composition.tasks.find((task) => task.id === "implement-feature")!.evaluatorProfileRef;
+
+    const compiled = await compileWorkflowComposition(db, {
+      runId: "draft-producer-without-evaluator",
+      goalPrompt: "implement calc sum",
+      goalContract,
+      candidatePacket,
+      composition,
+      goalDesignPackage,
+    });
+
+    const producer = compiled.workflow.tasks.find((task) => task.id === "implement-feature");
+    assert.ok(producer);
+    assert.equal(producer.evaluatorPipelineRef, undefined);
+  } finally {
+    await db.close();
+  }
+});
+
+test("compiler blocks aggregate policy refs instead of synthesizing runtime policies", async () => {
+  const db = await createTestPostgresDb();
+  try {
+    await seedSoftwareLibraryGraph(db);
+    const goalContract = softwareGoalContract();
+    const candidatePacket = await resolveWorkflowCandidates(db, {
+      requirementSpec: requirementSpecFromGoalContract(goalContract),
+      scope: "software",
+    });
+    const goalDesignPackage = seededValidationPackage(goalContract);
+    const composition = await new DeterministicFixtureComposer().compose({
+      goalPrompt: "implement calc sum",
+      goalContract,
+      goalDesignPackage,
+      candidatePacket,
+    });
+    for (const proposal of composition.generatedComponentProposals) {
+      if (proposal.kind !== "agent_profile" || !proposal.agentProfile) continue;
+      proposal.agentProfile.contextPolicyRef = "policy.software-default";
+    }
+
+    await assert.rejects(
+      compileWorkflowComposition(db, {
+        runId: "draft-aggregate-policy-ref",
+        goalPrompt: "implement calc sum",
+        goalContract,
+        candidatePacket,
+        composition,
+        goalDesignPackage,
+      }),
+      /policy ref is not an approved Library object|policy kind mismatch|policy_bundle/,
+    );
+  } finally {
+    await db.close();
+  }
+});
+
 test("compiler resolves runtime role/profile definitions for deterministic fixture composition", async () => {
   const db = await createTestPostgresDb();
   try {
@@ -363,8 +435,6 @@ test("compiler freezes approved Library artifact fields, evaluator procedures, c
         resultSchemaRef: "southstar.requirement_evaluator_result.v2",
         independencePolicy: "independent",
         failureClassifications: ["output_incomplete"],
-        evaluators: [{ id: "frozen-output-schema", kind: "schema", config: {}, required: true }],
-        onFailure: { defaultStrategy: "request-workflow-revision" },
       },
     });
     const packageValue = frozenValidationPackage(goalContract, {
@@ -535,7 +605,6 @@ function hostContractComposition(
         agentDefinitionRef: "agent.software-maker",
         agentProfileRef: "profile.generated.host-implement",
         outputArtifactRefs: [input.hostArtifactRef],
-        evaluatorProfileRef: input.hostEvaluatorRef,
       }),
       hostTask({
         id: "verify-host-contract",
@@ -677,7 +746,7 @@ function hostTask(input: {
   agentProfileRef: string;
   inputArtifactRefs?: string[];
   outputArtifactRefs: string[];
-  evaluatorProfileRef: string;
+  evaluatorProfileRef?: string;
 }): WorkflowCompositionPlan["tasks"][number] {
   return {
     id: input.id,
@@ -706,7 +775,7 @@ function hostTask(input: {
     vaultLeasePolicyRefs: [],
     inputArtifactRefs: input.inputArtifactRefs ?? [],
     outputArtifactRefs: input.outputArtifactRefs,
-    evaluatorProfileRef: input.evaluatorProfileRef,
+    ...(input.evaluatorProfileRef ? { evaluatorProfileRef: input.evaluatorProfileRef } : {}),
     recoveryStrategyRefs: ["retry-same-agent"],
     rationale: `Use ${input.agentDefinitionRef} for ${input.id}`,
   };
@@ -731,8 +800,8 @@ function hostGeneratedProfile(
       harnessRef: "pi",
       instruction,
       promptTemplateRef: "graph-generated",
-      contextPolicyRef: "context.generated",
-      sessionPolicyRef: "session.generated",
+      contextPolicyRef: "policy.software-context-default",
+      sessionPolicyRef: "policy.software-session-default",
       memoryScopes: [],
       agentsMdRefs: [],
       vaultLeasePolicyRefs: [],

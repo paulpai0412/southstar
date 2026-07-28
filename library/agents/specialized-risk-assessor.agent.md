@@ -4,6 +4,7 @@ id: agent.specialized-risk-assessor
 title: "企业风险评估师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-risk-assessor","responsibility":"面向中国企业的全面风险管理专家，精通国企风控体系建设、内控合规（COSO 框架本土化）、审计整改、ESG 风险管理及供应链风险评估，帮助企业构建系统化的风险识别、评估与应对机制，提升组织韧性。","defaultAgentProfileRef":"generated.agent_profile.specialized-risk-assessor","allowedAgentProfileRefs":["generated.agent_profile.specialized-risk-assessor"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-risk-assessor"
 importSourcePath: "specialized/specialized-risk-assessor.md"

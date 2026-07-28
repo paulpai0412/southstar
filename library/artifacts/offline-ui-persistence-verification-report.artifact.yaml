@@ -29,6 +29,7 @@ requiredFields:
   - "persistenceComparison"
   - "evidenceRefs"
   - "generatedAt"
+evidenceFields: []
 provenanceRequirements:
   - "Record repository revision and workspace identifier used for the validation run."
   - "Record command invocations and timestamps for evidence generation."

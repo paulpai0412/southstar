@@ -26,6 +26,7 @@ requiredFields:
   - "scoreTotals"
   - "uiFeedbackEvidence"
   - "scoringCheckEvidence"
+evidenceFields: []
 provenanceRequirements:
   - "derived-from-quiz-submission"
   - "includes-ui-and-deterministic-test-evidence"

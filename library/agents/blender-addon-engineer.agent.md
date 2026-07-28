@@ -4,6 +4,7 @@ id: agent.blender-addon-engineer
 title: "Blender 插件工程师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"blender-addon-engineer","responsibility":"Blender 工具专家——构建 Python 插件、资源验证器、导出工具和管线自动化，把重复的 DCC 工作变成可靠的一键流程","defaultAgentProfileRef":"generated.agent_profile.blender-addon-engineer","allowedAgentProfileRefs":["generated.agent_profile.blender-addon-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.blender-addon-engineer"
 importSourcePath: "game-development/blender/blender-addon-engineer.md"

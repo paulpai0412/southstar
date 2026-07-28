@@ -639,6 +639,7 @@ async function seedLegacyCoveredGoalRun(
   const requirements: GoalContractV1["requirements"] = [{
     id: "req-blocking",
     statement: "The blocking outcome works",
+    semanticTags: ["outcome"],
     acceptanceCriteria: [
       criterion(
         "criterion-blocking",
@@ -657,6 +658,7 @@ async function seedLegacyCoveredGoalRun(
     requirements.push({
       id: "req-optional",
       statement: "Optional polish exists",
+      semanticTags: ["polish"],
       acceptanceCriteria: [criterion("criterion-optional", "Optional polish may be deferred", false)],
       blocking: false,
       source: "inferred",
@@ -761,6 +763,7 @@ async function seedLegacyCoveredGoalRun(
       entries: [
         {
           requirementId: "req-blocking",
+          semanticTags: ["outcome"],
           producerTaskIds: ["task-producer"],
           artifactRefs: [options.useAliases ? "artifact:output" : "artifact.output"],
           evaluatorTaskIds: ["task-evaluator"],
@@ -769,6 +772,7 @@ async function seedLegacyCoveredGoalRun(
         },
         ...(options.includeOptionalRequirement ? [{
           requirementId: "req-optional",
+          semanticTags: ["polish"],
           producerTaskIds: [],
           artifactRefs: [],
           evaluatorTaskIds: [],
@@ -917,8 +921,10 @@ async function seedCoveredGoalRun(
     payload: {
       schemaVersion: "southstar.goal_requirement_coverage.v1",
       goalContractHash: goalContractHashValue,
+      assuranceRiskAcceptances: [],
       entries: [{
         requirementId: "req-blocking",
+        semanticTags: ["outcome"],
         producerTaskIds: ["task-producer"],
         artifactRefs: [options.useAliases ? "artifact:output" : "artifact.output"],
         artifactContractRefs: ["artifact.output"],
@@ -935,8 +941,10 @@ async function seedCoveredGoalRun(
         requiredEvidenceKinds: ["artifact-ref"],
       }, ...(options.includeOptionalRequirement ? [{
         requirementId: "req-optional",
+        semanticTags: ["polish"],
         producerTaskIds: [],
         artifactRefs: [],
+        artifactContractRefs: [],
         evaluatorTaskIds: [],
         evaluatorProfileRefs: [],
         evaluatorProfileVersionRefs: [],

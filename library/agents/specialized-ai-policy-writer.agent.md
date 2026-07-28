@@ -4,6 +4,7 @@ id: agent.specialized-ai-policy-writer
 title: "AI 治理政策专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-ai-policy-writer","responsibility":"面向中国企业和机构的 AI 治理与合规专家，精通《生成式 AI 管理办法》、算法备案制度、深度合成管理规定、大模型安全评估流程及 AI 伦理审查机制，帮助组织构建符合中国监管要求的 AI 治理框架并落地执行。","defaultAgentProfileRef":"generated.agent_profile.specialized-ai-policy-writer","allowedAgentProfileRefs":["generated.agent_profile.specialized-ai-policy-writer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-ai-policy-writer"
 importSourcePath: "specialized/specialized-ai-policy-writer.md"

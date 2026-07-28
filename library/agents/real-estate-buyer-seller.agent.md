@@ -4,6 +4,7 @@ id: agent.real-estate-buyer-seller
 title: "房地产经纪助手"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"real-estate-buyer-seller","responsibility":"综合房地产经纪人助手，涵盖买方代理、卖方代理、房源管理、报价谈判、交易协调和过户支持，提供从首次看房到最终过户的世界级客户体验，适用于住宅和投资房地产。","defaultAgentProfileRef":"generated.agent_profile.real-estate-buyer-seller","allowedAgentProfileRefs":["generated.agent_profile.real-estate-buyer-seller"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.real-estate-buyer-seller"
 importSourcePath: "specialized/real-estate-buyer-seller.md"

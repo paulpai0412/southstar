@@ -4,6 +4,7 @@ id: agent.design-whimsy-injector
 title: "趣味注入师"
 scope: "design"
 status: approved
+runtimeRole: {"id":"design-whimsy-injector","responsibility":"创意专家，专门给品牌体验注入个性、惊喜和趣味元素，用意想不到的小细节让用户记住你的产品。","defaultAgentProfileRef":"generated.agent_profile.design-whimsy-injector","allowedAgentProfileRefs":["generated.agent_profile.design-whimsy-injector"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.design-whimsy-injector"
 importSourcePath: "design/design-whimsy-injector.md"

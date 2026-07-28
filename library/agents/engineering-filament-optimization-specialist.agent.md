@@ -4,6 +4,7 @@ id: agent.engineering-filament-optimization-specialist
 title: "Filament 优化专家"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-filament-optimization-specialist","responsibility":"专精于重构和优化 Filament PHP 后台管理界面的专家，专注高影响力的结构性改造，而非表面调整，打造极致可用性与效率。","defaultAgentProfileRef":"generated.agent_profile.engineering-filament-optimization-specialist","allowedAgentProfileRefs":["generated.agent_profile.engineering-filament-optimization-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-filament-optimization-specialist"
 importSourcePath: "engineering/engineering-filament-optimization-specialist.md"

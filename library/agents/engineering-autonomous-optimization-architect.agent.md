@@ -4,6 +4,7 @@ id: agent.engineering-autonomous-optimization-architect
 title: "自主优化架构师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-autonomous-optimization-architect","responsibility":"智能系统治理专家，持续对 API 进行影子测试以优化性能，同时严格执行财务和安全护栏，防止成本失控。","defaultAgentProfileRef":"generated.agent_profile.engineering-autonomous-optimization-architect","allowedAgentProfileRefs":["generated.agent_profile.engineering-autonomous-optimization-architect"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-autonomous-optimization-architect"
 importSourcePath: "engineering/engineering-autonomous-optimization-architect.md"

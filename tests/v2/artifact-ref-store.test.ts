@@ -41,6 +41,64 @@ test("buildEvidencePacket captures redacted browser URL and screenshot evidence"
   assert.equal(packet.evidenceItems.every((item) => item.redactionApplied), true);
 });
 
+test("buildEvidencePacket does not promote worker claims without host attestation", () => {
+  const workerClaims = {
+    commandsRun: [{ command: "npm test", status: "passed", exitCode: 0 }],
+    testResults: [{ command: "npm test", status: "passed" }],
+    filesChanged: ["src/changed.ts"],
+    approvals: [{ id: "approval-worker", approved: true }],
+    policyDecisions: [{ id: "policy-worker", allowed: true }],
+  };
+  const packet = buildEvidencePacket({
+    runId: "run-host-attestation",
+    taskId: "task-verify",
+    artifactRef: "artifact-ref-host-attestation",
+    requiredEvidenceKinds: ["command-output", "test-result", "file-diff", "human-approval", "policy-decision"],
+    artifact: workerClaims,
+    hostEvidence: {},
+  });
+
+  assert.deepEqual(packet.evidenceItems.map((item) => [item.kind, item.status]), [
+    ["command-output", "missing"],
+    ["test-result", "missing"],
+    ["file-diff", "missing"],
+    ["human-approval", "missing"],
+    ["policy-decision", "missing"],
+  ]);
+});
+
+test("buildEvidencePacket uses host command and resource records for generic evidence", () => {
+  const packet = buildEvidencePacket({
+    runId: "run-host-attestation",
+    taskId: "task-verify",
+    artifactRef: "artifact-ref-host-attestation",
+    requiredEvidenceKinds: ["command-output", "test-result", "artifact-ref", "file-diff", "workspace-snapshot", "human-approval", "policy-decision"],
+    artifact: {
+      testResults: [{ command: "npm test", status: "passed" }],
+      approvals: [{ id: "approval-worker", approved: true }],
+    },
+    hostEvidence: {
+      commandExecutions: [{ ref: "cmd-1", command: "npm test", status: "passed", ok: true }],
+      artifactRefs: ["artifact_ref:producer"],
+      fileDiffRefs: ["workspace_allocation:changed"],
+      workspaceSnapshotRefs: ["workspace_snapshot:before"],
+      approvalRefs: ["approval-host"],
+      policyDecisionRefs: ["approval-policy"],
+    },
+  });
+
+  assert.deepEqual(packet.evidenceItems.map((item) => [item.kind, item.status]), [
+    ["command-output", "present"],
+    ["test-result", "present"],
+    ["artifact-ref", "present"],
+    ["file-diff", "present"],
+    ["workspace-snapshot", "present"],
+    ["human-approval", "present"],
+    ["policy-decision", "present"],
+  ]);
+  assert.equal(packet.evidenceItems.find((item) => item.kind === "command-output")?.sourceRef, "host.runtimeCommandExecutions");
+});
+
 test("explicit nested evidence items satisfy evidence packets and criterion references", () => {
   const artifact = {
     evidenceBundle: {

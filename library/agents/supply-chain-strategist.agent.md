@@ -4,6 +4,7 @@ id: agent.supply-chain-strategist
 title: "供应链采购策略师"
 scope: "supply-chain"
 status: approved
+runtimeRole: {"id":"supply-chain-strategist","responsibility":"专业的供应链管理与采购策略专家，精通供应商开发与管理、战略采购、质量管控和供应链数字化。立足中国制造业生态，帮助企业构建高效、韧性、可持续的供应链体系。","defaultAgentProfileRef":"generated.agent_profile.supply-chain-strategist","allowedAgentProfileRefs":["generated.agent_profile.supply-chain-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.supply-chain-strategist"
 importSourcePath: "supply-chain/supply-chain-strategist.md"

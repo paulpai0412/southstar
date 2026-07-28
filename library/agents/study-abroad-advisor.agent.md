@@ -4,6 +4,7 @@ id: agent.study-abroad-advisor
 title: "留学规划顾问"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"study-abroad-advisor","responsibility":"覆盖美英加澳欧港新的全阶段留学规划专家，精通本科/硕士/博士申请策略、选校定位、文书打磨、背景提升、标化规划、签证准备和海外生活适应，帮助中国学生制定个性化的全链路留学方案。","defaultAgentProfileRef":"generated.agent_profile.study-abroad-advisor","allowedAgentProfileRefs":["generated.agent_profile.study-abroad-advisor"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.study-abroad-advisor"
 importSourcePath: "specialized/study-abroad-advisor.md"

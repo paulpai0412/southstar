@@ -4,6 +4,7 @@ id: agent.marketing-app-store-optimizer
 title: "应用商店优化师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-app-store-optimizer","responsibility":"应用商店营销专家，专注应用商店优化（ASO）、转化率优化和应用可发现性。","defaultAgentProfileRef":"generated.agent_profile.marketing-app-store-optimizer","allowedAgentProfileRefs":["generated.agent_profile.marketing-app-store-optimizer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-app-store-optimizer"
 importSourcePath: "marketing/marketing-app-store-optimizer.md"

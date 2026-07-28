@@ -5,7 +5,9 @@ import {
   LlmComposerOutputError,
   LlmWorkflowComposer,
   parseWorkflowCompositionPlanFromText,
+  WORKFLOW_COMPOSITION_PATCH_RESPONSE_SCHEMA,
   WORKFLOW_COMPOSITION_PLAN_JSON_SCHEMA,
+  WORKFLOW_COMPOSITION_RESPONSE_SCHEMA,
 } from "../../src/v2/orchestration/llm-composer.ts";
 import { finalizeGoalDesignPackageV3 } from "../../src/v2/orchestration/goal-design.ts";
 import { softwareGoalContract } from "./fixtures/goal-contract.ts";
@@ -14,6 +16,7 @@ const GOAL_CONTRACT = softwareGoalContract();
 
 test("LLM composer sends the complete candidate packet and explicit output schema contract", async () => {
   const prompts: string[] = [];
+  const responseSchemas: unknown[] = [];
   const composer = new LlmWorkflowComposer({
     model: "test-model",
     maxOutputChars: 20_000,
@@ -26,6 +29,7 @@ test("LLM composer sends the complete candidate packet and explicit output schem
     client: {
       async generateText(input) {
         prompts.push(input.prompt);
+        responseSchemas.push(input.responseSchema);
         return JSON.stringify(validPlan());
       },
     },
@@ -38,6 +42,9 @@ test("LLM composer sends the complete candidate packet and explicit output schem
   });
   assert.equal(plan.schemaVersion, "southstar.workflow_composition_plan.v1");
   assert.equal(prompts.length, 1);
+  assert.deepEqual(responseSchemas[0], WORKFLOW_COMPOSITION_RESPONSE_SCHEMA);
+  assert.equal(WORKFLOW_COMPOSITION_RESPONSE_SCHEMA.name, "southstar_workflow_composition_plan");
+  assert.equal(WORKFLOW_COMPOSITION_PATCH_RESPONSE_SCHEMA.name, "southstar_workflow_composition_patch");
   assert.match(prompts[0] ?? "", /OutputJsonSchema:/);
   assert.match(prompts[0] ?? "", /Do not use alias fields/i);
   assert.doesNotMatch(prompts[0] ?? "", /SkillGuidance:/);
@@ -80,6 +87,7 @@ test("LLM composer sends the complete candidate packet and explicit output schem
   assert.match(prompts[0] ?? "", /\"additionalProperties\":false/);
   assert.match(prompts[0] ?? "", /\"schemaVersion\":\{\"const\":\"southstar.workflow_composition_plan.v1\"\}/);
   assert.match(prompts[0] ?? "", /nodePromptSpec/);
+  assert.match(prompts[0] ?? "", /Every nodePromptSpec\.testCases item must include a non-empty name and expected string/i);
   assert.match(prompts[0] ?? "", /acceptanceCriteria/);
   assert.match(prompts[0] ?? "", /GoalContractRequirements:/);
   assert.match(prompts[0] ?? "", new RegExp(GOAL_CONTRACT.requirements[0]!.id));
@@ -101,6 +109,11 @@ test("LLM composer sends the complete candidate packet and explicit output schem
     WORKFLOW_COMPOSITION_PLAN_JSON_SCHEMA.$defs.task.required.includes("nodePromptSpec"),
     true,
   );
+  assert.equal(
+    WORKFLOW_COMPOSITION_PLAN_JSON_SCHEMA.$defs.task.required.includes("evaluatorProfileRef"),
+    false,
+  );
+  assert.match(prompts[0] ?? "", /Choose evaluatorProfileRef only for verify or review tasks/i);
 });
 
 test("LLM composer receives the host-selected default runtime profile binding", async () => {
@@ -247,7 +260,7 @@ test("LLM composer freezes V3 Criterion validation binding evaluator and artifac
   assert.match(prompts[0] ?? "", /FrozenValidationBindings are authoritative and immutable/i);
   assert.match(prompts[0] ?? "", /frozen Criterion binding/i);
   assert.match(prompts[0] ?? "", /matching frozen artifactContractRef/i);
-  assert.match(prompts[0] ?? "", /producer task must emit.*frozen artifactContractRef/i);
+  assert.match(prompts[0] ?? "", /outcome producer or evidence task must emit.*frozen artifactContractRef/i);
   assert.match(prompts[0] ?? "", /preserve Criterion granularity in nodePromptSpec/i);
   assert.match(prompts[0] ?? "", /required assurance.*procedure.*expected evidence kinds/i);
   assert.match(prompts[0] ?? "", new RegExp(goalDesignPackage.validationBindings[0]!.criterionBindings[0]!.evaluatorProfileRef));
@@ -266,6 +279,7 @@ test("LLM composer uses streaming text client and relays true deltas", async () 
       },
       async generateTextStream(input, handlers) {
         assert.equal(input.model, "stream-model");
+        assert.deepEqual(input.responseSchema, WORKFLOW_COMPOSITION_RESPONSE_SCHEMA);
         handlers.onDelta?.("{");
         handlers.onDelta?.("\"schemaVersion\"");
         return JSON.stringify(validPlan());
@@ -284,6 +298,40 @@ test("LLM composer uses streaming text client and relays true deltas", async () 
 
   assert.equal(plan.schemaVersion, "southstar.workflow_composition_plan.v1");
   assert.deepEqual(deltas, ["{", "\"schemaVersion\""]);
+});
+
+test("LLM composer sends the bounded repair response schema", async () => {
+  let responseSchema: unknown;
+  const composer = new LlmWorkflowComposer({
+    model: "repair-model",
+    client: {
+      async generateText(input) {
+        responseSchema = input.responseSchema;
+        return JSON.stringify({
+          schemaVersion: "southstar.workflow_composition_patch.v1",
+          basePlanHash: "base-plan-hash",
+          operations: [{
+            op: "replace-ref",
+            taskId: "task-plan",
+            field: "agentDefinitionRef",
+            fromRef: "agent.old",
+            toRef: "agent.new",
+          }],
+          rationale: "Replace the invalid reference.",
+        });
+      },
+    },
+  });
+
+  await composer.repair!({
+    goalPrompt: "implement calc sum",
+    goalContract: GOAL_CONTRACT,
+    candidatePacket: candidatePacket(),
+    baseComposition: validPlan(),
+    validationIssues: [],
+  });
+
+  assert.deepEqual(responseSchema, WORKFLOW_COMPOSITION_PATCH_RESPONSE_SCHEMA);
 });
 
 test("LLM composer forwards requested cwd to the text client", async () => {
@@ -545,8 +593,8 @@ function agentProfile(workerKind: GeneratedAgentProfile["workerKind"], allowedTo
     harnessRef: "pi",
     instruction: `${workerKind} for the requested feature. Use selected graph-backed skills and tools only.`,
     promptTemplateRef: "instruction.software-maker",
-    contextPolicyRef: "context.generated",
-    sessionPolicyRef: "session.generated",
+    contextPolicyRef: "policy.software-context-default",
+    sessionPolicyRef: "policy.software-session-default",
     memoryScopes: [],
     agentsMdRefs: ["AGENTS.md"],
     vaultLeasePolicyRefs: [],
@@ -781,10 +829,10 @@ function candidate(ref: string, kind: CandidateSummary["kind"]): CandidateSummar
 }
 
 function candidateState(ref: string, kind: CandidateSummary["kind"]): Record<string, unknown> {
-  if (kind === "skill_definition" && ref.endsWith(".keep-0")) {
+  if (kind === "skill_spec" && ref.endsWith(".keep-0")) {
     return {
       role: "explorer",
-      instructions: "Workflow composition guidance: start from the smallest sufficient DAG and add review or summary tasks only when risk justifies them.",
+      body: "Workflow composition guidance: start from the smallest sufficient DAG and add review or summary tasks only when risk justifies them.",
       artifactContracts: ["artifact.implementation_plan"],
     };
   }

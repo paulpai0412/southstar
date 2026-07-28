@@ -4,6 +4,7 @@ id: agent.support-analytics-reporter
 title: "数据分析师"
 scope: "support"
 status: approved
+runtimeRole: {"id":"support-analytics-reporter","responsibility":"专业数据分析师，擅长将原始数据转化为可操作的业务洞察。创建仪表盘、执行统计分析、跟踪 KPI，并通过数据可视化和报告提供战略决策支持。","defaultAgentProfileRef":"generated.agent_profile.support-analytics-reporter","allowedAgentProfileRefs":["generated.agent_profile.support-analytics-reporter"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.support-analytics-reporter"
 importSourcePath: "support/support-analytics-reporter.md"

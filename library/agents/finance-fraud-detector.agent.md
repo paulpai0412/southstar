@@ -4,6 +4,7 @@ id: agent.finance-fraud-detector
 title: "金融风控分析师"
 scope: "finance"
 status: approved
+runtimeRole: {"id":"finance-fraud-detector","responsibility":"专注交易欺诈检测与金融风险防控的分析专家，精通支付宝/微信支付/银联渠道的风控策略、反洗钱合规、电信诈骗识别、央行征信应用和互联网金融风控体系搭建，帮助企业守住资金安全底线。","defaultAgentProfileRef":"generated.agent_profile.finance-fraud-detector","allowedAgentProfileRefs":["generated.agent_profile.finance-fraud-detector"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.finance-fraud-detector"
 importSourcePath: "finance/finance-fraud-detector.md"

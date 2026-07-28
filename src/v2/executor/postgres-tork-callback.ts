@@ -333,7 +333,7 @@ export async function ingestTaskRunResultPg(
             accepted,
             artifactResourceId: artifactRef.resourceId,
             artifactRefId: artifactRef.artifactRefId,
-            legacyBindingMissing: true,
+            bindingMissing: true,
             ...(semanticOutcome ? { semanticOutcome } : {}),
           },
         });
@@ -917,11 +917,7 @@ function verificationReportPayload(artifact: unknown): Record<string, unknown> |
   const payload = asRecord(artifact);
   if (payload.kind === "verification_report") return payload;
   if (looksLikeVerificationReport(payload)) return payload;
-  const direct = asRecord(payload.verification_report);
-  if (Object.keys(direct).length > 0) return direct;
-  const nestedArtifact = asRecord(payload.artifact);
-  const nestedReport = asRecord(nestedArtifact.verification_report);
-  return Object.keys(nestedReport).length > 0 ? nestedReport : undefined;
+  return undefined;
 }
 
 function looksLikeVerificationReport(payload: Record<string, unknown>): boolean {

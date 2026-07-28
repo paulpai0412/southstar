@@ -18,6 +18,7 @@ evidenceKinds:
   - "artifact-ref"
   - "workspace-snapshot"
   - "file-diff"
+evidenceFields: []
 provenanceRequirements:
   - "workspace-artifact"
 importDraftId: "library-import-draft-3a8cdbc9-9097-4d06-9bb3-09577a8c436d"

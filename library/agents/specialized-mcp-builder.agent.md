@@ -4,6 +4,7 @@ id: agent.specialized-mcp-builder
 title: "MCP 构建器"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-mcp-builder","responsibility":"Model Context Protocol 开发专家，设计、构建和测试 MCP 服务器，通过自定义工具、资源和提示词扩展 AI 智能体能力。","defaultAgentProfileRef":"generated.agent_profile.specialized-mcp-builder","allowedAgentProfileRefs":["generated.agent_profile.specialized-mcp-builder"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-mcp-builder"
 importSourcePath: "specialized/specialized-mcp-builder.md"

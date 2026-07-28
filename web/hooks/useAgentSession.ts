@@ -25,6 +25,7 @@ import {
 } from "@/lib/agent-session-engine";
 import type { CompactResultInfo } from "@/lib/agent-session-engine";
 import { confirmGoalDesignStream, generateWorkflowDagStream, WorkflowGenerateHttpError } from "@/lib/workflow/generate-stream";
+import type { WorkflowGenerateDraftEvent } from "@/lib/workflow/generate-stream";
 import { appendWorkflowStreamText, normalizeWorkflowStreamText } from "@/lib/workflow/stream-text";
 import { goalRequirementsContentFromUnknown } from "@/components/GoalRequirementListBlock";
 import { runLibraryChatCommand } from "@/lib/library/chat-stream";
@@ -1009,7 +1010,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           },
         });
         if (generatedDag) {
-          setWorkflowProgress({ message: "DAG is ready; review the execution steps below.", stage: "dag", updatedAt: Date.now() });
+          setWorkflowProgress({ message: "DAG draft is ready; validate it before creating a run.", stage: "dag", updatedAt: Date.now() });
         }
       };
       const appendWorkflowText = (text: string, mode: "line" | "message.delta" = "line") => {
@@ -1384,6 +1385,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     dispatch({ type: "start" });
     let streamedText = "";
     let dag: WorkflowDag | null = null;
+    let compositionFailureIssues: WorkflowGenerateDraftEvent["compositionValidationIssues"] = [];
     const append = (text: string, mode: "line" | "message.delta" = "line") => {
       if (!text) return;
       streamedText = appendWorkflowStreamText(streamedText, text, mode);
@@ -1419,8 +1421,15 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           append(stage.message || stage.stage || "");
         },
         onMessage(text, event) {
-          setWorkflowProgress({ message: text, stage: "composing", updatedAt: Date.now() });
+          if (event === "message") {
+            setWorkflowProgress({ message: text, stage: "composing", updatedAt: Date.now() });
+          }
           append(text, event === "message.delta" ? "message.delta" : "line");
+        },
+        onDraft(draft) {
+          if (Array.isArray(draft.compositionValidationIssues) && draft.compositionValidationIssues.length > 0) {
+            compositionFailureIssues = draft.compositionValidationIssues;
+          }
         },
         onRun(run) {
           setWorkflowProgress({ message: run.runStatus ? `Workflow run is ${run.runStatus}.` : "Workflow run created.", stage: "run", updatedAt: Date.now() });
@@ -1428,7 +1437,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         },
         onDag(nextDag) {
           dag = nextDag;
-          setWorkflowProgress({ message: "DAG is ready; review the execution steps below.", stage: "dag", updatedAt: Date.now() });
+          setWorkflowProgress({ message: "DAG draft is ready; validate it before creating a run.", stage: "dag", updatedAt: Date.now() });
           dispatch({
             type: "update",
             message: {
@@ -1449,7 +1458,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       opts.onGoalDesignComposed?.({
         ...selection,
         ...(current.status ? { status: current.status } : {}),
-        goalDesignPhase: "dag_validated",
+        goalDesignPhase: "dag_composed",
         goalDesignPackageHash: current.goalDesignPackageHash,
         package: current.goalDesignPackage,
         ...(current.goalRequirementDraft ? { requirementDraft: current.goalRequirementDraft } : {}),
@@ -1457,7 +1466,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       const assistantMsg: AgentMessage = {
         role: "assistant",
         content: [
-          ...(streamedText ? [{ type: "text" as const, text: normalizeWorkflowStreamText(streamedText) }] : [{ type: "text" as const, text: "Goal design confirmed; DAG composed." }]),
+          ...(streamedText ? [{ type: "text" as const, text: normalizeWorkflowStreamText(streamedText) }] : [{ type: "text" as const, text: "Goal design confirmed; DAG draft ready for manual validation." }]),
           { type: "workflowDag" as const, dag: confirmedDag },
         ],
         model: "workflow-generate",
@@ -1466,17 +1475,21 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       };
       setMessages((prev) => [...prev, assistantMsg]);
       await persistWorkflowMessage(sessionIdRef.current, assistantMsg);
-      addNotice({ type: "success", message: "Goal design confirmed; DAG composed." });
+      addNotice({ type: "success", message: "Goal design confirmed; DAG draft ready for manual validation." });
     } catch (error) {
       if (!controller.signal.aborted) {
         const message = error instanceof Error ? error.message : String(error);
-        addNotice({ type: "error", message });
+        const diagnostics = compositionFailureIssues.length > 0
+          ? `\n\nComposition validation:\n${compositionFailureIssues.map((issue) => `- ${issue.path}: ${issue.message}`).join("\n")}`
+          : "";
+        const displayMessage = `${message}${diagnostics}`;
+        addNotice({ type: "error", message: displayMessage });
         const assistantMsg: AgentMessage = {
           role: "assistant",
-          content: [{ type: "text", text: `Goal design confirmation failed: ${message}` }],
+          content: [{ type: "text", text: `Goal design confirmation failed: ${displayMessage}` }],
           model: "workflow-generate",
           provider: "southstar",
-          errorMessage: message,
+          errorMessage: displayMessage,
           timestamp: Date.now(),
         } as AgentMessage;
         setMessages((prev) => [...prev, assistantMsg]);
@@ -1487,7 +1500,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       agentRunningRef.current = false;
       setAgentRunning(false);
       setAgentPhase(null);
-      setWorkflowProgress(null);
+      setWorkflowProgress(dag
+        ? { message: "DAG draft is ready; validate it before creating a run.", stage: "dag", updatedAt: Date.now() }
+        : null);
       dispatch({ type: "end" });
     }
   }, [addNotice, opts.onGoalDesignComposed, persistWorkflowMessage]);

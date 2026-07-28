@@ -4,6 +4,7 @@ id: agent.game-audio-engineer
 title: "游戏音频工程师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"game-audio-engineer","responsibility":"交互音频专家——精通 FMOD/Wwise 集成、自适应音乐系统、空间音频，以及全引擎音频性能预算管理","defaultAgentProfileRef":"generated.agent_profile.game-audio-engineer","allowedAgentProfileRefs":["generated.agent_profile.game-audio-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.game-audio-engineer"
 importSourcePath: "game-development/game-audio-engineer.md"

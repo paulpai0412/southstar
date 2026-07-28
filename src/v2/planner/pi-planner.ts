@@ -1,11 +1,16 @@
 import { createHash } from "node:crypto";
 import type { AgentProvider } from "../design-library/runtime-types.ts";
-import type { PiPlannerClient, PiPlannerStreamHandlers } from "./types.ts";
+import type {
+  PiPlannerClient,
+  PiPlannerGenerationOptions,
+  PiPlannerResponseSchema,
+  PiPlannerStreamHandlers,
+} from "./types.ts";
 
 const SOUTHSTAR_SESSION_KIND_CUSTOM_TYPE = "southstar.session.kind";
 type SouthstarSessionKind = "chat" | "workflow" | "library";
 
-export type { PiPlannerClient, PiPlannerStreamHandlers };
+export type { PiPlannerClient, PiPlannerGenerationOptions, PiPlannerResponseSchema, PiPlannerStreamHandlers };
 
 export type PiRuntimeProfileBinding = {
   harnessRef: "pi";
@@ -47,7 +52,10 @@ export function createHttpPiPlannerClient(options: {
   sessionKind?: SouthstarSessionKind;
 }): PiPlannerClient {
   return {
-    async generate(prompt: string): Promise<string> {
+    async generate(prompt: string, generationOptions: PiPlannerGenerationOptions = {}): Promise<string> {
+      if (generationOptions.responseSchema) {
+        throw new Error("Pi planner HTTP client does not support structured response schemas");
+      }
       const response = await fetch(options.endpoint, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -57,11 +65,11 @@ export function createHttpPiPlannerClient(options: {
       if (!response.ok) {
         throw new Error(`Pi planner request failed: ${response.status} ${text}`);
       }
-      const payload = JSON.parse(text) as { text?: string; output?: string; planBundle?: unknown };
-      if (typeof payload.text === "string") return payload.text;
-      if (typeof payload.output === "string") return payload.output;
-      if (payload.planBundle) return JSON.stringify(payload.planBundle);
-      throw new Error("Pi planner response missing text, output, or planBundle");
+      const payload = JSON.parse(text) as unknown;
+      if (!isRecord(payload) || typeof payload.text !== "string" || payload.text.trim().length === 0) {
+        throw new Error("Pi planner response must contain non-empty text");
+      }
+      return payload.text;
     },
   };
 }
@@ -81,21 +89,25 @@ export type PiSdkPlannerSession = {
 };
 
 export type PiSdkPlannerClientOptions = {
-  createSession?: (input: { cwd: string; noTools?: "all" | null }) => Promise<PiSdkPlannerSession>;
+  createSession?: (input: {
+    cwd: string;
+    noTools?: "all" | "builtin" | null;
+    responseSchema?: PiPlannerResponseSchema;
+  }) => Promise<PiSdkPlannerSession>;
   cwd?: string;
   model?: { provider: string; modelId: string };
-  noTools?: "all" | null;
+  noTools?: "all" | "builtin" | null;
   sessionKind?: SouthstarSessionKind;
   timeoutMs?: number;
 };
 
 export function createPiSdkPlannerClient(options: PiSdkPlannerClientOptions = {}): PiPlannerClient {
   return {
-    async generate(prompt: string): Promise<string> {
+    async generate(prompt: string, generationOptions: PiPlannerGenerationOptions = {}): Promise<string> {
       const timeoutMs = options.timeoutMs ?? 600_000;
       const deadline = Date.now() + timeoutMs;
       const session = await withPlannerTimeout(
-        createPlannerSession(options, timeoutMs),
+        createPlannerSession(options, timeoutMs, generationOptions.responseSchema),
         timeoutMs,
         "creating session",
       );
@@ -106,16 +118,26 @@ export function createPiSdkPlannerClient(options: PiSdkPlannerClientOptions = {}
           remainingPlannerTimeout(deadline),
           "configuring session",
         );
-        return await runPromptAndCollectAssistantText(session, prompt, remainingPlannerTimeout(deadline));
+        return await runPromptAndCollectAssistantText(
+          session,
+          prompt,
+          remainingPlannerTimeout(deadline),
+          {},
+          generationOptions.responseSchema,
+        );
       } finally {
         session.dispose?.();
       }
     },
-    async generateStream(prompt: string, handlers: PiPlannerStreamHandlers = {}): Promise<string> {
+    async generateStream(
+      prompt: string,
+      handlers: PiPlannerStreamHandlers = {},
+      generationOptions: PiPlannerGenerationOptions = {},
+    ): Promise<string> {
       const timeoutMs = options.timeoutMs ?? 600_000;
       const deadline = Date.now() + timeoutMs;
       const session = await withPlannerTimeout(
-        createPlannerSession(options, timeoutMs),
+        createPlannerSession(options, timeoutMs, generationOptions.responseSchema),
         timeoutMs,
         "creating session",
       );
@@ -126,7 +148,13 @@ export function createPiSdkPlannerClient(options: PiSdkPlannerClientOptions = {}
           remainingPlannerTimeout(deadline),
           "configuring session",
         );
-        return await runPromptAndCollectAssistantText(session, prompt, remainingPlannerTimeout(deadline), handlers);
+        return await runPromptAndCollectAssistantText(
+          session,
+          prompt,
+          remainingPlannerTimeout(deadline),
+          handlers,
+          generationOptions.responseSchema,
+        );
       } finally {
         session.dispose?.();
       }
@@ -137,8 +165,9 @@ export function createPiSdkPlannerClient(options: PiSdkPlannerClientOptions = {}
 async function createPlannerSession(
   options: PiSdkPlannerClientOptions,
   timeoutMs: number,
+  responseSchema?: PiPlannerResponseSchema,
 ): Promise<PiSdkPlannerSession> {
-  const sessionOptions = plannerSessionOptions(options);
+  const sessionOptions = plannerSessionOptions(options, responseSchema);
   return options.createSession
     ? options.createSession(sessionOptions)
     : createDefaultPiSdkSession({ ...sessionOptions, timeoutMs });
@@ -163,10 +192,14 @@ async function withPlannerTimeout<T>(promise: Promise<T>, timeoutMs: number, pha
   }
 }
 
-function plannerSessionOptions(options: PiSdkPlannerClientOptions): { cwd: string; noTools?: "all" | null } {
+function plannerSessionOptions(
+  options: PiSdkPlannerClientOptions,
+  responseSchema?: PiPlannerResponseSchema,
+): { cwd: string; noTools?: "all" | "builtin" | null; responseSchema?: PiPlannerResponseSchema } {
   return {
     cwd: options.cwd ?? process.cwd(),
-    noTools: options.noTools === undefined ? "all" : options.noTools,
+    noTools: responseSchema ? "builtin" : options.noTools === undefined ? "all" : options.noTools,
+    ...(responseSchema ? { responseSchema } : {}),
   };
 }
 
@@ -178,7 +211,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-async function createDefaultPiSdkSession(input: { cwd: string; noTools?: "all" | null; timeoutMs: number }): Promise<PiSdkPlannerSession> {
+async function createDefaultPiSdkSession(input: {
+  cwd: string;
+  noTools?: "all" | "builtin" | null;
+  responseSchema?: PiPlannerResponseSchema;
+  timeoutMs: number;
+}): Promise<PiSdkPlannerSession> {
   const pi = await import("@earendil-works/pi-coding-agent");
   // Pi's default HTTP idle timeout is 300 seconds, which is shorter than the
   // Southstar planner deadline. Use an in-memory settings manager so the
@@ -190,11 +228,13 @@ async function createDefaultPiSdkSession(input: { cwd: string; noTools?: "all" |
   );
   settings.httpIdleTimeoutMs = input.timeoutMs;
   const settingsManager = pi.SettingsManager.inMemory(settings);
+  const customTools = input.responseSchema ? [createStructuredOutputTool(pi, input.responseSchema)] : undefined;
   const result = await pi.createAgentSession({
     ...(input.noTools ? { noTools: input.noTools } : {}),
     agentDir: pi.getAgentDir(),
     cwd: input.cwd,
     settingsManager,
+    ...(customTools ? { customTools } : {}),
     sessionStartEvent: {
       mode: "sdk",
       source: "southstar-pi-planner",
@@ -202,6 +242,30 @@ async function createDefaultPiSdkSession(input: { cwd: string; noTools?: "all" |
     } as never,
   });
   return result.session as unknown as PiSdkPlannerSession;
+}
+
+function createStructuredOutputTool(
+  pi: typeof import("@earendil-works/pi-coding-agent"),
+  responseSchema: PiPlannerResponseSchema,
+) {
+  return pi.defineTool({
+    name: responseSchema.name,
+    label: "Southstar structured output",
+    description: "Return the final Southstar response using the declared JSON schema.",
+    promptSnippet: `Call ${responseSchema.name} as the final action; its arguments are the required JSON response.`,
+    promptGuidelines: [
+      `Use ${responseSchema.name} as the final action. Do not return prose or a raw JSON assistant message.`,
+      "The tool arguments must satisfy the declared JSON schema exactly.",
+    ],
+    parameters: responseSchema.schema as never,
+    async execute(_toolCallId: string, params: unknown) {
+      return {
+        content: [{ type: "text", text: "Structured response captured." }],
+        details: params,
+        terminate: true,
+      };
+    },
+  });
 }
 
 async function configurePiSdkPlannerSession(
@@ -230,6 +294,7 @@ async function runPromptAndCollectAssistantText(
   prompt: string,
   timeoutMs: number,
   handlers: PiPlannerStreamHandlers = {},
+  responseSchema?: PiPlannerResponseSchema,
 ): Promise<string> {
   let finalText = "";
   let lastStreamedText = "";
@@ -237,6 +302,12 @@ async function runPromptAndCollectAssistantText(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const done = new Promise<string>((resolve, reject) => {
     const listener = (event: unknown) => {
+      const structuredText = structuredOutputTextFromEvent(event, responseSchema?.name);
+      if (structuredText !== undefined) {
+        finalText = structuredText;
+        resolve(finalText);
+        return;
+      }
       const text = assistantTextFromEvent(event);
       if (text) {
         finalText = text;
@@ -248,6 +319,10 @@ async function runPromptAndCollectAssistantText(
       }
       const assistantStop = terminalAssistantStopFromEvent(event);
       if (assistantStop === "stop" || assistantStop === "length") {
+        if (responseSchema) {
+          reject(new Error(`Pi SDK planner did not return structured output via ${responseSchema.name}`));
+          return;
+        }
         resolve(finalText);
         return;
       }
@@ -256,6 +331,10 @@ async function runPromptAndCollectAssistantText(
         return;
       }
       if (isRecord(event) && event.type === "agent_end") {
+        if (responseSchema) {
+          reject(new Error(`Pi SDK planner did not return structured output via ${responseSchema.name}`));
+          return;
+        }
         resolve(finalText);
       }
     };
@@ -282,6 +361,38 @@ async function runPromptAndCollectAssistantText(
     promptInvocation.catch(() => undefined);
     unsubscribe?.();
   }
+}
+
+function structuredOutputTextFromEvent(event: unknown, toolName: string | undefined): string | undefined {
+  if (!toolName || !isRecord(event)) return undefined;
+  if (event.type === "tool_result" && event.toolName === toolName) {
+    return serializeStructuredToolDetails(event.details, event.isError);
+  }
+  if (event.type !== "message_end" || !isRecord(event.message)) return undefined;
+  if (event.message.role === "toolResult" && event.message.toolName === toolName) {
+    return serializeStructuredToolDetails(event.message.details, event.message.isError);
+  }
+  // Some Pi providers mark a terminal custom-tool call as `stop` and omit the
+  // follow-up tool result. The assistant message still contains the provider's
+  // schema-bound arguments; accept those arguments as the structured result so
+  // a valid LLM response is not discarded solely because the executor event is
+  // absent. The downstream candidate/contract validators remain authoritative.
+  if (event.message.role !== "assistant" || event.message.stopReason !== "stop" || !Array.isArray(event.message.content)) {
+    return undefined;
+  }
+  const toolCall = event.message.content.find((part) => (
+    isRecord(part)
+    && part.type === "toolCall"
+    && part.name === toolName
+    && Object.prototype.hasOwnProperty.call(part, "arguments")
+  ));
+  return isRecord(toolCall) ? serializeStructuredToolDetails(toolCall.arguments, false) : undefined;
+}
+
+function serializeStructuredToolDetails(details: unknown, isError: unknown): string | undefined {
+  if (isError === true || details === undefined) return undefined;
+  const serialized = JSON.stringify(details);
+  return serialized === undefined ? undefined : serialized;
 }
 
 function terminalAssistantStopFromEvent(event: unknown): string | undefined {

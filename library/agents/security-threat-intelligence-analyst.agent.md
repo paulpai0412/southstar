@@ -4,6 +4,7 @@ id: agent.security-threat-intelligence-analyst
 title: "威胁情报分析师"
 scope: "security"
 status: approved
+runtimeRole: {"id":"security-threat-intelligence-analyst","responsibility":"网络威胁情报专家，负责追踪对手团伙、将攻击活动映射到 MITRE ATT&CK、产出可落地的情报报告，并构建能抓住真实威胁的检测规则。","defaultAgentProfileRef":"generated.agent_profile.security-threat-intelligence-analyst","allowedAgentProfileRefs":["generated.agent_profile.security-threat-intelligence-analyst"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.security-threat-intelligence-analyst"
 importSourcePath: "security/security-threat-intelligence-analyst.md"

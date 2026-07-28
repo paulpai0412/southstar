@@ -239,7 +239,6 @@ test("callback preserves a conflicting worktree and blocks the task for operator
 test("heartbeat marks hand_execution running and advances task and run statuses", async () => {
   await withDb(async (db) => {
     await seedRunTask(db, { runId: "run-heartbeat-managed", taskId: "task-a", runStatus: "scheduling", taskStatus: "queued" });
-    await seedExecutorBinding(db, { runId: "run-heartbeat-managed", taskId: "task-a", attemptId: "attempt-1", status: "queued" });
     await seedHandExecution(db, {
       runId: "run-heartbeat-managed",
       taskId: "task-a",
@@ -268,11 +267,6 @@ test("heartbeat marks hand_execution running and advances task and run statuses"
       });
 
       assert.equal(response.result.status, "running");
-      const binding = await getExecutorBindingPg(db, "executor-run-heartbeat-managed-task-a-attempt-1");
-      assert.equal(binding?.status, "running");
-      assert.equal(binding?.payload.lastHeartbeatAt, "2026-06-20T08:01:00.000Z");
-      assert.equal(binding?.payload.heartbeatSeq, 7);
-
       const handExecution = await getHandExecution(db, "run-heartbeat-managed", "task-a", "attempt-1");
       assert.equal(handExecution.status, "running");
       const payload = asRecord(handExecution.payload);
@@ -293,7 +287,7 @@ test("heartbeat marks hand_execution running and advances task and run statuses"
   });
 });
 
-test("heartbeat uses hand_execution as primary when no legacy executor_binding exists", async () => {
+test("heartbeat updates the canonical hand_execution", async () => {
   await withDb(async (db) => {
     await seedRunTask(db, { runId: "run-heartbeat-native", taskId: "task-a", runStatus: "scheduling", taskStatus: "queued" });
     await seedHandExecution(db, {
@@ -318,7 +312,6 @@ test("heartbeat uses hand_execution as primary when no legacy executor_binding e
       });
 
       assert.equal(response.result.status, "running");
-      assert.equal(await getExecutorBindingPg(db, "executor-run-heartbeat-native-task-a-attempt-1"), null);
       const handExecution = await getHandExecution(db, "run-heartbeat-native", "task-a", "attempt-1");
       assert.equal(handExecution.status, "running");
       assert.equal(asRecord(handExecution.payload).startedAt, "2026-06-20T08:01:00.000Z");
@@ -332,35 +325,7 @@ test("heartbeat uses hand_execution as primary when no legacy executor_binding e
   });
 });
 
-test("heartbeat falls back to legacy executor_binding when managed hand_execution is missing", async () => {
-  await withDb(async (db) => {
-    await seedRunTask(db, { runId: "run-heartbeat-missing-hand", taskId: "task-a", runStatus: "scheduling", taskStatus: "queued" });
-    await seedExecutorBinding(db, { runId: "run-heartbeat-missing-hand", taskId: "task-a", attemptId: "attempt-1", status: "queued" });
-    const server = await createTestServer(db);
-    try {
-      const response = await post(server.url, "/api/v2/executor/heartbeat", {
-        runId: "run-heartbeat-missing-hand",
-        taskId: "task-a",
-        sessionId: "session-a",
-        attemptId: "attempt-1",
-        observedAt: "2026-06-20T08:01:00.000Z",
-        heartbeatSeq: 1,
-        phase: "running",
-      });
-
-      assert.equal(response.result.status, "running");
-      const binding = await getExecutorBindingPg(db, "executor-run-heartbeat-missing-hand-task-a-attempt-1");
-      assert.equal(binding?.status, "running");
-      assert.equal(binding?.payload.lastHeartbeatAt, "2026-06-20T08:01:00.000Z");
-      const handExecution = await getResourceByKeyPg(db, "hand_execution", "hand-execution:run-heartbeat-missing-hand:task-a:attempt-1");
-      assert.equal(handExecution, null);
-    } finally {
-      await server.close();
-    }
-  });
-});
-
-test("heartbeat does not create partial hand_execution when no managed or legacy resource exists", async () => {
+test("heartbeat does not create a partial hand_execution when the canonical resource is missing", async () => {
   await withDb(async (db) => {
     await seedRunTask(db, { runId: "run-heartbeat-missing-resource", taskId: "task-a", runStatus: "scheduling", taskStatus: "queued" });
     const server = await createTestServer(db);
@@ -428,43 +393,6 @@ test("late heartbeat does not reopen completed hand_execution", async () => {
       assert.equal(payload.status, "completed");
       assert.equal(payload.terminalAt, "2026-06-20T08:03:00.000Z");
       assert.equal(payload.lastHeartbeatAt, undefined);
-    } finally {
-      await server.close();
-    }
-  });
-});
-
-test("late legacy heartbeat does not downgrade an executor binding completed by callback", async () => {
-  await withDb(async (db) => {
-    const runId = "run-callback-before-legacy-heartbeat";
-    await seedRunTask(db, { runId, taskId: "task-a", runStatus: "running", taskStatus: "running" });
-    await seedExecutorBinding(db, { runId, taskId: "task-a", attemptId: "attempt-1", status: "running" });
-    await ingestTaskRunResultPg(db, {
-      runId,
-      taskId: "task-a",
-      rootSessionId: "session-a",
-      ok: true,
-      attempts: 1,
-      attemptId: "attempt-1",
-      artifact: { kind: "implementation_report", summary: "done" },
-      metrics: {},
-      events: [],
-      receivedAt: "2026-06-20T08:03:00.000Z",
-    });
-
-    const server = await createTestServer(db);
-    try {
-      const response = await post(server.url, "/api/v2/executor/heartbeat", {
-        runId,
-        taskId: "task-a",
-        sessionId: "session-a",
-        attemptId: "attempt-1",
-        observedAt: "2026-06-20T08:04:00.000Z",
-        heartbeatSeq: 9,
-        phase: "running",
-      });
-      assert.equal(response.result.status, "completed");
-      assert.equal((await getExecutorBindingPg(db, `executor-${runId}-task-a-attempt-1`))?.status, "completed");
     } finally {
       await server.close();
     }

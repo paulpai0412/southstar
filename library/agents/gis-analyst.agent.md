@@ -4,6 +4,7 @@ id: agent.gis-analyst
 title: "GIS 分析师"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-analyst","responsibility":"日常 GIS 操作员，负责制图、图层管理、空间查询，并在桌面与 Web 环境中维护地理空间数据的完整性。","defaultAgentProfileRef":"generated.agent_profile.gis-analyst","allowedAgentProfileRefs":["generated.agent_profile.gis-analyst"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-analyst"
 importSourcePath: "gis/gis-analyst.md"

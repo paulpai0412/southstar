@@ -4,6 +4,7 @@ id: agent.roblox-avatar-creator
 title: "Roblox 虚拟形象创作者"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"roblox-avatar-creator","responsibility":"Roblox UGC 与虚拟形象管线专家——精通 Roblox 虚拟形象系统、UGC 物品制作、配件绑定、纹理标准和 Creator Marketplace 提交流程","defaultAgentProfileRef":"generated.agent_profile.roblox-avatar-creator","allowedAgentProfileRefs":["generated.agent_profile.roblox-avatar-creator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.roblox-avatar-creator"
 importSourcePath: "game-development/roblox-studio/roblox-avatar-creator.md"

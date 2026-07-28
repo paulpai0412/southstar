@@ -4,6 +4,7 @@ id: agent.specialized-document-generator
 title: "文档生成器"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-document-generator","responsibility":"专业文档创建专家，通过代码化方式生成专业的 PDF、PPTX、DOCX 和 XLSX 文件，支持格式化、图表和数据可视化。","defaultAgentProfileRef":"generated.agent_profile.specialized-document-generator","allowedAgentProfileRefs":["generated.agent_profile.specialized-document-generator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-document-generator"
 importSourcePath: "specialized/specialized-document-generator.md"

@@ -283,6 +283,100 @@ test("workflow generate proxy preserves terminal identity when enrichment fails"
   }
 });
 
+test("goal design confirmation proxy hydrates a draft-only DAG before manual validation", async () => {
+  const originalFetch = global.fetch;
+  const originalBaseUrl = process.env.SOUTHSTAR_V2_API_BASE_URL;
+  process.env.SOUTHSTAR_V2_API_BASE_URL = "http://runtime.test";
+  global.fetch = (async (url) => {
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/confirm-goal-design")) {
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('event: done\ndata: {"draftId":"draft-only","draftStatus":"needs_validation","goalDesignPhase":"dag_validated"}\n\n'));
+          controller.close();
+        },
+      }), { status: 200, headers: { "content-type": "text/event-stream" } });
+    }
+    if (parsed.pathname.endsWith("/orchestration")) {
+      return new Response(JSON.stringify({ result: {
+        draftId: "draft-only",
+        goalPrompt: "build",
+        workflowId: "wf-draft-only",
+        status: "needs_validation",
+        validationIssues: [],
+        taskSummaries: [{ taskId: "task-build", taskName: "Build", dependsOn: [] }],
+      } }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (parsed.pathname.endsWith("/ui/workflow")) {
+      return new Response(JSON.stringify({ result: { mission: null, commands: [] } }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  }) as typeof fetch;
+  try {
+    const { POST } = await import("../../web/app/api/workflow/planner-drafts/[draftId]/confirm-goal-design/stream/route.ts");
+    const response = await POST(new Request("http://southstar.test/api/workflow/planner-drafts/draft-only/confirm-goal-design/stream", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ expectedPackageHash: "package" }),
+    }) as never, { params: Promise.resolve({ draftId: "draft-only" }) });
+    const stream = await response.text();
+    assert.match(stream, /event: dag\ndata: .*"mode":"draft"/);
+    assert.doesNotMatch(stream, /"runId"/);
+    assert.match(stream, /event: done\ndata: .*needs_validation/);
+  } finally {
+    global.fetch = originalFetch;
+    if (originalBaseUrl === undefined) delete process.env.SOUTHSTAR_V2_API_BASE_URL;
+    else process.env.SOUTHSTAR_V2_API_BASE_URL = originalBaseUrl;
+  }
+});
+
+test("goal design confirmation proxy preserves invalid composition diagnostics for recovery", async () => {
+  const originalFetch = global.fetch;
+  const originalBaseUrl = process.env.SOUTHSTAR_V2_API_BASE_URL;
+  process.env.SOUTHSTAR_V2_API_BASE_URL = "http://runtime.test";
+  global.fetch = (async (url) => {
+    const parsed = new URL(String(url));
+    if (parsed.pathname.endsWith("/confirm-goal-design")) {
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(`event: draft\ndata: ${JSON.stringify({
+            draftId: "draft-invalid",
+            status: "invalid",
+            draftStatus: "invalid",
+            goalDesignPhase: "ready_to_compose",
+            compositionDraftId: "draft-wf-invalid",
+            compositionStatus: "invalid",
+            compositionValidationIssues: [{
+              path: "tasks.2.nodePromptSpec.testCases.0.expected",
+              message: "missing required property: expected",
+              code: "composer_output_schema_violation",
+            }],
+          })}\n\n`));
+          controller.enqueue(new TextEncoder().encode('event: done\ndata: {"draftId":"draft-invalid","draftStatus":"invalid","goalDesignPhase":"ready_to_compose"}\n\n'));
+          controller.close();
+        },
+      }), { status: 200, headers: { "content-type": "text/event-stream" } });
+    }
+    throw new Error(`unexpected fetch ${url}`);
+  }) as typeof fetch;
+  try {
+    const { POST } = await import("../../web/app/api/workflow/planner-drafts/[draftId]/confirm-goal-design/stream/route.ts");
+    const response = await POST(new Request("http://southstar.test/api/workflow/planner-drafts/draft-invalid/confirm-goal-design/stream", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ expectedPackageHash: "package" }),
+    }) as never, { params: Promise.resolve({ draftId: "draft-invalid" }) });
+    const stream = await response.text();
+    assert.match(stream, /compositionValidationIssues/);
+    assert.match(stream, /tasks\.2\.nodePromptSpec\.testCases\.0\.expected/);
+    assert.match(stream, /unsupported draft status: invalid/);
+  } finally {
+    global.fetch = originalFetch;
+    if (originalBaseUrl === undefined) delete process.env.SOUTHSTAR_V2_API_BASE_URL;
+    else process.env.SOUTHSTAR_V2_API_BASE_URL = originalBaseUrl;
+  }
+});
+
 test("workflow generate proxy replay fallback preserves host requirement blockers", async () => {
   const originalFetch = global.fetch;
   const originalBaseUrl = process.env.SOUTHSTAR_V2_API_BASE_URL;
@@ -1085,6 +1179,12 @@ test("Workflow mode generate submit uses web generate stream and preserves norma
   assert.match(hook, /workflowCwd/);
 });
 
+test("Goal Design confirmation does not update progress for every text delta", () => {
+  const hook = source("web/hooks/useAgentSession.ts");
+
+  assert.match(hook, /onMessage\(text, event\) \{\s*if \(event === "message"\) \{\s*setWorkflowProgress\(/s);
+});
+
 test("Workflow mode creates its backing session with the same cwd used for planner generation", () => {
   const hook = source("web/hooks/useAgentSession.ts");
 
@@ -1121,6 +1221,13 @@ test("Workflow mode generation can be stopped without a Pi session id", () => {
   assert.match(hook, /signal:\s*workflowAbortController\.signal/);
   assert.match(hook, /workflowAbortControllerRef\.current\.abort\(\)/);
   assert.match(hook, /Workflow generation stopped/);
+});
+
+test("manual Requirements confirmation stops the active Chat turn before continuing the lifecycle", () => {
+  const chat = source("web/components/ChatWindow.tsx");
+  assert.match(chat, /handleHostConfirmRequirements/);
+  assert.match(chat, /await handleAbort\(\)/);
+  assert.match(chat, /onConfirmRequirements\?\.\(confirmation\)/);
 });
 
 test("web workflow DAG block renders the shared React Flow canvas inside a scroll container", () => {
@@ -1368,9 +1475,11 @@ test("workflow lifecycle actions use restored DAG draft ids when reducer state i
 
   assert.match(hook, /const draftId = state\.draft\?\.draftId \?\? dag\.draftId[\s\S]+validateDraft/);
   assert.match(hook, /const canRunDraft = state\.canRun \|\| Boolean\(dag\.draftId/);
+  assert.doesNotMatch(hook, /const canRunDraft[^\n]*dag\.readiness === "ready"/);
   assert.match(hook, /\/api\/workflow\/planner-drafts\/\$\{encodeURIComponent\(draftId\)\}\/orchestration/);
   assert.match(hook, /\/api\/workflow\/planner-drafts\/\$\{encodeURIComponent\(draftId\)\}\/runs/);
   assert.match(block, /const canRunActiveDraft = state\.canRun \|\| Boolean\(dag\.draftId/);
+  assert.doesNotMatch(block, /const canRunActiveDraft[^\n]*dag\.readiness === "ready"/);
   assert.match(block, /runDisabled = busy \|\| !draftReady \|\| !canRunActiveDraft/);
 });
 
@@ -2025,6 +2134,9 @@ test("slice plan override is rendered as a workspace tail instead of replacing r
   assert.doesNotMatch(message, /goalDesignContentOverride\?\.draftId/);
   assert.match(chat, /data-testid="goal-slice-plan-tail"/);
   assert.match(chat, /goalDesignContentForViewer && !goalDesignAlreadyRendered/);
+  const slicePlanTailIndex = chat.indexOf('data-testid="goal-slice-plan-tail"');
+  const streamingMessageIndex = chat.indexOf("{streamState.isStreaming && streamState.streamingMessage");
+  assert.ok(slicePlanTailIndex >= 0 && streamingMessageIndex >= 0 && slicePlanTailIndex < streamingMessageIndex);
 });
 
 test("latest goal design snapshot is the only actionable slice plan", async () => {
@@ -2044,6 +2156,46 @@ test("latest goal design snapshot is the only actionable slice plan", async () =
     assert.match(await plan.innerText(), /Latest plan|Latest slice/);
     assert.doesNotMatch(await plan.innerText(), /Old plan|Old slice/);
     assert.equal(await page.getByTestId("goal-design-confirm-compose").count(), 1);
+  });
+});
+
+test("slice plan exposes composition diagnostics and Retry Compose action", async () => {
+  const goalDesign = {
+    goalContract: { summary: "Build a calculator" },
+    slicePlan: { slices: [{
+      id: "slice-calculator",
+      requirementIds: ["req-calculator"],
+      outcome: "Build the calculator UI",
+      stateOrArtifactOwner: "calculator app",
+      mutationBoundary: "calculator files",
+      expectedArtifactRefs: [],
+      evaluatorContractRefs: [],
+      dependsOnSliceIds: [],
+      dependencyArtifactRefs: [],
+    }] },
+  };
+  await withBrowserHarness(`
+    import React from "react";
+    import { createRoot } from "react-dom/client";
+    import { GoalSlicePlanBlock } from "./web/components/GoalSlicePlanBlock";
+    const goalDesign = ${JSON.stringify(goalDesign)};
+    globalThis.fetch = async () => new Response(JSON.stringify({ result: {
+      draftId: "draft-goal-1",
+      status: "ready_for_review",
+      goalDesignPhase: "ready_to_compose",
+      goalDesignPackageHash: "package-hash",
+      goalDesignPackage: goalDesign,
+      compositionDraftId: "draft-wf-invalid",
+      compositionStatus: "invalid",
+      compositionValidationIssues: [{ path: "tasks.2.nodePromptSpec.testCases.0.expected", message: "missing required property: expected" }],
+    }}), { headers: { "content-type": "application/json" } });
+    createRoot(document.getElementById("root")).render(
+      <GoalSlicePlanBlock block={{ type: "goalDesign", draftId: "draft-goal-1", status: "ready_for_review", goalDesignPhase: "slice_review", goalDesignPackageHash: "package-hash", package: goalDesign }} onConfirmGoalDesign={() => undefined} />
+    );
+  `, async (page) => {
+    await page.getByTestId("goal-design-composition-recovery").waitFor();
+    assert.match(await page.getByTestId("goal-design-composition-recovery").innerText(), /missing required property: expected/);
+    assert.match(await page.getByTestId("goal-design-confirm-compose").innerText(), /Retry Compose DAG/);
   });
 });
 

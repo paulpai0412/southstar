@@ -8,6 +8,9 @@ export type CurrentGoalDesignDraft = {
   goalDesignPackage: unknown;
   goalRequirementDraft?: GoalRequirementDraftView;
   goalRequirementDraftHash?: string;
+  compositionDraftId?: string;
+  compositionStatus?: string;
+  compositionValidationIssues?: Array<{ path: string; message: string; code?: string }>;
 };
 
 export async function readCurrentGoalDesignDraft(
@@ -39,6 +42,16 @@ export async function readCurrentGoalDesignDraft(
     goalDesignPackage: value.goalDesignPackage,
     ...(isRecord(value.goalRequirementDraft) ? { goalRequirementDraft: value.goalRequirementDraft as unknown as GoalRequirementDraftView } : {}),
     ...(typeof value.goalRequirementDraftHash === "string" ? { goalRequirementDraftHash: value.goalRequirementDraftHash } : {}),
+    ...(typeof value.compositionDraftId === "string" ? { compositionDraftId: value.compositionDraftId } : {}),
+    ...(typeof value.compositionStatus === "string" ? { compositionStatus: value.compositionStatus } : {}),
+    ...(Array.isArray(value.compositionValidationIssues) ? {
+      compositionValidationIssues: value.compositionValidationIssues.filter((issue): issue is { path: string; message: string; code?: string } => (
+        isRecord(issue)
+        && typeof issue.path === "string"
+        && typeof issue.message === "string"
+        && (issue.code === undefined || typeof issue.code === "string")
+      )),
+    } : {}),
   };
 }
 

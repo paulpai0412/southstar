@@ -1,20 +1,6 @@
-import { contentHashForPayload } from "../design-library/canonical-json.ts";
 import type { SouthstarDb } from "../db/postgres.ts";
-import { createApprovalPg, deriveGoalExecutionRisk, type GoalExecutionApprovalPayload } from "../approvals/postgres-approval-service.ts";
-import { evaluateApprovalPolicy } from "../approvals/policy.ts";
-import type { SouthstarWorkflowManifest } from "../manifests/types.ts";
 import { startRunSchedulingPg } from "../server/run-execution-controller.ts";
 import { getResourceByKeyPg, upsertRuntimeResourcePg } from "../stores/postgres-runtime-store.ts";
-import { createPostgresPlannerDraft, createPostgresRunFromDraft } from "../ui-api/postgres-run-api.ts";
-import {
-  finalizeGoalDesignPackageV3,
-  type GoalDesignPackage,
-  type GoalSliceV1,
-} from "./goal-design.ts";
-import { loadCurrentGoalDesignPackagePg } from "./goal-design-draft-service.ts";
-import { finalizeGoalContract, goalContractHash, type GoalContractInterpreter, type GoalContractV1 } from "./goal-contract.ts";
-import { loadRunLibrarySnapshotPg } from "./run-library-snapshot.ts";
-import type { SubmitGoalContext } from "./run-goal-service.ts";
 
 export type GoalExecutionSetEntryV1 = {
   sliceId: string;
@@ -49,86 +35,6 @@ export type GoalExecutionSetOutcomeV1 = {
   failedSliceIds: string[];
   blockedSliceIds: string[];
 };
-
-export async function materializeGoalExecutionSetPg(
-  context: SubmitGoalContext,
-  input: {
-    draftId: string;
-    expectedPackageHash: string;
-    goalRequirementDraftId?: string;
-    goalRequirementDraftHash?: string;
-  },
-): Promise<GoalExecutionSetV1> {
-  const existing = await loadGoalExecutionSetByDraftPg(context.db, input.draftId);
-  if (existing) return existing;
-  const pkg = await loadCurrentGoalDesignPackagePg(context.db, input.draftId);
-  const sourceDraft = await getResourceByKeyPg(context.db, "planner_draft", input.draftId);
-  const sourceSessionId = sourceDraft?.sessionId;
-  if (pkg.packageHash !== input.expectedPackageHash) throw new Error(`goal_design_package_stale: ${input.draftId}`);
-  if (pkg.compositionStrategy.mode !== "per-slice-runs") {
-    throw new Error(`goal design package is not per-slice-runs: ${input.draftId}`);
-  }
-  const executionSetId = `goal-execution-set-${contentHashForPayload({ draftId: input.draftId, packageHash: pkg.packageHash }).slice(0, 16)}`;
-  const cwd = pkg.goalContract.workspace.cwd;
-  const launchOrder = topologicalSliceOrder(pkg.slicePlan.slices);
-  const entries: GoalExecutionSetEntryV1[] = [];
-
-  for (const sliceId of launchOrder) {
-    const slice = pkg.slicePlan.slices.find((candidate) => candidate.id === sliceId);
-    if (!slice) throw new Error(`slice not found: ${sliceId}`);
-    const slicePackage = goalDesignPackageForSlice(pkg, slice);
-    const sliceDraft = await createPostgresPlannerDraft(context.db, {
-      goalPrompt: `${pkg.goalContract.originalPrompt}\n\nSlice ${slice.id}: ${slice.outcome}`,
-      cwd,
-      ...(sourceSessionId ? { sessionId: sourceSessionId } : {}),
-      goalInterpreter: fixedGoalInterpreter(slicePackage.goalContract),
-      goalDesignPackage: slicePackage,
-      composer: context.composer,
-      ...(input.goalRequirementDraftId ? { goalRequirementDraftId: input.goalRequirementDraftId } : {}),
-      ...(input.goalRequirementDraftHash ? { goalRequirementDraftHash: input.goalRequirementDraftHash } : {}),
-    });
-    if (sliceDraft.status !== "validated") {
-      throw new Error(`slice planner draft is not validated: ${slice.id}:${sliceDraft.status}`);
-    }
-    const run = await createPostgresRunFromDraft(context.db, { draftId: sliceDraft.draftId });
-    const runInfo = await attachExecutionSetRunMetadataPg(context.db, {
-      executionSetId,
-      draftId: sliceDraft.draftId,
-      slice,
-      packageHash: pkg.packageHash,
-      runId: run.runId,
-      goalContract: pkg.goalContract,
-      ...(input.goalRequirementDraftId ? { goalRequirementDraftId: input.goalRequirementDraftId } : {}),
-      ...(input.goalRequirementDraftHash ? { goalRequirementDraftHash: input.goalRequirementDraftHash } : {}),
-    });
-    entries.push({
-      sliceId: slice.id,
-      runId: run.runId,
-      manifestHash: runInfo.manifestHash,
-      librarySnapshotHash: runInfo.librarySnapshotHash,
-      approvalId: runInfo.approvalId,
-      dependsOnSliceIds: [...slice.dependsOnSliceIds],
-      dependencyArtifactRefs: [...slice.dependencyArtifactRefs],
-      status: runInfo.runStatus,
-    });
-  }
-
-  const executionSet: GoalExecutionSetV1 = {
-    schemaVersion: "southstar.goal_execution_set.v1",
-    id: executionSetId,
-    draftId: input.draftId,
-    goalDesignPackageHash: pkg.packageHash,
-    cwd,
-    ...(input.goalRequirementDraftId ? { goalRequirementDraftId: input.goalRequirementDraftId } : {}),
-    ...(input.goalRequirementDraftHash ? { goalRequirementDraftHash: input.goalRequirementDraftHash } : {}),
-    launchOrder,
-    entries,
-    status: "created",
-  };
-  await persistExecutionSetPg(context.db, executionSet);
-  await advanceGoalExecutionSetPg(context.db, { executionSetId });
-  return await loadGoalExecutionSetPg(context.db, executionSetId);
-}
 
 export async function advanceGoalExecutionSetPg(
   db: SouthstarDb,
@@ -169,85 +75,6 @@ export async function evaluateGoalExecutionSetOutcomePg(
   return await db.tx(async (tx) => {
     const executionSet = await loadGoalExecutionSetForUpdatePg(tx, input.executionSetId);
     return await evaluateGoalExecutionSetOutcomeLockedPg(tx, await refreshExecutionSetEntriesPg(tx, executionSet));
-  });
-}
-
-async function attachExecutionSetRunMetadataPg(
-  db: SouthstarDb,
-  input: {
-    executionSetId: string;
-    draftId: string;
-    slice: GoalSliceV1;
-    packageHash: string;
-    runId: string;
-    goalContract: GoalContractV1;
-    goalRequirementDraftId?: string;
-    goalRequirementDraftHash?: string;
-  },
-): Promise<{ manifestHash: string; librarySnapshotHash: string; approvalId: string; runStatus: "created" | "awaiting_approval" }> {
-  return await db.tx(async (tx) => {
-    const row = await tx.one<{
-      workflow_manifest_json: SouthstarWorkflowManifest;
-      runtime_context_json: Record<string, unknown>;
-    }>("select workflow_manifest_json, runtime_context_json from southstar.workflow_runs where id = $1 for update", [input.runId]);
-    const manifestHash = requiredString(row.runtime_context_json.manifestHash, "manifestHash");
-    const librarySnapshot = await loadRunLibrarySnapshotPg(tx, input.runId);
-    const risk = deriveGoalExecutionRisk({
-      goalContract: input.goalContract,
-      workflow: row.workflow_manifest_json,
-      librarySnapshot,
-    });
-    const policy = evaluateApprovalPolicy({ mode: "policy", actionType: "goalExecution", riskTags: risk.riskTags });
-    const approvalPayload: GoalExecutionApprovalPayload = {
-      actionType: "goalExecution",
-      decisionMode: policy.decisionMode,
-      policyReason: policy.reason,
-      riskTags: risk.riskTags,
-      requestedSideEffects: input.goalContract.requestedSideEffects,
-      goalContractHash: requiredString(row.runtime_context_json.goalContractHash, "goalContractHash"),
-      manifestHash,
-      librarySnapshotHash: librarySnapshot.snapshotHash,
-      sideEffectEnvelopeHash: risk.sideEffectEnvelopeHash,
-    };
-    const approval = await createApprovalPg(tx, {
-      runId: input.runId,
-      actionType: "goalExecution",
-      riskTags: risk.riskTags,
-      title: `Goal execution approval · ${input.slice.id}`,
-      payload: approvalPayload,
-      status: policy.status === "approved" ? "approved" : "pending",
-    });
-    const runStatus = policy.status === "approved" ? "created" : "awaiting_approval";
-    await tx.query(
-      `update southstar.workflow_runs
-          set status = $2,
-              runtime_context_json = $3::jsonb,
-              updated_at = now()
-        where id = $1`,
-      [
-        input.runId,
-        runStatus,
-        JSON.stringify({
-          ...row.runtime_context_json,
-          goalExecutionSetId: input.executionSetId,
-          sliceId: input.slice.id,
-          dependsOnSliceIds: [...input.slice.dependsOnSliceIds],
-          dependencyArtifactRefs: [...input.slice.dependencyArtifactRefs],
-          goalDesignPackageHash: input.packageHash,
-          parentGoalContractHash: goalContractHash(input.goalContract),
-          ...(input.goalRequirementDraftId ? { goalRequirementDraftId: input.goalRequirementDraftId } : {}),
-          ...(input.goalRequirementDraftHash ? { goalRequirementDraftHash: input.goalRequirementDraftHash } : {}),
-          cwd: input.goalContract.workspace.cwd,
-          projectRoot: input.goalContract.workspace.cwd,
-        }),
-      ],
-    );
-    return {
-      manifestHash,
-      librarySnapshotHash: librarySnapshot.snapshotHash,
-      approvalId: approval.id,
-      runStatus,
-    };
   });
 }
 
@@ -364,20 +191,6 @@ async function persistExecutionSetPg(db: SouthstarDb, executionSet: GoalExecutio
   });
 }
 
-async function loadGoalExecutionSetByDraftPg(db: SouthstarDb, draftId: string): Promise<GoalExecutionSetV1 | undefined> {
-  const row = await db.maybeOne<{ payload_json: GoalExecutionSetV1 }>(
-    "select payload_json from southstar.runtime_resources where resource_type = 'goal_execution_set' and payload_json->>'draftId' = $1 order by created_at desc limit 1",
-    [draftId],
-  );
-  return row?.payload_json;
-}
-
-async function loadGoalExecutionSetPg(db: SouthstarDb, executionSetId: string): Promise<GoalExecutionSetV1> {
-  const resource = await getResourceByKeyPg(db, "goal_execution_set", executionSetId);
-  if (!resource) throw new Error(`goal execution set not found: ${executionSetId}`);
-  return resource.payload as GoalExecutionSetV1;
-}
-
 async function loadGoalExecutionSetForUpdatePg(db: SouthstarDb, executionSetId: string): Promise<GoalExecutionSetV1> {
   const row = await db.one<{ payload_json: GoalExecutionSetV1 }>(
     "select payload_json from southstar.runtime_resources where resource_type = 'goal_execution_set' and resource_key = $1 for update",
@@ -395,97 +208,4 @@ function updateEntry(
     ...executionSet,
     entries: executionSet.entries.map((entry) => entry.sliceId === sliceId ? { ...entry, ...patch } : entry),
   };
-}
-
-function goalDesignPackageForSlice(pkg: GoalDesignPackage, slice: GoalSliceV1): GoalDesignPackage {
-  const sliceGoalContract = goalContractForSlice(pkg.goalContract, slice);
-  const sliceCriterionIds = new Set(sliceGoalContract.requirements.flatMap((requirement) => requirement.acceptanceCriteria.map((criterion) => criterion.id)));
-  return finalizeGoalDesignPackageV3({
-    schemaVersion: "southstar.goal_design_package.v3",
-    revision: pkg.revision,
-    ...(pkg.parentRevision !== undefined ? { parentRevision: pkg.parentRevision } : {}),
-    goalContract: sliceGoalContract,
-    requirementDraftHash: pkg.requirementDraftHash,
-    validationBindings: pkg.validationBindings.filter((binding) => slice.evaluatorContractRefs.includes(binding.id)),
-    ...(pkg.assuranceRiskAcceptances
-      ? { assuranceRiskAcceptances: pkg.assuranceRiskAcceptances.filter((acceptance) => sliceCriterionIds.has(acceptance.criterionId)) }
-      : {}),
-    slicePlan: {
-      schemaVersion: "southstar.goal_slice_plan.v1",
-      goalContractHash: "host-filled",
-      revision: pkg.slicePlan.revision,
-      slices: [{ ...slice, dependsOnSliceIds: [], dependencyArtifactRefs: [] }],
-    },
-    compositionStrategy: { mode: "single-run", sliceIds: [slice.id], rationale: `Compose slice ${slice.id} as one ordinary run.` },
-    templatePolicy: pkg.templatePolicy,
-    goalDesignSkillRef: pkg.goalDesignSkillRef,
-    goalDesignSkillVersionRef: pkg.goalDesignSkillVersionRef,
-    workspaceDiscoveryHash: pkg.workspaceDiscoveryHash,
-    mode: pkg.mode,
-  });
-}
-
-function goalContractForSlice(goalContract: GoalContractV1, slice: GoalSliceV1): GoalContractV1 {
-  const requirementIds = new Set(slice.requirementIds);
-  const artifactRefs = new Set([...slice.expectedArtifactRefs, ...slice.dependencyArtifactRefs]);
-  const requirements = goalContract.requirements
-    .filter((requirement) => requirementIds.has(requirement.id))
-    .map((requirement) => ({
-      id: requirement.id,
-      statement: requirement.statement,
-      acceptanceCriteria: [...requirement.acceptanceCriteria],
-      ...(requirement.semanticTags ? { semanticTags: [...requirement.semanticTags] } : {}),
-      blocking: requirement.blocking,
-      source: requirement.source,
-      expectedArtifacts: requirement.expectedArtifacts.map((artifact) => ({ ...artifact })),
-    }));
-  if (requirements.length === 0) throw new Error(`slice has no Goal Contract requirements: ${slice.id}`);
-  return finalizeGoalContract({
-    goalPrompt: `${goalContract.originalPrompt}\n\nSlice ${slice.id}: ${slice.outcome}`,
-    cwd: goalContract.workspace.cwd,
-    projectRef: goalContract.workspace.projectRef,
-    interpretation: {
-      domain: goalContract.domain,
-      intent: goalContract.intent,
-      workType: goalContract.workType,
-      summary: `${goalContract.summary} · ${slice.id}`,
-      requirements,
-      expectedArtifactRefs: goalContract.expectedArtifactRefs.filter((ref) => artifactRefs.has(ref)),
-      requiredCapabilities: [...goalContract.requiredCapabilities],
-      nonGoals: [...goalContract.nonGoals],
-      assumptions: [...goalContract.assumptions],
-      blockingInputs: [],
-      riskTags: [...goalContract.riskTags],
-      requestedSideEffects: [...goalContract.requestedSideEffects],
-    },
-  });
-}
-
-function topologicalSliceOrder(slices: GoalSliceV1[]): string[] {
-  const byId = new Map(slices.map((slice) => [slice.id, slice]));
-  const visited = new Set<string>();
-  const visiting = new Set<string>();
-  const order: string[] = [];
-  const visit = (id: string) => {
-    if (visited.has(id)) return;
-    if (visiting.has(id)) throw new Error(`slice dependency cycle: ${id}`);
-    const slice = byId.get(id);
-    if (!slice) throw new Error(`unknown slice dependency: ${id}`);
-    visiting.add(id);
-    for (const dependencyId of [...slice.dependsOnSliceIds].sort()) visit(dependencyId);
-    visiting.delete(id);
-    visited.add(id);
-    order.push(id);
-  };
-  for (const slice of [...slices].sort((a, b) => a.id.localeCompare(b.id))) visit(slice.id);
-  return order;
-}
-
-function fixedGoalInterpreter(goalContract: GoalContractV1): GoalContractInterpreter {
-  return { async interpret() { return goalContract; } };
-}
-
-function requiredString(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.length === 0) throw new Error(`${field} is required`);
-  return value;
 }

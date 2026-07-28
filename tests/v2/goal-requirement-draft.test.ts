@@ -25,6 +25,7 @@ function validInput(overrides: Partial<GoalRequirementDraftInputV1> = {}): GoalR
       blocking: true,
       userVisibleBehaviors: ["Reader opens the article locally"],
       businessRules: ["No network dependency"],
+      semanticTags: ["offline-article"],
       acceptanceCriteria: [{
         observableClaim: "article.html opens while the network is disabled",
         blocking: true,
@@ -95,6 +96,7 @@ test("LLM Requirement interpreter returns rich requirements without Library refs
             blocking: true,
             userVisibleBehaviors: ["Open locally"],
             businessRules: ["No network"],
+            semanticTags: ["offline-article"],
             acceptanceCriteria: [{
               observableClaim: "article.html opens with network disabled",
               blocking: true,
@@ -134,6 +136,78 @@ test("LLM Requirement interpreter returns rich requirements without Library refs
   assert.equal(draft.requirements[0]!.status, "ready");
 });
 
+test("LLM Requirement interpreter repairs scalar requiredAssurance into the declared array shape", async () => {
+  const base = validInput();
+  const invalidResponse = {
+    summary: base.summary,
+    requirements: [{
+      ...base.requirements[0]!,
+      acceptanceCriteria: [{
+        ...base.requirements[0]!.acceptanceCriteria[0]!,
+        requiredAssurance: "browser_interaction",
+      }],
+    }],
+    nonGoals: [],
+    blockingInputs: [],
+  };
+  const prompts: string[] = [];
+  const responseSchemas: unknown[] = [];
+  const interpreter = createLlmGoalRequirementDraftInterpreter({
+    model: "inline-required-assurance-repair-test",
+    client: {
+      async generateText({ prompt, responseSchema }) {
+        prompts.push(prompt);
+        responseSchemas.push(responseSchema);
+        if (prompts.length === 1 || !prompt.includes("requiredAssurance must be a JSON array with exactly one string")) {
+          return JSON.stringify(invalidResponse);
+        }
+        return JSON.stringify({
+          summary: base.summary,
+          requirements: [{
+            ...base.requirements[0]!,
+            acceptanceCriteria: [{
+              ...base.requirements[0]!.acceptanceCriteria[0]!,
+              requiredAssurance: ["browser_interaction"],
+            }],
+          }],
+          nonGoals: [],
+          blockingInputs: [],
+        });
+      },
+    },
+  });
+
+  const draft = await interpreter.interpret({
+    goalPrompt: base.goalPrompt,
+    cwd: base.cwd,
+    workspaceDiscovery: discovery(base.cwd),
+    goalDesignSkill: skill(),
+  });
+
+  assert.equal(prompts.length, 2);
+  assert.equal(responseSchemas.length, 2);
+  const responseSchema = responseSchemas[0] as {
+    schema: {
+      properties: {
+        requirements: {
+          items: {
+            properties: {
+              acceptanceCriteria: {
+                items: { properties: { requiredAssurance: unknown } };
+              };
+            };
+          };
+        };
+      };
+    };
+  };
+  assert.deepEqual(
+    responseSchema.schema.properties.requirements.items.properties.acceptanceCriteria.items.properties.requiredAssurance,
+    { type: "array", minItems: 1, maxItems: 1, items: { type: "string", enum: ["deterministic", "browser_interaction", "semantic_review", "human_approval"] } },
+  );
+  assert.deepEqual(draft.requirements[0]!.acceptanceCriteria[0]!.requiredAssurance, ["browser_interaction"]);
+});
+
 test("LLM Requirement interpreter separates independently failing outcomes into atomic Criteria", async () => {
   let prompt = "";
   const interpreter = createLlmGoalRequirementDraftInterpreter({
@@ -150,6 +224,7 @@ test("LLM Requirement interpreter separates independently failing outcomes into 
             blocking: true,
             userVisibleBehaviors: ["Open the article locally"],
             businessRules: ["No network dependency"],
+            semanticTags: ["offline-article"],
             acceptanceCriteria: [
               {
                 observableClaim: "article.html exists as the accepted HTML artifact",

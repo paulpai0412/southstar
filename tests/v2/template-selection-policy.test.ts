@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { WorkflowCompositionPlan } from "../../src/v2/design-library/types.ts";
-import { templateFallbackDecision } from "../../src/v2/ui-api/postgres-run-api.ts";
+import { templateSelectionDecision } from "../../src/v2/ui-api/postgres-run-api.ts";
 
 const plan = (selectedWorkflowTemplateRef?: string) => ({
   selectedWorkflowTemplateRef,
 } as unknown as WorkflowCompositionPlan);
 
 test("preferred template fallback becomes an explicit blocking decision", () => {
-  const decision = templateFallbackDecision({
+  const decision = templateSelectionDecision({
     draftId: "draft-1",
     goalDesignPackage: {
       templatePolicy: {
@@ -31,7 +31,7 @@ test("preferred template fallback becomes an explicit blocking decision", () => 
 });
 
 test("template fallback decision is absent when the preferred template is selected", () => {
-  const decision = templateFallbackDecision({
+  const decision = templateSelectionDecision({
     draftId: "draft-2",
     goalDesignPackage: {
       templatePolicy: {

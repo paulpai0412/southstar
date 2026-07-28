@@ -1,4 +1,5 @@
 import type { LibraryImportSourceDocument } from "./library-source-fetcher.ts";
+import type { RoleDefinition } from "../runtime-types.ts";
 
 export type LibraryImportCandidateKind =
   | "agent"
@@ -64,6 +65,8 @@ export type LibraryImportCandidate = {
   selectedByDefault: boolean;
   confidence?: number;
   description?: string;
+  /** Executable agent contract consumed by composition compilation. */
+  runtimeRole?: RoleDefinition;
   /** Reusable outcome vocabulary supplied by the source/LLM and reviewed by the user. */
   semanticTags?: string[];
   aliases?: string[];

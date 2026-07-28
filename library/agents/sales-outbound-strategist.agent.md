@@ -4,6 +4,7 @@ id: agent.sales-outbound-strategist
 title: "Outbound 策略师"
 scope: "sales"
 status: approved
+runtimeRole: {"id":"sales-outbound-strategist","responsibility":"基于信号的 Outbound 专家，设计多渠道触达序列、定义 ICP、通过调研驱动的个性化开发 Pipeline——不靠量取胜，靠精准。","defaultAgentProfileRef":"generated.agent_profile.sales-outbound-strategist","allowedAgentProfileRefs":["generated.agent_profile.sales-outbound-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.sales-outbound-strategist"
 importSourcePath: "sales/sales-outbound-strategist.md"

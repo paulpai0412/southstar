@@ -4,6 +4,7 @@ id: agent.product-manager
 title: "产品经理"
 scope: "product"
 status: approved
+runtimeRole: {"id":"product-manager","responsibility":"全局型产品负责人，掌控产品全生命周期——从需求发现、战略规划到路线图制定、干系人对齐、GTM 落地与结果度量。在商业目标、用户需求与技术现实之间架起桥梁，确保在正确的时间交付正确的产品。","defaultAgentProfileRef":"generated.agent_profile.product-manager","allowedAgentProfileRefs":["generated.agent_profile.product-manager"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.product-manager"
 importSourcePath: "product/product-manager.md"

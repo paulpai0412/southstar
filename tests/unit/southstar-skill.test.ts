@@ -21,7 +21,10 @@ test("Southstar project skill is discoverable and documents the complete Pi flow
   assert.match(skill, /southstar_workflow_confirm_goal_design/);
   assert.match(skill, /southstar_workflow_confirm_goal_design_stream/);
   assert.match(skill, /southstar_library_get_import_draft/);
-  assert.match(skill, /auto_until_blocked/);
+  assert.match(skill, /review_before_compose/);
+  assert.match(skill, /Do not call `southstar_workflow_confirm_requirements` automatically/);
+  assert.match(skill, /visible Compose DAG action is the sole owner of DAG composition/);
+  assert.match(skill, /Do not invoke `southstar_workflow_confirm_goal_design_stream` automatically after Library approval/);
   assert.match(skill, /Goal.*Requirement.*Slice.*DAG.*Executor/si);
   assert.match(skill, /structuredContent/);
   assert.match(skill, /never invent/i);

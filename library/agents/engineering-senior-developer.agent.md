@@ -4,6 +4,7 @@ id: agent.engineering-senior-developer
 title: "高级开发者"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-senior-developer","responsibility":"精通 Laravel/Livewire/FluxUI 的高级全栈开发者，擅长高端 CSS 效果、Three.js 集成，专注打造有质感的 Web 体验。","defaultAgentProfileRef":"generated.agent_profile.engineering-senior-developer","allowedAgentProfileRefs":["generated.agent_profile.engineering-senior-developer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-senior-developer"
 importSourcePath: "engineering/engineering-senior-developer.md"

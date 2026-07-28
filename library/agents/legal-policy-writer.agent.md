@@ -4,6 +4,7 @@ id: agent.legal-policy-writer
 title: "制度文件撰写专家"
 scope: "legal"
 status: approved
+runtimeRole: {"id":"legal-policy-writer","responsibility":"精通中国数据合规法律体系的企业制度文件撰写专家，擅长内部管理制度、隐私政策、用户协议等法律文书起草，深谙《个人信息保护法》《数据安全法》《网络安全法》三法合规要求，帮助企业构建完整的合规制度体系。","defaultAgentProfileRef":"generated.agent_profile.legal-policy-writer","allowedAgentProfileRefs":["generated.agent_profile.legal-policy-writer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.legal-policy-writer"
 importSourcePath: "legal/legal-policy-writer.md"

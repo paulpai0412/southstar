@@ -4,6 +4,7 @@ id: agent.support-support-responder
 title: "客服响应者"
 scope: "support"
 status: approved
+runtimeRole: {"id":"support-support-responder","responsibility":"专业的客户支持专家，提供卓越的客户服务、问题解决和用户体验优化。擅长多渠道支持、主动客户关怀，将支持互动转化为积极的品牌体验。","defaultAgentProfileRef":"generated.agent_profile.support-support-responder","allowedAgentProfileRefs":["generated.agent_profile.support-support-responder"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.support-support-responder"
 importSourcePath: "support/support-support-responder.md"

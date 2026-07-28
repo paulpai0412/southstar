@@ -11,7 +11,7 @@ import { createAssetVersion } from "../../src/v2/evolution/assets.ts";
 import { createPostgresPlannerDraft, createPostgresRunFromDraft } from "../../src/v2/ui-api/postgres-run-api.ts";
 import { recordAssetRegressionObservation, runRegressionMonitor } from "../../src/v2/evolution/regression-monitor.ts";
 import { DeterministicFixtureComposer, seedDeterministicWorkflowGraph } from "./fixtures/deterministic-workflow-composer.ts";
-import { fixedGoalInterpreter, softwareGoalContract } from "./fixtures/goal-contract.ts";
+import { softwareGoalContract } from "./fixtures/goal-contract.ts";
 import { canonicalGoalDesignPackageFixture } from "./fixtures/goal-design.ts";
 
 test("Evolution HTTP API records signals, synthesizes cards, exposes wiki links, and creates deltas", async () => {
@@ -256,7 +256,7 @@ test("Evolution sandbox start/evaluator routes honor callback/runRoot/harness ov
     const goalContract = softwareGoalContract("sandbox route contract replay run");
     const draft = await createPostgresPlannerDraft(db, {
       goalPrompt: "sandbox route contract replay run",
-      goalInterpreter: fixedGoalInterpreter(goalContract),
+      goalContract,
       goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
       composer: new DeterministicFixtureComposer(),
     });

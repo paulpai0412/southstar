@@ -4,6 +4,7 @@ id: agent.agentic-identity-trust
 title: "身份信任架构师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"agentic-identity-trust","responsibility":"为自主运行的 AI 智能体设计身份认证和信任验证体系，确保智能体能证明自己是谁、被授权做什么、实际做了什么。","defaultAgentProfileRef":"generated.agent_profile.agentic-identity-trust","allowedAgentProfileRefs":["generated.agent_profile.agentic-identity-trust"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.agentic-identity-trust"
 importSourcePath: "specialized/agentic-identity-trust.md"

@@ -14,7 +14,7 @@ import {
   recordRuntimeExceptionInTxPg,
 } from "../exceptions/postgres-runtime-exceptions.ts";
 import {
-  acceptedProducerArtifactRefsPg,
+  acceptedCoverageArtifactRefsPg,
   loadFrozenCoverageContextPg,
   frozenCoverageUnavailableDiagnosticPg,
   normalizeRequirementEvidenceRef,
@@ -284,11 +284,12 @@ async function evaluateCoveragePg(
       ));
       continue;
     }
-    const producerTaskIds = new Set(entry.producerTaskIds);
-    const acceptedRefs = await acceptedProducerArtifactRefsPg(db, runId, entry, context.manifest);
+    const outcomeProducerTaskIds = new Set(entry.producerTaskIds);
+    const evidenceTaskIds = new Set(entry.evidenceTaskIds ?? []);
+    const acceptedRefs = await acceptedCoverageArtifactRefsPg(db, runId, entry, context.manifest);
     const acceptedRefSet = new Set(acceptedRefs);
     const evaluatorTaskIds = new Set(entry.evaluatorTaskIds);
-    const passed = entry.evaluatorTaskIds.every((taskId) => !producerTaskIds.has(taskId))
+    const passed = entry.evaluatorTaskIds.every((taskId) => !outcomeProducerTaskIds.has(taskId) && !evidenceTaskIds.has(taskId))
       && acceptedRefs.length > 0
       && blockingBindings.every((binding) => results.some((row) => {
         const payload = asRecord(row.payload_json);

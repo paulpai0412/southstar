@@ -1,0 +1,66 @@
+schemaVersion: southstar.library.evaluator_profile_file.v1
+id: evaluator.vocabulary-quiz-accuracy-assurance-evaluator
+title: "Vocabulary Quiz Accuracy Assurance Evaluator"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "quiz"
+  - "answer-persistence"
+  - "accuracy-tracking"
+validatesArtifactRefs:
+  - "artifact.vocabulary-quiz-accuracy-assurance-evidence"
+requiredInputs:
+  - "artifact.vocabulary-quiz-accuracy-assurance-evidence"
+evidenceKinds:
+  - "screenshot"
+  - "test-result"
+  - "url"
+  - "artifact-ref"
+  - "workspace-snapshot"
+  - "command-output"
+verificationModes:
+  - "browser_interaction"
+  - "deterministic"
+  - "semantic_review"
+verificationProcedures:
+  - id: "browser-quiz-accuracy-display"
+    checkKind: "browser_interaction"
+    instruction: "Verify browser execution evidence demonstrates quiz completion and visible session and cumulative accuracy values derived from submitted answers."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "test-result"
+      - "url"
+  - id: "deterministic-quiz-artifact-integrity"
+    checkKind: "deterministic"
+    instruction: "Verify deterministic outputs and workspace evidence confirm persisted answer records and computed session/cumulative accuracy fields in the produced quiz evidence artifact."
+    allowedEvidenceKinds:
+      - "artifact-ref"
+      - "test-result"
+      - "workspace-snapshot"
+  - id: "deterministic-cross-session-accuracy"
+    checkKind: "deterministic"
+    instruction: "Verify deterministic test and command evidence confirms persisted quiz answers are reused across sessions and cumulative accuracy incorporates prior persisted answers."
+    allowedEvidenceKinds:
+      - "command-output"
+      - "test-result"
+  - id: "quiz-accuracy-coverage-review"
+    checkKind: "semantic_review"
+    instruction: "Review browser and deterministic evidence together to confirm complete requirement-level coverage for quiz flow, answer persistence, and accuracy tracking."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "test-result"
+      - "url"
+      - "artifact-ref"
+      - "workspace-snapshot"
+      - "command-output"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-evidence"
+  - "schema-nonconformance"
+  - "ui-regression"
+  - "persistence-regression"
+  - "accuracy-calculation-regression"
+importDraftId: "library-import-goal-0bd7f99f3cab8493ba3e0d5c17b05e8a"
+importCandidateKey: "evaluator.vocabulary-quiz-accuracy-assurance-evaluator"
+importSourcePath: "Confirmed-Goal-validation-gaps.md"

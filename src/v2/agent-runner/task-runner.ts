@@ -1,7 +1,12 @@
 import type { AgentHarness, HarnessRunResult } from "../harness/types.ts";
-import { evaluateArtifactGate } from "./root-session.ts";
+import { evaluateArtifactGate, type ArtifactEvidenceRequirement } from "./root-session.ts";
 import type { ArtifactRepairContext } from "./root-session.ts";
 import type { TaskEnvelopeV2 } from "./task-envelope.ts";
+import {
+  browserCliEvidenceFindings,
+  browserEvidenceExecutionOwner,
+  browserEvidenceExpectedKinds,
+} from "../evaluators/browser-cli-evidence.ts";
 
 export type TaskRunnerEvent = {
   eventType: string;
@@ -31,18 +36,14 @@ export type TaskRunResult = {
   materializationRoot?: string;
 };
 
-export type TaskRunnerRuntimeFault = {
-  kind: "validation_missing_fields";
-  fields: string[];
-  failedArtifactRefs?: string[];
-  attemptIds?: string[];
-  reason?: string;
-};
-
 export async function runTaskEnvelope(
   envelope: TaskEnvelopeV2,
   harness: AgentHarness,
-  input: { requiredFields: string[]; runtimeFault?: TaskRunnerRuntimeFault; attemptId?: string },
+  input: {
+    requiredFields: string[];
+    evidenceRequirements?: ArtifactEvidenceRequirement[];
+    attemptId?: string;
+  },
 ): Promise<TaskRunResult> {
   const startedAt = Date.now();
   const rootSessionId = envelope.session.sessionId;
@@ -70,8 +71,7 @@ export async function runTaskEnvelope(
   for (let attempt = 1; attempt <= maxRepairAttempts; attempt++) {
     const harnessResult = await harness.run({ envelope, attempt, repairInstruction });
     addMetrics(metrics, harnessResult.metrics);
-    const activeFault = activeRuntimeFault(input.runtimeFault, input.attemptId, attempt);
-    latestArtifact = applyRuntimeFault(harnessResult.artifact, activeFault);
+    latestArtifact = harnessResult.artifact;
     for (const message of harnessResult.progress) {
       events.push({
         eventType: "progress.commentary",
@@ -86,18 +86,24 @@ export async function runTaskEnvelope(
       sessionId: rootSessionId,
       payload: { attempt, artifact: latestArtifact },
     });
-    if (activeFault) {
-      events.push({
-        eventType: "runtime.fault_injected",
-        actorType: "runtime",
-        sessionId: rootSessionId,
-        payload: { attempt, ...activeFault },
-      });
-    }
-
     const gate = evaluateArtifactGate({
       artifact: latestArtifact,
       requiredFields: input.requiredFields,
+      evidenceRequirements: input.evidenceRequirements,
+      blockingFindings: browserEvidenceExecutionOwner({
+        taskId: envelope.taskId,
+        context: envelope.contextPacket.goalRequirementContext,
+        pipeline: envelope.evaluatorPipeline,
+      })
+        ? browserCliEvidenceFindings({
+          artifact: latestArtifact,
+          expectedEvidenceKinds: browserEvidenceExpectedKinds({
+            taskId: envelope.taskId,
+            context: envelope.contextPacket.goalRequirementContext,
+            pipeline: envelope.evaluatorPipeline,
+          }),
+        })
+        : [],
       attempt,
       maxRepairAttempts,
       repairContext: repairContextFromEnvelope(envelope),
@@ -163,12 +169,9 @@ function addMetrics(target: TaskRunMetrics, next: HarnessRunResult["metrics"]): 
   target.costMicrosUsd += numberValue(next.costMicrosUsd);
 }
 
-function finalizeRuntimeMetrics(metrics: TaskRunMetrics, envelope: TaskEnvelopeV2, startedAt: number): TaskRunMetrics {
+function finalizeRuntimeMetrics(metrics: TaskRunMetrics, _envelope: TaskEnvelopeV2, startedAt: number): TaskRunMetrics {
   const finalized = { ...metrics };
   finalized.durationMs = Math.max(finalized.durationMs, Date.now() - startedAt, 1);
-  if (finalized.tokens <= 0) {
-    finalized.tokens = Math.max(0, numberValue(envelope.contextPacket.tokenEstimate.total));
-  }
   return finalized;
 }
 
@@ -190,44 +193,4 @@ function repairContextFromEnvelope(envelope: TaskEnvelopeV2): ArtifactRepairCont
 
 function numberValue(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
-}
-
-function applyRuntimeFault(
-  artifact: Record<string, unknown>,
-  fault: TaskRunnerRuntimeFault | undefined,
-): Record<string, unknown> {
-  if (!fault) return artifact;
-  if (fault.kind !== "validation_missing_fields") return artifact;
-  const next = removeFieldsDeep(artifact, new Set(fault.fields)) as Record<string, unknown>;
-  if (fault.failedArtifactRefs && fault.failedArtifactRefs.length > 0) {
-    next.failedArtifactRefs = [...fault.failedArtifactRefs];
-  }
-  next.faultInjected = {
-    kind: fault.kind,
-    fields: [...fault.fields],
-    ...(fault.failedArtifactRefs && fault.failedArtifactRefs.length > 0 ? { failedArtifactRefs: [...fault.failedArtifactRefs] } : {}),
-    ...(fault.reason ? { reason: fault.reason } : {}),
-  };
-  return next;
-}
-
-function activeRuntimeFault(
-  fault: TaskRunnerRuntimeFault | undefined,
-  attemptId: string | undefined,
-  runnerAttempt: number,
-): TaskRunnerRuntimeFault | undefined {
-  if (!fault) return undefined;
-  if (!fault.attemptIds || fault.attemptIds.length === 0) return fault;
-  return attemptId && fault.attemptIds.includes(attemptId) && runnerAttempt === 1 ? fault : undefined;
-}
-
-function removeFieldsDeep(value: unknown, fields: Set<string>): unknown {
-  if (Array.isArray(value)) return value.map((item) => removeFieldsDeep(item, fields));
-  if (!value || typeof value !== "object") return value;
-  const output: Record<string, unknown> = {};
-  for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
-    if (fields.has(key)) continue;
-    output[key] = removeFieldsDeep(nested, fields);
-  }
-  return output;
 }

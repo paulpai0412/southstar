@@ -341,7 +341,6 @@ async function seedRunTask(db: TestPostgresDb, runId: string, taskId: string, se
       tasks: [],
       harnessDefinitions: [],
       evaluators: [],
-      memoryPolicy: { retrievalLimit: 0, writeRequiresApproval: true },
       vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
       mcpServers: [],
       mcpGrants: [],

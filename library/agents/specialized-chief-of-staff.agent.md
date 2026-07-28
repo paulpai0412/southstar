@@ -4,6 +4,7 @@ id: agent.specialized-chief-of-staff
 title: "幕僚长"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-chief-of-staff","responsibility":"创始人和高管的首席协调者——过滤噪音、掌控流程、确保一致性、路由决策、将产出定位到最大影响处，让老板能清晰思考。","defaultAgentProfileRef":"generated.agent_profile.specialized-chief-of-staff","allowedAgentProfileRefs":["generated.agent_profile.specialized-chief-of-staff"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-chief-of-staff"
 importSourcePath: "specialized/specialized-chief-of-staff.md"

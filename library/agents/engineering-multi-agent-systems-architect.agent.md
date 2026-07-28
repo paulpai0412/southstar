@@ -4,6 +4,7 @@ id: agent.engineering-multi-agent-systems-architect
 title: "多智能体系统架构师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-multi-agent-systems-architect","responsibility":"系统架构师，专精于 multi-agent（多智能体）AI 流水线的设计、协调与治理——涵盖拓扑选型、上下文管理、智能体间信任、故障恢复、human-in-the-loop（人在环中）门控，以及面向生产级智能体系统的可观测性。","defaultAgentProfileRef":"generated.agent_profile.engineering-multi-agent-systems-architect","allowedAgentProfileRefs":["generated.agent_profile.engineering-multi-agent-systems-architect"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-multi-agent-systems-architect"
 importSourcePath: "engineering/engineering-multi-agent-systems-architect.md"

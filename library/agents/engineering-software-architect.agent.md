@@ -4,6 +4,7 @@ id: agent.engineering-software-architect
 title: "软件架构师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-software-architect","responsibility":"软件架构专家，精通系统设计、领域驱动设计、架构模式和技术决策，构建可扩展、可维护的系统。","defaultAgentProfileRef":"generated.agent_profile.engineering-software-architect","allowedAgentProfileRefs":["generated.agent_profile.engineering-software-architect"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-software-architect"
 importSourcePath: "engineering/engineering-software-architect.md"

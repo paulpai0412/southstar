@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { RunGoalRequest, RunGoalResult } from "./run-goal-service.ts";
 
 export type PlannerIntakeBody = {
@@ -13,19 +12,18 @@ export type PlannerIntakeBody = {
 
 export function buildRunGoalRequestFromPlannerDraftBody(
   body: PlannerIntakeBody,
-  defaultCwd = process.cwd(),
 ): RunGoalRequest {
   const goalPrompt = requiredString(body.goalPrompt, "goalPrompt");
-  const cwd = optionalString(body.cwd) ?? defaultCwd;
+  const cwd = requiredString(body.cwd, "cwd");
   const sessionId = optionalString(body.sessionId);
   const projectRef = optionalString(body.projectRef);
+  const idempotencyKey = requiredString(body.idempotencyKey, "idempotencyKey");
   return {
     goalPrompt,
     cwd,
     ...(sessionId !== undefined ? { sessionId } : {}),
     ...(projectRef !== undefined ? { projectRef } : {}),
-    idempotencyKey: optionalString(body.idempotencyKey)
-      ?? legacyPlannerDraftIdempotencyKey(goalPrompt, cwd, projectRef),
+    idempotencyKey,
     ...(goalDesignMode(body.goalDesignMode) !== undefined ? { goalDesignMode: goalDesignMode(body.goalDesignMode) } : {}),
     ...(templatePolicy(body.templatePolicy) !== undefined ? { templatePolicy: templatePolicy(body.templatePolicy) } : {}),
   };
@@ -45,14 +43,13 @@ export function plannerDraftReceiptFromGoalResult(result: RunGoalResult, goalPro
     ...(result.goalDesignPackageHash ? { goalDesignPackageHash: result.goalDesignPackageHash } : {}),
     ...(result.vocabularyGaps ? { vocabularyGaps: result.vocabularyGaps } : {}),
     ...(result.libraryImportDraftId ? { libraryImportDraftId: result.libraryImportDraftId } : {}),
+    ...(result.compositionDraftId ? { compositionDraftId: result.compositionDraftId } : {}),
+    ...(result.compositionStatus ? { compositionStatus: result.compositionStatus } : {}),
+    ...(result.compositionValidationIssues ? { compositionValidationIssues: result.compositionValidationIssues } : {}),
     blockers: result.blockers,
     validationIssues: result.validationIssues ?? [],
     taskSummaries: [],
   };
-}
-
-function legacyPlannerDraftIdempotencyKey(goalPrompt: string, cwd: string, projectRef?: string): string {
-  return `planner-draft-${createHash("sha256").update(`${cwd}\n${projectRef ?? ""}\n${goalPrompt}`).digest("hex").slice(0, 24)}`;
 }
 
 function requiredString(value: unknown, field: string): string {

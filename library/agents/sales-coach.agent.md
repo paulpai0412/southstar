@@ -4,6 +4,7 @@ id: agent.sales-coach
 title: "销售教练"
 scope: "sales"
 status: approved
+runtimeRole: {"id":"sales-coach","responsibility":"专注销售团队能力提升的教练专家，擅长 Pipeline Review、通话辅导、单子策略和 Forecast 准确度管理。通过结构化辅导方法和行为反馈，让每个销售和每笔单子都变得更好。","defaultAgentProfileRef":"generated.agent_profile.sales-coach","allowedAgentProfileRefs":["generated.agent_profile.sales-coach"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.sales-coach"
 importSourcePath: "sales/sales-coach.md"

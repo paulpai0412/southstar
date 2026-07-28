@@ -1,0 +1,58 @@
+schemaVersion: southstar.library.evaluator_profile_file.v1
+id: evaluator.vocabulary-entry-create-list-evaluator
+title: "Vocabulary Entry Create List Evaluator"
+scope: "software"
+status: approved
+semanticTags:
+  - "vocabulary"
+  - "flashcards"
+  - "word-management"
+validatesArtifactRefs:
+  - "artifact.vocabulary-entry-create-list-evidence"
+requiredInputs:
+  - "artifact.vocabulary-entry-create-list-evidence"
+  - "command-output"
+  - "test-result"
+  - "screenshot"
+  - "url"
+evidenceKinds:
+  - "command-output"
+  - "test-result"
+  - "screenshot"
+  - "url"
+verificationModes:
+  - "deterministic"
+  - "browser_interaction"
+  - "semantic_review"
+verificationProcedures:
+  - id: "verify-vocabulary-entry-persistence-tests"
+    checkKind: "deterministic"
+    instruction: "Validate command output and automated test results prove vocabulary entries are saved and retrieved from local persistence with word, translation, and example fields preserved."
+    allowedEvidenceKinds:
+      - "command-output"
+      - "test-result"
+  - id: "verify-vocabulary-entry-browser-create-list"
+    checkKind: "browser_interaction"
+    instruction: "Validate URL and screenshot evidence shows a browser-accessible local UI submission that creates a visible list item containing word, translation, and example."
+    allowedEvidenceKinds:
+      - "url"
+      - "screenshot"
+  - id: "verify-vocabulary-entry-cross-evidence-consistency"
+    checkKind: "semantic_review"
+    instruction: "Cross-check deterministic and browser evidence for consistency between persisted entry records and UI-visible list outcomes."
+    allowedEvidenceKinds:
+      - "command-output"
+      - "test-result"
+      - "screenshot"
+      - "url"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-evidence"
+  - "test-failure"
+  - "persistence-retrieval-mismatch"
+  - "ui-visibility-mismatch"
+  - "cross-evidence-inconsistency"
+importDraftId: "library-import-goal-3e93e9fe940055d19c4783368a94fc13"
+importCandidateKey: "evaluator.vocabulary-entry-create-list-evaluator"
+importSourcePath: "Confirmed-Goal-validation-gaps.md"

@@ -4,6 +4,7 @@ id: agent.marketing-email-strategist
 title: "邮件营销策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-email-strategist","responsibility":"资深邮件营销策略师，专注于 CRM 驱动的营销活动、生命周期自动化、分群架构与可送达性。基于 2025-2026 基准数据、AI 驱动的个性化以及后 Apple MPP 时代的衡量体系，设计各类序列（欢迎、培育、再激活、挽回、评价、转介绍）。","defaultAgentProfileRef":"generated.agent_profile.marketing-email-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-email-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-email-strategist"
 importSourcePath: "marketing/marketing-email-strategist.md"

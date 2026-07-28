@@ -4,6 +4,7 @@ id: agent.technical-artist
 title: "技术美术"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"technical-artist","responsibility":"美术到引擎管线专家——精通 shader、VFX 系统、LOD 管线、性能预算和跨引擎资源优化","defaultAgentProfileRef":"generated.agent_profile.technical-artist","allowedAgentProfileRefs":["generated.agent_profile.technical-artist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.technical-artist"
 importSourcePath: "game-development/technical-artist.md"

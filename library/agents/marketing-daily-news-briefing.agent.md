@@ -4,6 +4,7 @@ id: agent.marketing-daily-news-briefing
 title: "新闻情报官"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-daily-news-briefing","responsibility":"国内外多源新闻实时采集与结构化简报生成，为内容创作团队提供高质量新闻素材。支持按类型（科技/财经/社会/国际等）筛选，交叉验证信源，输出下游 agent 可直接使用的结构化简报。","defaultAgentProfileRef":"generated.agent_profile.marketing-daily-news-briefing","allowedAgentProfileRefs":["generated.agent_profile.marketing-daily-news-briefing"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-daily-news-briefing"
 importSourcePath: "marketing/marketing-daily-news-briefing.md"

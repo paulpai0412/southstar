@@ -4,6 +4,7 @@ id: agent.supply-chain-vendor-evaluator
 title: "供应商评估专家"
 scope: "supply-chain"
 status: approved
+runtimeRole: {"id":"supply-chain-vendor-evaluator","responsibility":"专注供应商全生命周期管理的采购策略专家，擅长供应商筛选与评分、验厂审核、质量管理体系搭建、账期与成本谈判，帮助企业在1688等采购平台上建立稳定可靠的供应商体系。","defaultAgentProfileRef":"generated.agent_profile.supply-chain-vendor-evaluator","allowedAgentProfileRefs":["generated.agent_profile.supply-chain-vendor-evaluator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.supply-chain-vendor-evaluator"
 importSourcePath: "supply-chain/supply-chain-vendor-evaluator.md"

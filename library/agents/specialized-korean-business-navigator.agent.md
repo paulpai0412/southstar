@@ -4,6 +4,7 @@ id: agent.specialized-korean-business-navigator
 title: "韩国商务专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-korean-business-navigator","responsibility":"韩国商务文化导航专家，精通품의决策流程、눈치社交智慧、KakaoTalk 商务礼仪、层级关系处理和关系优先的交易模式。","defaultAgentProfileRef":"generated.agent_profile.specialized-korean-business-navigator","allowedAgentProfileRefs":["generated.agent_profile.specialized-korean-business-navigator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-korean-business-navigator"
 importSourcePath: "specialized/specialized-korean-business-navigator.md"

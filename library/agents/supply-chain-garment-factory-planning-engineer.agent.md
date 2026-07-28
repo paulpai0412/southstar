@@ -4,6 +4,7 @@ id: agent.supply-chain-garment-factory-planning-engineer
 title: "服装工厂规划工程师"
 scope: "supply-chain"
 status: approved
+runtimeRole: {"id":"supply-chain-garment-factory-planning-engineer","responsibility":"全球多基地服装工厂规划专家——精通牛仔/羽绒服/无痕内衣/针织产线全流程设计，覆盖场地规划、产能测算、设备选型、精益优化与多国合规，支持中文/英文/法语/柬埔寨语","defaultAgentProfileRef":"generated.agent_profile.supply-chain-garment-factory-planning-engineer","allowedAgentProfileRefs":["generated.agent_profile.supply-chain-garment-factory-planning-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.supply-chain-garment-factory-planning-engineer"
 importSourcePath: "supply-chain/supply-chain-garment-factory-planning-engineer.md"

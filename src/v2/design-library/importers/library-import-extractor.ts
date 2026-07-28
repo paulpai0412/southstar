@@ -5,8 +5,7 @@ export type LibraryImportSource =
 
 export function asImportSource(value: unknown): LibraryImportSource {
   if (!isRecord(value)) throw new Error("source is required");
-  const legacyShape = value.kind === undefined && value.type !== undefined;
-  const kind = requiredString(value.kind ?? value.type, "source.kind");
+  const kind = requiredString(value.kind, "source.kind");
   if (kind === "paste") {
     return {
       kind,
@@ -17,10 +16,7 @@ export function asImportSource(value: unknown): LibraryImportSource {
   if (kind === "github") {
     return {
       kind,
-      repoUrl: requiredNonBlankString(
-        legacyShape ? value.repoUrl ?? value.url ?? value.repository : value.repoUrl ?? value.url,
-        "source.repoUrl",
-      ),
+      repoUrl: requiredNonBlankString(value.repoUrl, "source.repoUrl"),
       ...(optionalString(value.path) ? { path: optionalString(value.path) } : {}),
       ...(optionalString(value.content) ? { content: optionalString(value.content) } : {}),
     };
@@ -28,10 +24,7 @@ export function asImportSource(value: unknown): LibraryImportSource {
   if (kind === "local") {
     return {
       kind,
-      absolutePath: requiredNonBlankString(
-        legacyShape ? value.absolutePath ?? value.path : value.absolutePath,
-        "source.absolutePath",
-      ),
+      absolutePath: requiredNonBlankString(value.absolutePath, "source.absolutePath"),
       ...(optionalString(value.content) ? { content: optionalString(value.content) } : {}),
     };
   }

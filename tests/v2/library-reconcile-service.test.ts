@@ -99,7 +99,14 @@ test("catalog discovers every supported Library file kind", async () => {
   for (const [relativePath, schemaVersion, id] of cases) {
     await mkdir(join(root, relativePath.split("/")[0]!), { recursive: true });
     const common = `schemaVersion: ${schemaVersion}\nid: ${id}\ntitle: ${id}\nscope: global\nstatus: draft\n`;
-    const content = relativePath.endsWith(".md") ? `---\n${common}---\ninstructions\n` : common;
+    const contractFields = relativePath.endsWith(".tool.yaml")
+      ? "operations:\n  - read\nruntimeToolNames:\n  - read\n"
+      : relativePath.endsWith(".artifact.yaml")
+        ? "artifactType: test\nmediaTypes:\n  - application/json\nevidenceKinds:\n  - artifact-ref\nvalidationRules:\n  - valid\nschemaRef: schema.test.v1\nrequiredFields:\n  - summary\nevidenceFields: []\nprovenanceRequirements:\n  - source\n"
+        : relativePath.endsWith(".evaluator.yaml")
+          ? "validatesArtifactRefs:\n  - artifact.a\nrequiredInputs:\n  - artifact.a\nevidenceKinds:\n  - artifact-ref\nverificationModes:\n  - deterministic\nverificationProcedures:\n  - id: check\n    checkKind: deterministic\n    instruction: verify\n    allowedEvidenceKinds:\n      - artifact-ref\nindependencePolicy: independent\nresultSchemaRef: southstar.requirement_evaluator_result.v2\nfailureClassifications:\n  - failure\n"
+          : "";
+    const content = relativePath.endsWith(".md") ? `---\n${common}---\ninstructions\n` : `${common}${contractFields}`;
     await writeFile(join(root, relativePath), content);
   }
   const catalog = await loadLibraryFileCatalog({ root });

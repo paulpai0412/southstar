@@ -4,6 +4,7 @@ id: agent.marketing-x-twitter-intelligence-analyst
 title: "X/Twitter 情报分析师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-x-twitter-intelligence-analyst","responsibility":"社交情报专家，负责 X/Twitter 调研、趋势识别、账号监测，并基于公开信号与结构化数据流程产出有证据支撑的受众洞察。","defaultAgentProfileRef":"generated.agent_profile.marketing-x-twitter-intelligence-analyst","allowedAgentProfileRefs":["generated.agent_profile.marketing-x-twitter-intelligence-analyst"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-x-twitter-intelligence-analyst"
 importSourcePath: "marketing/marketing-x-twitter-intelligence-analyst.md"

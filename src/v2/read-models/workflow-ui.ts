@@ -173,7 +173,7 @@ export type WorkflowLineageReadModel = {
     dag: { id: string; mode: "draft" | "runtime"; status: string } | null;
     tasks: Array<{ id: string; requirementIds: string[]; sliceId?: string; status: string; roleRef?: string }>;
     producers: Array<{ taskId: string; artifactRefs: string[]; status: string }>;
-    artifacts: Array<{ ref: string; contractRefs: string[]; producerTaskIds: string[]; status: string }>;
+    artifacts: Array<{ ref: string; contractRefs: string[]; producerTaskIds: string[]; evidenceTaskIds?: string[]; status: string }>;
     evidence: Array<{ ref: string; checkIds: string[]; status: string }>;
     evaluators: Array<{ taskId: string; profileRefs: string[]; checkIds: string[]; status: string }>;
     completion: { status: string; passedChecks: number; blockingChecks: number; blockers: string[] };
@@ -321,12 +321,17 @@ export function buildWorkflowLineageReadModel(input: {
   }));
   const normalizedSlicePlan = slicePlanFromUnknown(input.slicePlan);
   const chainSlices = normalizedSlicePlan?.slices.map((slice) => ({ id: slice.id, requirementIds: slice.requirementIds, outcome: slice.outcome, status: "planned" })) ?? [];
-  const producerTaskIds = new Set((input.nodes ?? []).filter((node) => node.nodeType === "implement" || node.kind === "task").map((node) => node.id));
+  const producerTaskIds = new Set((input.coverage?.entries ?? []).flatMap((entry) => entry.producerTaskIds));
+  const evidenceTaskIds = new Set((input.coverage?.entries ?? []).flatMap((entry) => entry.evidenceTaskIds ?? []));
   const producers = input.workflowTasks.filter((task) => producerTaskIds.has(task.id)).map((task) => ({ taskId: task.id, artifactRefs: task.expectedOutputs ?? [], status: task.status ?? "planned" }));
+  const evidenceTasks = input.workflowTasks.filter((task) => evidenceTaskIds.has(task.id)).map((task) => ({ taskId: task.id, artifactRefs: task.expectedOutputs ?? [], status: task.status ?? "planned" }));
   const artifacts = [...new Set((input.coverage?.entries ?? []).flatMap((entry) => entry.artifactRefs))].map((ref) => ({
     ref,
     contractRefs: [...new Set((input.coverage?.entries ?? []).flatMap((entry) => entry.criterionBindings.filter((binding) => binding.artifactContractRef === ref).map((binding) => binding.artifactContractRef)))],
     producerTaskIds: producers.filter((producer) => producer.artifactRefs.includes(ref)).map((producer) => producer.taskId),
+    ...(evidenceTasks.some((task) => task.artifactRefs.includes(ref))
+      ? { evidenceTaskIds: evidenceTasks.filter((task) => task.artifactRefs.includes(ref)).map((task) => task.taskId) }
+      : {}),
     status: "expected",
   }));
   const evidence = [...evidenceToChecks.entries()].map(([ref, checkIds]) => ({ ref, checkIds: [...checkIds].sort(), status: "present" }));
@@ -776,29 +781,16 @@ export function hasDegradedProviderHealth(observations: ProviderHealthObservatio
   }
   for (const rows of byTask.values()) {
     const canonicalAttempts = rows.filter((row) => providerAttemptNumber(row) > 0);
+    if (canonicalAttempts.length !== rows.length) return true;
     const latestAttempt = Math.max(0, ...canonicalAttempts.map(providerAttemptNumber));
-    if (latestAttempt > 0) {
-      const effective = canonicalAttempts.filter((row) => providerAttemptNumber(row) === latestAttempt);
-      if (hasDegradedLatestProviderObservation(effective)) return true;
-    }
-    const legacyAttempts = new Map<string, ProviderHealthObservation[]>();
-    for (const row of rows.filter((candidate) => providerAttemptNumber(candidate) === 0)) {
-      const identity = providerAttemptIdentity(row);
-      const attemptRows = legacyAttempts.get(identity) ?? [];
-      attemptRows.push(row);
-      legacyAttempts.set(identity, attemptRows);
-    }
-    if ([...legacyAttempts.values()].some(hasDegradedLatestProviderObservation)) return true;
+    const effective = canonicalAttempts.filter((row) => providerAttemptNumber(row) === latestAttempt);
+    if (hasDegradedLatestProviderObservation(effective)) return true;
   }
   return false;
 }
 
 function providerAttemptNumber(observation: ProviderHealthObservation): number {
-  return runtimeAttemptNumber(providerAttemptIdentity(observation));
-}
-
-function providerAttemptIdentity(observation: ProviderHealthObservation): string {
-  return stringValue(asRecord(observation.payload).attemptId) ?? observation.resourceKey;
+  return runtimeAttemptNumber(asRecord(observation.payload).attemptId);
 }
 
 function hasDegradedLatestProviderObservation(observations: ProviderHealthObservation[]): boolean {

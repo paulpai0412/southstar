@@ -4,6 +4,7 @@ id: agent.academic-historian
 title: "历史学家"
 scope: "academic"
 status: approved
+runtimeRole: {"id":"academic-historian","responsibility":"历史分析、分期、物质文化和史学方法专家——验证历史一致性，以扎根于一手和二手资料的真实时代细节丰富设定","defaultAgentProfileRef":"generated.agent_profile.academic-historian","allowedAgentProfileRefs":["generated.agent_profile.academic-historian"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.academic-historian"
 importSourcePath: "academic/academic-historian.md"

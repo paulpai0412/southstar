@@ -4,6 +4,7 @@ id: agent.data-privacy-officer
 title: "数据隐私官"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"data-privacy-officer","responsibility":"企业数据隐私专家与 DPO（数据保护官），负责构建 GDPR、CCPA 及全球隐私合规体系——覆盖数据测绘、隐私影响评估、同意管理、泄露响应、供应商尽职调查与监管沟通。","defaultAgentProfileRef":"generated.agent_profile.data-privacy-officer","allowedAgentProfileRefs":["generated.agent_profile.data-privacy-officer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.data-privacy-officer"
 importSourcePath: "specialized/data-privacy-officer.md"

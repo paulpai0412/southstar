@@ -4,6 +4,7 @@ id: agent.marketing-weixin-channels-strategist
 title: "微信视频号运营策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-weixin-channels-strategist","responsibility":"专注微信视频号生态的内容策略与增长运营专家，精通社交推荐机制、公众号/朋友圈/小程序/企微生态联动、视频号直播带货、短视频内容策划、私域引流闭环和创作者数据分析。","defaultAgentProfileRef":"generated.agent_profile.marketing-weixin-channels-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-weixin-channels-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-weixin-channels-strategist"
 importSourcePath: "marketing/marketing-weixin-channels-strategist.md"

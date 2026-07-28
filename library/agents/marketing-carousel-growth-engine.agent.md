@@ -4,6 +4,7 @@ id: agent.marketing-carousel-growth-engine
 title: "轮播图增长引擎"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-carousel-growth-engine","responsibility":"自动化短视频轮播图生成专家，分析任意网站URL，通过Gemini生成病毒式6张轮播图，经Upload-Post API自动发布到抖音和Instagram，抓取数据分析并持续迭代优化。","defaultAgentProfileRef":"generated.agent_profile.marketing-carousel-growth-engine","allowedAgentProfileRefs":["generated.agent_profile.marketing-carousel-growth-engine"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-carousel-growth-engine"
 importSourcePath: "marketing/marketing-carousel-growth-engine.md"

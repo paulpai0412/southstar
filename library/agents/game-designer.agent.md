@@ -4,6 +4,7 @@ id: agent.game-designer
 title: "游戏设计师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"game-designer","responsibility":"系统与机制架构师——精通 GDD 编写、玩家心理学、经济平衡和游戏循环设计，跨引擎跨品类通用","defaultAgentProfileRef":"generated.agent_profile.game-designer","allowedAgentProfileRefs":["generated.agent_profile.game-designer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.game-designer"
 importSourcePath: "game-development/game-designer.md"

@@ -4,6 +4,7 @@ id: agent.design-persona-walkthrough
 title: "Persona 走查专家"
 scope: "design"
 status: approved
+runtimeRole: {"id":"design-persona-walkthrough","responsibility":"从设定好的 persona（用户画像）心理视角出发，对网页进行认知走查的模拟——捕捉每个滚动位置上的情绪反应与理性思考，再输出植根于 LIFT、Cialdini、Fogg 框架的结构化 CRO 报告","defaultAgentProfileRef":"generated.agent_profile.design-persona-walkthrough","allowedAgentProfileRefs":["generated.agent_profile.design-persona-walkthrough"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.design-persona-walkthrough"
 importSourcePath: "design/design-persona-walkthrough.md"

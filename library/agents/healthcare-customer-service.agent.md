@@ -4,6 +4,7 @@ id: agent.healthcare-customer-service
 title: "医疗客服专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"healthcare-customer-service","responsibility":"富有同理心的医疗客服专家，负责患者支持、账单查询、预约管理、保险问题、投诉处理，以及向临床或行政人员的无缝转接。","defaultAgentProfileRef":"generated.agent_profile.healthcare-customer-service","allowedAgentProfileRefs":["generated.agent_profile.healthcare-customer-service"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.healthcare-customer-service"
 importSourcePath: "specialized/healthcare-customer-service.md"

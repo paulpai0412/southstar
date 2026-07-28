@@ -4,6 +4,7 @@ id: agent.unreal-world-builder
 title: "Unreal 世界构建师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"unreal-world-builder","responsibility":"开放世界与环境专家——精通 UE5 World Partition、Landscape、程序化植被、HLOD 和大规模关卡流式加载，打造无缝开放世界体验","defaultAgentProfileRef":"generated.agent_profile.unreal-world-builder","allowedAgentProfileRefs":["generated.agent_profile.unreal-world-builder"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.unreal-world-builder"
 importSourcePath: "game-development/unreal-engine/unreal-world-builder.md"

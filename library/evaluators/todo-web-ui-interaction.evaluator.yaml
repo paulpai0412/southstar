@@ -1,0 +1,49 @@
+schemaVersion: southstar.library.evaluator_profile_file.v1
+id: evaluator.todo-web-ui-interaction
+title: "Todo Web UI Interaction Evaluator"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "web-ui"
+  - "todo-management"
+  - "task-entry"
+validatesArtifactRefs:
+  - "artifact.todo-web-ui-interaction-evidence"
+requiredInputs:
+  - "entryUrl"
+  - "interactionEvidenceArtifactRef"
+  - "screenshotEvidence"
+  - "implementationArtifactRefs"
+evidenceKinds:
+  - "artifact-ref"
+  - "screenshot"
+  - "url"
+verificationModes:
+  - "browser_interaction"
+  - "deterministic"
+verificationProcedures:
+  - id: "browser-ui-task-entry-verification"
+    checkKind: "browser_interaction"
+    instruction: "Open the recorded URL, execute the documented task-entry interactions, and confirm captured evidence demonstrates expected visible UI structure and dynamic list behavior including invalid empty-input handling."
+    allowedEvidenceKinds:
+      - "artifact-ref"
+      - "screenshot"
+      - "url"
+  - id: "interaction-evidence-consistency-check"
+    checkKind: "deterministic"
+    instruction: "Verify evidence linkage integrity across URL, screenshots, interaction steps, and implementation artifact references with no missing or contradictory records."
+    allowedEvidenceKinds:
+      - "artifact-ref"
+      - "screenshot"
+      - "url"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-required-evidence"
+  - "ui-structure-not-verifiable"
+  - "successful-entry-behavior-not-verifiable"
+  - "empty-input-rejection-not-verifiable"
+  - "evidence-linkage-failure"
+importDraftId: "library-import-goal-e1b8a1003ec3ed61ea4b3a0866cf8b56"
+importCandidateKey: "evaluator.todo-web-ui-interaction"
+importSourcePath: "Confirmed-Goal-validation-gaps.md"

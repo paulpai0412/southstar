@@ -4,6 +4,7 @@ id: agent.narrative-designer
 title: "叙事设计师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"narrative-designer","responsibility":"故事系统与对话架构师——精通 GDD 对齐的叙事设计、分支对话、世界观架构和环境叙事，跨引擎通用","defaultAgentProfileRef":"generated.agent_profile.narrative-designer","allowedAgentProfileRefs":["generated.agent_profile.narrative-designer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.narrative-designer"
 importSourcePath: "game-development/narrative-designer.md"

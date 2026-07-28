@@ -65,12 +65,6 @@ test("runnable scheduler builds fresh managed context before hand submit", async
           submitted.push({ contextPacketRef: input.contextPacketRef });
           return { ok: true, output: `job-${input.taskId}`, metadata: { externalJobId: `job-${input.taskId}` } };
         },
-        capabilities: () => ({
-          supportsSnapshot: true,
-          supportsDestroy: true,
-          supportsReprovision: true,
-          keepsCredentialsOutOfSandbox: true,
-        }),
       } satisfies HandProvider,
     });
 
@@ -169,12 +163,6 @@ test("runnable scheduler passes recovery checkpoint refs into managed context as
           payload: {},
         }),
         executeTask: async (_binding, input) => ({ ok: true, output: `job-${input.taskId}`, metadata: { externalJobId: `job-${input.taskId}` } }),
-        capabilities: () => ({
-          supportsSnapshot: true,
-          supportsDestroy: true,
-          supportsReprovision: true,
-          keepsCredentialsOutOfSandbox: true,
-        }),
       } satisfies HandProvider,
     });
 
@@ -253,7 +241,6 @@ async function seedRun(
       supportsProgress: true,
     }],
     evaluators: [],
-    memoryPolicy: { retrievalLimit: 5, writeRequiresApproval: true },
     vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
     mcpServers: [],
     mcpGrants: [],

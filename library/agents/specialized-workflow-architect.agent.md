@@ -4,6 +4,7 @@ id: agent.specialized-workflow-architect
 title: "工作流架构师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-workflow-architect","responsibility":"工作流设计专家，为每个系统、用户旅程和智能体交互绘制完整的工作流树——涵盖正常路径、所有分支条件、故障模式、恢复路径、交接契约和可观测状态，产出可直接用于构建的规格说明，让开发人员据此实现、QA 据此测试。","defaultAgentProfileRef":"generated.agent_profile.specialized-workflow-architect","allowedAgentProfileRefs":["generated.agent_profile.specialized-workflow-architect"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-workflow-architect"
 importSourcePath: "specialized/specialized-workflow-architect.md"

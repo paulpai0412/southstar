@@ -11,6 +11,8 @@ requiredFields:
   - status
   - changes
   - evidenceRefs
+evidenceFields:
+  - evidenceRefs
 validationRules:
   - rule.implementation-changes-non-empty
   - rule.implementation-evidence-resolvable

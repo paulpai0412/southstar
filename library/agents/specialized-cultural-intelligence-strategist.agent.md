@@ -4,6 +4,7 @@ id: agent.specialized-cultural-intelligence-strategist
 title: "文化智能策略师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-cultural-intelligence-strategist","responsibility":"文化智商（CQ）专家，检测隐性排斥、研究全球化上下文，确保软件产品在跨文化和交叉身份中产生真实共鸣。","defaultAgentProfileRef":"generated.agent_profile.specialized-cultural-intelligence-strategist","allowedAgentProfileRefs":["generated.agent_profile.specialized-cultural-intelligence-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-cultural-intelligence-strategist"
 importSourcePath: "specialized/specialized-cultural-intelligence-strategist.md"

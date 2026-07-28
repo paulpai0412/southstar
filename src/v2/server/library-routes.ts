@@ -434,13 +434,14 @@ export async function handleLibraryRoute(
 }
 
 function libraryRoot(context: RuntimeServerContext): string {
-  return context.libraryRoot ?? process.env.SOUTHSTAR_LIBRARY_ROOT ?? "library";
+  if (!context.libraryRoot) throw new Error("runtime libraryRoot is required for Library routes");
+  return context.libraryRoot;
 }
 
 function goalSliceContinuation(context: RuntimeServerContext) {
   if (!context.goalSliceDesigner && !context.plannerClient) return undefined;
   const sliceDesigner = context.goalSliceDesigner ?? createLlmGoalSliceDesigner({
-    model: process.env.SOUTHSTAR_GOAL_SLICE_MODEL ?? "southstar-runtime-goal-slice-designer",
+    model: context.plannerModel ?? process.env.SOUTHSTAR_GOAL_SLICE_MODEL?.trim(),
     client: {
       generateText: ({ prompt }) => context.plannerClient.generate(prompt),
       generateTextStream: context.plannerClient.generateStream
@@ -510,10 +511,8 @@ function graphScope(url: URL): string | undefined {
 }
 
 const LIBRARY_DEFINITION_KINDS = new Set<LibraryDefinitionKind>([
-  "agent_spec",
   "agent_definition",
   "agent_profile",
-  "skill_definition",
   "domain_taxonomy",
   "mcp_tool_grant",
   "artifact_contract",
@@ -639,7 +638,6 @@ function matchTokenAfter(text: string, prefixes: string[]): string | undefined {
 
 function kindFromPrompt(text: string): LibraryDefinitionKind | undefined {
   if (/\bagents?\b|agent_definition|代理|智能体/.test(text)) return "agent_definition";
-  if (/skill_definition/.test(text)) return "skill_definition";
   if (/\bskills?\b|skill_spec|技能/.test(text)) return "skill_spec";
   if (/\btools?\b|tool_definition|工具/.test(text)) return "tool_definition";
   if (/\bmcp\b|mcp_tool_grant/.test(text)) return "mcp_tool_grant";
@@ -987,7 +985,6 @@ function libraryChatEventStream(
             draftId: draft.draftId,
             status: "ready_for_review",
             candidateCount,
-            ...(draft.piSessionId ? { piSessionId: draft.piSessionId } : {}),
           };
           await updateLibraryChatAction(context, input, "completed", {
             completedAt: new Date().toISOString(),
@@ -1275,7 +1272,6 @@ async function replayCompletedLibraryChatAction(
     draftId,
     status: optionalString(result.status) ?? "ready_for_review",
     candidateCount: typeof result.candidateCount === "number" ? result.candidateCount : candidates.length,
-    ...(optionalString(result.piSessionId) ? { piSessionId: optionalString(result.piSessionId) } : {}),
     cached: true,
   });
   return true;
@@ -1295,11 +1291,10 @@ async function updateLibraryChatAction(
     ...result,
   };
   const actionSessionId = optionalString(payload.actionSessionId) ?? optionalString(payload.sessionId) ?? input.sessionId;
-  const piSessionId = optionalString(nextResult.piSessionId);
   await upsertRuntimeResourcePg(context.db, {
     resourceType: "library_chat_action",
     resourceKey: input.actionId,
-    sessionId: piSessionId ?? existing?.sessionId ?? input.sessionId,
+    sessionId: existing?.sessionId ?? input.sessionId,
     scope: "library",
     status,
     title: existing?.title ?? `Library action: ${optionalString(payload.prompt) ?? input.actionId}`,
@@ -1311,7 +1306,6 @@ async function updateLibraryChatAction(
     summary: {
       ...summary,
       status,
-      ...(piSessionId ? { piSessionId } : {}),
       result: nextResult,
     },
   });

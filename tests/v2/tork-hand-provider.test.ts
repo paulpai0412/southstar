@@ -442,6 +442,8 @@ function workflowManifest(options: { harnessKind?: "codex" | "pi-agent" } = {}):
     workflowId: "wf-tork-hand-provider",
     title: "Tork hand provider workflow",
     goalPrompt: "submit one task from the hand provider",
+    domain: "software",
+    intent: "submit_workflow",
     tasks: [
       {
         id: "task-a",
@@ -469,7 +471,7 @@ function workflowManifest(options: { harnessKind?: "codex" | "pi-agent" } = {}):
         entrypoint: "southstar-agent-runner",
         image,
         capabilities: ["software"],
-        inputProtocol: harnessKind === "pi-agent" ? "task-envelope-v2" : "task-envelope-v1",
+        inputProtocol: "task-envelope-v2",
         eventProtocol: "southstar-events-v1",
         supportsCheckpoint: true,
         supportsSteering: true,
@@ -477,7 +479,6 @@ function workflowManifest(options: { harnessKind?: "codex" | "pi-agent" } = {}):
       },
     ],
     evaluators: [{ id: "schema-evaluator-v1", kind: "schema", artifactTypes: ["implementation-report"], requiredFields: ["summary"] }],
-    memoryPolicy: { retrievalLimit: 5, writeRequiresApproval: true },
     vaultPolicy: { leaseTtlSeconds: 900, mountMode: "ephemeral-file" },
     mcpServers: [],
     mcpGrants: [],

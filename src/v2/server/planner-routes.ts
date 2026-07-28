@@ -55,6 +55,7 @@ import { resolveAndPersistGoalValidationPg } from "../orchestration/goal-validat
 import {
   createPostgresRunFromDraft,
   getPostgresPlannerDraftOrchestration,
+  getPostgresPlannerDraftOrchestrationForSession,
   patchPostgresPlannerDraftTaskProfileOverride,
   validatePostgresPlannerDraft,
 } from "../ui-api/postgres-run-api.ts";
@@ -323,6 +324,14 @@ export async function handlePlannerRoute(
     }
   }
 
+  if (request.method === "GET" && url.pathname === "/api/v2/planner/drafts") {
+    const sessionId = requiredString(url.searchParams.get("sessionId"), "sessionId");
+    return json(
+      "planner-draft-orchestration",
+      await getPostgresPlannerDraftOrchestrationForSession(context.db, { sessionId }),
+    );
+  }
+
   if (request.method === "POST" && url.pathname === "/api/v2/planner/drafts") {
     const body = await readJsonBody<{
       goalPrompt?: unknown;
@@ -393,7 +402,10 @@ export async function handlePlannerRoute(
   const draftRunMatch = url.pathname.match(/^\/api\/v2\/planner\/drafts\/([^/]+)\/runs$/);
   if (request.method === "POST" && draftRunMatch) {
     const draftId = decodeURIComponent(draftRunMatch[1]!);
-    return json("run", await createPostgresRunFromDraft(context.db, { draftId }));
+    return json("run", await createPostgresRunFromDraft(context.db, {
+      draftId,
+      ...(context.libraryRoot ? { libraryRoot: context.libraryRoot } : {}),
+    }));
   }
 
   const profileOverrideMatch = url.pathname.match(/^\/api\/v2\/planner\/drafts\/([^/]+)\/tasks\/([^/]+)\/profile-override$/);
@@ -408,7 +420,10 @@ export async function handlePlannerRoute(
   if (request.method === "POST" && url.pathname === "/api/v2/runs") {
     const body = await readJsonBody<{ draftId?: string }>(request);
     if (!body.draftId) throw new Error("draftId is required");
-    return json("run", await createPostgresRunFromDraft(context.db, { draftId: body.draftId }));
+    return json("run", await createPostgresRunFromDraft(context.db, {
+      draftId: body.draftId,
+      ...(context.libraryRoot ? { libraryRoot: context.libraryRoot } : {}),
+    }));
   }
 
   return undefined;
@@ -631,7 +646,19 @@ function createGoalRequirementConfirmationStreamResponse(
         send("goal_design", designed);
         send("done", designed);
       } catch (error) {
-        send("error", { error: error instanceof Error ? error.message : String(error) });
+        const message = error instanceof Error ? error.message : String(error);
+        try {
+          const persisted = await getPostgresPlannerDraftOrchestration(context.db, { draftId: input.draftId });
+          send("goal_requirements", persisted);
+        } catch (projectionError) {
+          send("goal.validation.failed", {
+            draftId: input.draftId,
+            error: message,
+            stateReadError: projectionError instanceof Error ? projectionError.message : String(projectionError),
+          });
+        }
+        send("goal.validation.failed", { draftId: input.draftId, error: message });
+        send("error", { error: message });
       } finally {
         const wasClosed = closed;
         closed = true;
@@ -705,11 +732,15 @@ function sendGoalDesignConfirmationResultFrames(
 ): void {
   send("draft", {
     draftId: result.draftId,
+    status: result.draftStatus,
     draftStatus: result.draftStatus,
     ...(result.goalContractHash ? { goalContractHash: result.goalContractHash } : {}),
     goalDesignPackageHash: result.goalDesignPackageHash,
     goalDesignPhase: result.goalDesignPhase,
     blockers: result.blockers,
+    ...(result.compositionDraftId ? { compositionDraftId: result.compositionDraftId } : {}),
+    ...(result.compositionStatus ? { compositionStatus: result.compositionStatus } : {}),
+    ...(result.compositionValidationIssues ? { compositionValidationIssues: result.compositionValidationIssues } : {}),
   });
   if (result.runId) {
     send("run", { runId: result.runId, runStatus: result.runStatus });
@@ -1055,20 +1086,30 @@ function resolvePlannerWorkflowComposer(
 ): WorkflowComposer {
   if (context.workflowComposer) return context.workflowComposer;
   return new LlmWorkflowComposer({
-    model: process.env.SOUTHSTAR_WORKFLOW_COMPOSER_MODEL ?? "southstar-runtime-workflow-composer",
+    model: context.plannerModel ?? process.env.SOUTHSTAR_WORKFLOW_COMPOSER_MODEL?.trim(),
     composerSop: () => loadWorkflowComposerSopPg(context.db),
     runtimeProfileBinding: resolvePiDefaultRuntimeProfileBinding,
     runtimeBindingCapabilities: runtimeBindingCapabilitiesFromEnv(),
     client: {
       async generateText(input) {
-        return await context.plannerClient.generate(input.prompt);
+        return await context.plannerClient.generate(
+          input.prompt,
+          input.responseSchema ? { responseSchema: input.responseSchema } : undefined,
+        );
       },
       async generateTextStream(input, handlers) {
         if (context.plannerClient.generateStream) {
-          return await context.plannerClient.generateStream(input.prompt, { onDelta: handlers.onDelta });
+          return await context.plannerClient.generateStream(
+            input.prompt,
+            { onDelta: handlers.onDelta },
+            input.responseSchema ? { responseSchema: input.responseSchema } : undefined,
+          );
         }
         options.onStreamDegraded?.("Planner client does not expose true token streaming; using final text only.");
-        return await context.plannerClient.generate(input.prompt);
+        return await context.plannerClient.generate(
+          input.prompt,
+          input.responseSchema ? { responseSchema: input.responseSchema } : undefined,
+        );
       },
     },
   });
@@ -1079,7 +1120,7 @@ export function resolveGoalInterpreter(context: RuntimeServerContext): GoalContr
   return {
     interpret: (input) => interpretGoalContractWithLlm({
       ...input,
-      model: process.env.SOUTHSTAR_GOAL_INTERPRETER_MODEL ?? "southstar-runtime-goal-interpreter",
+      model: context.plannerModel ?? process.env.SOUTHSTAR_GOAL_INTERPRETER_MODEL?.trim(),
       client: {
         generateText: ({ prompt }) => context.plannerClient.generate(prompt),
         generateTextStream: context.plannerClient.generateStream
@@ -1093,11 +1134,15 @@ export function resolveGoalInterpreter(context: RuntimeServerContext): GoalContr
 export function resolveGoalRequirementInterpreter(context: RuntimeServerContext): GoalRequirementDraftInterpreter {
   if (context.goalRequirementInterpreter) return context.goalRequirementInterpreter;
   return createLlmGoalRequirementDraftInterpreter({
-    model: process.env.SOUTHSTAR_GOAL_REQUIREMENT_MODEL ?? "southstar-runtime-goal-requirement-interpreter",
+    model: context.plannerModel ?? process.env.SOUTHSTAR_GOAL_REQUIREMENT_MODEL?.trim(),
     client: {
-      generateText: ({ prompt }) => context.plannerClient.generate(prompt),
+      generateText: ({ prompt, responseSchema }) => context.plannerClient.generate(prompt, { responseSchema }),
       generateTextStream: context.plannerClient.generateStream
-        ? ({ prompt }, handlers) => context.plannerClient.generateStream!(prompt, { onDelta: handlers.onDelta })
+        ? ({ prompt, responseSchema }, handlers) => context.plannerClient.generateStream!(
+          prompt,
+          { onDelta: handlers.onDelta },
+          { responseSchema },
+        )
         : undefined,
     },
   });
@@ -1106,7 +1151,7 @@ export function resolveGoalRequirementInterpreter(context: RuntimeServerContext)
 export function resolveGoalSliceDesigner(context: RuntimeServerContext) {
   if (context.goalSliceDesigner) return context.goalSliceDesigner;
   return createLlmGoalSliceDesigner({
-    model: process.env.SOUTHSTAR_GOAL_SLICE_MODEL ?? "southstar-runtime-goal-slice-designer",
+    model: context.plannerModel ?? process.env.SOUTHSTAR_GOAL_SLICE_MODEL?.trim(),
     client: {
       generateText: ({ prompt }) => context.plannerClient.generate(prompt),
       generateTextStream: context.plannerClient.generateStream

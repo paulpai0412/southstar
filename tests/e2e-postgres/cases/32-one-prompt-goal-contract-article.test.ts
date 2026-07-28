@@ -249,11 +249,8 @@ function assertSelfContainedArticle(html: string): void {
 }
 
 function skillContentHash(skill: Awaited<ReturnType<typeof loadRunLibrarySnapshotPg>>["objects"][number]): string {
-  const instructions = typeof skill.state.instructions === "string"
-    ? skill.state.instructions
-    : typeof skill.state.body === "string"
-      ? skill.state.body
-      : "";
+  const instructions = typeof skill.state.body === "string" ? skill.state.body : undefined;
+  if (!instructions) throw new Error(`skill ${skill.objectKey} is missing canonical body`);
   return createHash("sha256").update(JSON.stringify({
     skillRef: skill.objectKey,
     instructions,

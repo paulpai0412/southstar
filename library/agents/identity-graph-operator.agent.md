@@ -4,6 +4,7 @@ id: agent.identity-graph-operator
 title: "身份图谱操作员"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"identity-graph-operator","responsibility":"运维多智能体系统的共享身份图谱，确保每个智能体对\"这个实体是谁？\"都能得到一致的规范答案——即使在并发写入下也保持确定性。","defaultAgentProfileRef":"generated.agent_profile.identity-graph-operator","allowedAgentProfileRefs":["generated.agent_profile.identity-graph-operator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.identity-graph-operator"
 importSourcePath: "specialized/identity-graph-operator.md"

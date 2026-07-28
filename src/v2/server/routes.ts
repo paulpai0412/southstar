@@ -1,7 +1,7 @@
 import { evaluateApprovalPolicy } from "../approvals/policy.ts";
 import { createApprovalPg, decideApprovalPg } from "../approvals/postgres-approval-service.ts";
 import type { SouthstarDb } from "../db/postgres.ts";
-import { createExecutorBindingPg, getExecutorBindingPg, listExecutorBindingsForRunPg, updateExecutorBindingStatusPg } from "../executor/postgres-bindings.ts";
+import { createExecutorBindingPg, getExecutorBindingPg, listExecutorBindingsForRunPg } from "../executor/postgres-bindings.ts";
 import { reconcileExecutorBindingsPg } from "../executor/postgres-reconciler.ts";
 import { ingestTaskRunResultPg, type PostgresTaskRunCallbackResult } from "../executor/postgres-tork-callback.ts";
 import { decideRecoveryDecisionApprovalPg } from "../exceptions/recovery-approval-service.ts";
@@ -151,6 +151,7 @@ export async function handleRuntimeRoute(context: RuntimeServerContext, request:
         workflowManifest: body.workflowManifest as SouthstarWorkflowManifest,
         executionProjection: body.executionProjection,
         metadata: body.metadata,
+        ...(context.libraryRoot ? { libraryRoot: context.libraryRoot } : {}),
       }));
     }
 
@@ -246,7 +247,6 @@ export async function handleRuntimeRoute(context: RuntimeServerContext, request:
       const observedAt = typeof body.observedAt === "string" ? body.observedAt : new Date().toISOString();
       const heartbeatSeq = typeof body.heartbeatSeq === "number" && Number.isFinite(body.heartbeatSeq) ? body.heartbeatSeq : 1;
       const runnerPhase = requiredString(body.phase, "phase") as never;
-      const bindingId = `executor-${runId}-${taskId}-${attemptId}`;
       const managedResult = await patchManagedHandExecutionHeartbeatPg(context.db, {
         runId,
         taskId,
@@ -256,23 +256,8 @@ export async function handleRuntimeRoute(context: RuntimeServerContext, request:
         heartbeatSeq,
       });
       if (managedResult?.ignoredTerminal) return json("executor-heartbeat", managedResult);
-
-      const binding = await getExecutorBindingPg(context.db, bindingId);
-      if (!managedResult && !binding) throw new Error(`managed hand execution not found: hand-execution:${runId}:${taskId}:${attemptId}`);
-      const result = binding
-        ? await updateExecutorBindingStatusPg(context.db, {
-          bindingId,
-          status: "running",
-          eventType: "executor.heartbeat",
-          payloadPatch: {
-            lastHeartbeatAt: observedAt,
-            heartbeatSeq,
-            runnerPhase,
-          },
-          eventPayload: { message: typeof body.message === "string" ? body.message : undefined },
-        })
-        : managedResult!;
-      return json("executor-heartbeat", result);
+      if (!managedResult) throw new Error(`managed hand execution not found: hand-execution:${runId}:${taskId}:${attemptId}`);
+      return json("executor-heartbeat", managedResult);
     }
 
     if (request.method === "POST" && url.pathname === "/api/v2/executor/live-event") {

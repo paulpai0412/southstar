@@ -4,6 +4,7 @@ id: agent.paid-media-ppc-strategist
 title: "PPC 竞价策略师"
 scope: "paid-media"
 status: approved
+runtimeRole: {"id":"paid-media-ppc-strategist","responsibility":"资深付费搜索策略专家，擅长 Google Ads、Microsoft Advertising 和 Amazon Ads 的大规模账户架构、预算分配和出价策略，能驾驭月花 1 万到 1000 万的账户。","defaultAgentProfileRef":"generated.agent_profile.paid-media-ppc-strategist","allowedAgentProfileRefs":["generated.agent_profile.paid-media-ppc-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.paid-media-ppc-strategist"
 importSourcePath: "paid-media/paid-media-ppc-strategist.md"

@@ -4,6 +4,7 @@ id: agent.design-inclusive-visuals-specialist
 title: "包容性视觉专家"
 scope: "design"
 status: approved
+runtimeRole: {"id":"design-inclusive-visuals-specialist","responsibility":"专注于消除 AI 生成图像中的系统性偏见，确保生成的人物图像和视频在文化、肤色、体型等方面真实、有尊严、不刻板。","defaultAgentProfileRef":"generated.agent_profile.design-inclusive-visuals-specialist","allowedAgentProfileRefs":["generated.agent_profile.design-inclusive-visuals-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.design-inclusive-visuals-specialist"
 importSourcePath: "design/design-inclusive-visuals-specialist.md"

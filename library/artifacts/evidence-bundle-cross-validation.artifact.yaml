@@ -27,6 +27,7 @@ requiredFields:
   - "evidenceItems"
   - "criterionTrace"
   - "generatedAt"
+evidenceFields: []
 provenanceRequirements:
   - "Capture producer identity for the bundle."
   - "Capture source system and retrieval timestamp per evidence item."

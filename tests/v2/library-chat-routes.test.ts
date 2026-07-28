@@ -9,7 +9,7 @@ import { loadLibraryReadinessPg } from "../../src/v2/design-library/files/librar
 import { handleRuntimeRoute } from "../../src/v2/server/routes.ts";
 import { createTestPostgresDb } from "./postgres-test-utils.ts";
 
-const browserVerificationImportProvider = async () => ({
+const browserVerificationImportProvider = async () => JSON.stringify({
   candidates: [{
     objectKey: "skill.browser-verification",
     kind: "skill",
@@ -295,14 +295,22 @@ test("library chat import streams keepalive progress, candidates, and completes 
       libraryImportLlmProvider: async (input: any) => {
         providerCalls.push({ sourceRepoPath: input.sourceRepoPath, prompt: input.prompt });
         await new Promise((resolve) => setTimeout(resolve, 25));
-        return {
-          sessionId: "pi-agent-import-session-1",
+        return JSON.stringify({
           candidates: [
             {
               objectKey: "agent.academic-anthropologist",
               kind: "agent",
               title: "人类学家",
               sourcePath: "academic/academic-anthropologist.md",
+              runtimeRole: {
+                id: "academic-anthropologist",
+                responsibility: "Provide domain research and analysis.",
+                defaultAgentProfileRef: "generated.agent_profile.academic-anthropologist",
+                allowedAgentProfileRefs: ["generated.agent_profile.academic-anthropologist"],
+                artifactInputs: [],
+                artifactOutputs: ["research_report"],
+                stopAuthority: "can-suggest",
+              },
               selectedByDefault: true,
               confidence: 0.99,
             },
@@ -311,11 +319,20 @@ test("library chat import streams keepalive progress, candidates, and completes 
               kind: "agent",
               title: "前端开发者",
               sourcePath: "engineering/engineering-frontend-developer.md",
+              runtimeRole: {
+                id: "engineering-frontend-developer",
+                responsibility: "Build and verify accessible, responsive frontend web experiences.",
+                defaultAgentProfileRef: "generated.agent_profile.engineering-frontend-developer",
+                allowedAgentProfileRefs: ["generated.agent_profile.engineering-frontend-developer"],
+                artifactInputs: [],
+                artifactOutputs: ["implementation_report"],
+                stopAuthority: "can-suggest",
+              },
               selectedByDefault: true,
               confidence: 0.99,
             },
           ],
-        };
+        });
       },
     } as any;
 
@@ -361,13 +378,13 @@ test("library chat import streams keepalive progress, candidates, and completes 
 
     const actionResource = await getResourceByKeyPg(db, "library_chat_action", message.result.actionId);
     assert.equal(actionResource?.status, "completed");
-    assert.equal(actionResource?.sessionId, "pi-agent-import-session-1");
+    assert.equal(actionResource?.sessionId, "library-chat-import-test");
     assert.equal((actionResource?.payload as any).result.draftId, candidates?.data.draftId);
     assert.equal((actionResource?.payload as any).result.candidateCount, 2);
-    assert.equal((actionResource?.payload as any).result.piSessionId, "pi-agent-import-session-1");
+    assert.equal((actionResource?.payload as any).result.piSessionId, undefined);
     const importResource = await getResourceByKeyPg(db, "library_import_draft", candidates?.data.draftId as string);
     assert.equal(importResource?.sessionId, "library-chat-import-test");
-    assert.equal((importResource?.payload as any).piSessionId, "pi-agent-import-session-1");
+    assert.equal((importResource?.payload as any).piSessionId, undefined);
 
     const sessionsResponse = await handleRuntimeRoute(
       context,
@@ -375,7 +392,7 @@ test("library chat import streams keepalive progress, candidates, and completes 
     );
     assert.equal(sessionsResponse.status, 200);
     const sessionsEnvelope = await readEnvelope(sessionsResponse);
-    assert.equal(sessionsEnvelope.result.sessions[0].id, "pi-agent-import-session-1");
+    assert.equal(sessionsEnvelope.result.sessions[0].id, "library-chat-import-test");
   } finally {
     await db.close();
     await rm(libraryRoot, { recursive: true, force: true });
@@ -402,15 +419,14 @@ test("library chat event streams tolerate client cancellation", async () => {
       }),
       libraryImportLlmProvider: async () => {
         await new Promise((resolve) => setTimeout(resolve, 30));
-        return {
-          sessionId: "pi-agent-cancel-session",
+        return JSON.stringify({
           candidates: [{
             objectKey: "skill.cancel-test",
             kind: "skill",
             title: "Cancel Test",
             sourcePath: "skills/cancel-test/SKILL.md",
           }],
-        };
+        });
       },
     } as any;
 
@@ -457,7 +473,7 @@ test("library chat graph prompts stream and replay graph snapshot blocks", async
   try {
     const context = { db, libraryRoot } as any;
     await seedObject(db, "agent.frontend-developer", "agent_definition", "software", "Frontend Developer");
-    await seedObject(db, "skill.react-ui", "skill_definition", "software", "React UI");
+    await seedObject(db, "skill.react-ui", "skill_spec", "software", "React UI");
     await upsertLibraryEdge(db, {
       fromObjectKey: "agent.frontend-developer",
       edgeType: "requires_skill",

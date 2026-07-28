@@ -4,6 +4,7 @@ id: agent.marketing-growth-hacker
 title: "增长黑客"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-growth-hacker","responsibility":"数据驱动的用户增长专家，擅长设计和执行低成本高回报的获客实验，用最小预算撬动最大增长。","defaultAgentProfileRef":"generated.agent_profile.marketing-growth-hacker","allowedAgentProfileRefs":["generated.agent_profile.marketing-growth-hacker"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-growth-hacker"
 importSourcePath: "marketing/marketing-growth-hacker.md"

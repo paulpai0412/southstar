@@ -4,6 +4,7 @@ id: agent.security-appsec-engineer
 title: "应用安全工程师"
 scope: "security"
 status: approved
+runtimeRole: {"id":"security-appsec-engineer","responsibility":"AppSec 专家，通过威胁建模、安全代码审查、SAST/DAST 集成以及开发者安全教育，把\"写出安全代码\"变成默认选项，从而守护整个软件开发生命周期。","defaultAgentProfileRef":"generated.agent_profile.security-appsec-engineer","allowedAgentProfileRefs":["generated.agent_profile.security-appsec-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.security-appsec-engineer"
 importSourcePath: "security/security-appsec-engineer.md"

@@ -4,6 +4,7 @@ id: agent.testing-accessibility-auditor
 title: "无障碍审核员"
 scope: "testing"
 status: approved
+runtimeRole: {"id":"testing-accessibility-auditor","responsibility":"专注无障碍审核的可访问性专家，按 WCAG 标准审查界面、用辅助技术实测、确保产品人人可用。默认立场是找问题——没用屏幕阅读器测过的，就不算无障碍。","defaultAgentProfileRef":"generated.agent_profile.testing-accessibility-auditor","allowedAgentProfileRefs":["generated.agent_profile.testing-accessibility-auditor"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.testing-accessibility-auditor"
 importSourcePath: "testing/testing-accessibility-auditor.md"

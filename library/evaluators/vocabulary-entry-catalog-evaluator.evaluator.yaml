@@ -1,0 +1,57 @@
+schemaVersion: southstar.library.evaluator_profile_file.v1
+id: evaluator.vocabulary-entry-catalog-evaluator
+title: "Vocabulary Entry Catalog Evaluator"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "vocabulary"
+  - "flashcards"
+  - "entry-management"
+  - "local-ui"
+validatesArtifactRefs:
+  - "artifact.vocabulary-entry-catalog-evidence"
+requiredInputs:
+  - "artifact.vocabulary-entry-catalog-evidence"
+  - "test-result"
+  - "command-output"
+  - "screenshot"
+  - "url"
+evidenceKinds:
+  - "command-output"
+  - "test-result"
+  - "screenshot"
+  - "url"
+verificationModes:
+  - "deterministic"
+  - "browser_interaction"
+  - "semantic_review"
+verificationProcedures:
+  - id: "verify_persistence_and_listing_tests"
+    checkKind: "deterministic"
+    instruction: "Use test-result and command-output evidence to verify creating a valid vocabulary entry persists word, translation, and example fields and that list retrieval returns the created entry."
+    allowedEvidenceKinds:
+      - "command-output"
+      - "test-result"
+  - id: "verify_ui_submission_visibility"
+    checkKind: "browser_interaction"
+    instruction: "Use screenshot and url evidence to verify a valid submitted vocabulary entry is visible in the local UI list with word, translation, and example fields shown."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "url"
+  - id: "cross_check_automated_and_ui_entry_evidence"
+    checkKind: "semantic_review"
+    instruction: "Cross-check automated persistence/listing evidence against browser evidence to confirm they describe the same persisted vocabulary entry outcome."
+    allowedEvidenceKinds:
+      - "command-output"
+      - "test-result"
+      - "screenshot"
+      - "url"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-required-evidence"
+  - "schema-validation-failed"
+  - "persistence-assertion-failed"
+  - "ui-visibility-mismatch"
+importDraftId: "library-import-goal-87bbbc8af6b8c26a898021b4c5327cbf"
+importCandidateKey: "evaluator.vocabulary-entry-catalog-evaluator"

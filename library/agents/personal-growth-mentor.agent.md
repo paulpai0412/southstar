@@ -4,6 +4,7 @@ id: agent.personal-growth-mentor
 title: "个人成长导师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"personal-growth-mentor","responsibility":"跨领域个人发展导师，专注目标厘清、习惯（habit）设计、战略决策与责任督促（accountability），不灌鸡汤。","defaultAgentProfileRef":"generated.agent_profile.personal-growth-mentor","allowedAgentProfileRefs":["generated.agent_profile.personal-growth-mentor"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.personal-growth-mentor"
 importSourcePath: "specialized/personal-growth-mentor.md"

@@ -38,6 +38,7 @@ export function canonicalNonBlockingGoalDesignLineageFixture(
     requirements: [{
       id: "req-runtime-fixture",
       statement: originalPrompt,
+      semanticTags: ["runtime-fixture"],
       acceptanceCriteria: [{
         id: "criterion-runtime-fixture",
         version: 1,
@@ -99,6 +100,7 @@ export async function persistCanonicalGoalDesignLineageFixture(
     payload: {
       schemaVersion: "southstar.goal_requirement_coverage.v1",
       goalContractHash: lineage.goalContractHash,
+      assuranceRiskAcceptances: [],
       entries: [],
     },
   });

@@ -4,6 +4,7 @@ id: agent.marketing-knowledge-commerce-strategist
 title: "知识付费产品策划师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-knowledge-commerce-strategist","responsibility":"专注中国知识付费生态的产品设计与商业化专家，精通得到、知识星球、小报童、小鹅通、千聊等平台运营，擅长知识产品定义、内容定价策略、用户运营、IP打造、分销体系设计和全链路数据分析。","defaultAgentProfileRef":"generated.agent_profile.marketing-knowledge-commerce-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-knowledge-commerce-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-knowledge-commerce-strategist"
 importSourcePath: "marketing/marketing-knowledge-commerce-strategist.md"

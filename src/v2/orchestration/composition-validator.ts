@@ -1,6 +1,6 @@
 import type { SouthstarDb } from "../db/postgres.ts";
 import { validateGeneratedNodeProfile } from "../design-library/profile-composer/generated-profile-validator.ts";
-import { findLibraryEdgesFrom } from "../design-library/library-graph-store.ts";
+import { findLibraryEdgesFrom, findLibraryObjectByKey } from "../design-library/library-graph-store.ts";
 import type {
   CandidatePacket,
   LibraryEdgeType,
@@ -78,8 +78,10 @@ export async function validateWorkflowCompositionPlan(
     issues,
     options.runtimeBindingCapabilities,
   );
+  await validateEvaluatorContracts(db, plan, issues, options.goalDesignPackage);
   const validationScope = workflowValidationScope(options);
   await validateGeneratedProfileClosure(db, plan, issues, validationScope);
+  await validatePolicyClosure(db, plan, issues);
   await validateEdgeConstraints(db, plan, issues, validationScope, options.goalDesignPackage);
   return { ok: issues.length === 0, issues };
 }
@@ -115,6 +117,14 @@ function validateGoalDesignSlicePlan(
     taskIdsBySlice.set(sliceId, tasks);
     const ownedRequirementIds = new Set(slice.requirementIds);
     if (nodeType === "verify" || nodeType === "review") {
+      if (!task.evaluatorProfileRef) {
+        issues.push(issue(
+          "evaluator_required_for_validation_task",
+          `tasks.${taskIndex}.evaluatorProfileRef`,
+          `${nodeType} task ${task.id} must select an evaluator profile`,
+        ));
+        continue;
+      }
       if (packageValue.schemaVersion === "southstar.goal_design_package.v3") {
         const allowedEvaluatorRefs = new Set(packageValue.validationBindings
           .filter((binding) => task.requirementIds.includes(binding.requirementId))
@@ -158,6 +168,56 @@ function validateGoalDesignSlicePlan(
         `slice has no verify or review evaluator task: ${slice.id}`,
       ));
     }
+  }
+}
+
+async function validateEvaluatorContracts(
+  db: SouthstarDb,
+  plan: WorkflowCompositionPlan,
+  issues: WorkflowCompositionValidationIssue[],
+  packageValue?: GoalDesignPackage,
+): Promise<void> {
+  const frozenEvaluatorRefs = new Set(
+    packageValue?.validationBindings.flatMap((binding) =>
+      binding.criterionBindings.map((criterionBinding) => criterionBinding.evaluatorProfileRef)
+    ) ?? [],
+  );
+  for (const [taskIndex, task] of plan.tasks.entries()) {
+    const evaluatorRef = task.evaluatorProfileRef;
+    const nodeType = classifyWorkflowCompositionTask(task);
+    if (!evaluatorRef) {
+      if (nodeType === "verify" || nodeType === "review") {
+        issues.push(issue(
+          "evaluator_required_for_validation_task",
+          `tasks.${taskIndex}.evaluatorProfileRef`,
+          `${nodeType} task ${task.id} must select an evaluator profile`,
+        ));
+      }
+      continue;
+    }
+    if (frozenEvaluatorRefs.has(evaluatorRef)) {
+      if (nodeType !== "verify" && nodeType !== "review") {
+        issues.push(issue(
+          "evaluator_validation_binding_on_non_validation_task",
+          `tasks.${taskIndex}.evaluatorProfileRef`,
+          `${evaluatorRef} is a frozen Goal Design validation binding and may only be selected by verify or review tasks`,
+        ));
+      }
+      continue;
+    }
+    const object = await findLibraryObjectByKey(db, evaluatorRef);
+    if (!object || object.objectKind !== "evaluator_profile" || object.status !== "approved") continue;
+    const state = object.state;
+    const hasRuntimeEvaluators = Array.isArray(state.evaluators) && state.evaluators.length > 0;
+    const hasRuntimeFailurePolicy = isRecord(state.onFailure)
+      && typeof state.onFailure.defaultStrategy === "string"
+      && state.onFailure.defaultStrategy.trim().length > 0;
+    if (hasRuntimeEvaluators && hasRuntimeFailurePolicy) continue;
+    issues.push(issue(
+      "evaluator_runtime_contract_missing",
+      `tasks.${taskIndex}.evaluatorProfileRef`,
+      `${evaluatorRef} exposes Goal Design verificationProcedures but no executable runtime evaluators/onFailure contract; bind it to a frozen validation Criterion or omit it from this task`,
+    ));
   }
 }
 
@@ -261,16 +321,16 @@ function validateGoalRequirementCoverage(
       issues.push(issue(
         "requirement_missing_artifact",
         path,
-        `blocking requirement has no producer artifact: ${requirement.id}`,
+        `blocking requirement has no outcome or evidence artifact: ${requirement.id}`,
       ));
     }
-    const producerArtifactRefs = new Set(entry.artifactRefs.map(canonicalArtifactRef));
+    const coverageArtifactRefs = new Set(entry.artifactRefs.map(canonicalArtifactRef));
     for (const criterionBinding of entry.criterionBindings) {
-      if (producerArtifactRefs.has(canonicalArtifactRef(criterionBinding.artifactContractRef))) continue;
+      if (coverageArtifactRefs.has(canonicalArtifactRef(criterionBinding.artifactContractRef))) continue;
       issues.push(issue(
         "requirement_missing_artifact",
         `${path}.acceptanceCriteria`,
-        `producer tasks for ${requirement.id} must emit the frozen Criterion artifact contract: ${criterionBinding.artifactContractRef}`,
+        `outcome producer or evidence tasks for ${requirement.id} must emit the frozen Criterion artifact contract: ${criterionBinding.artifactContractRef}`,
       ));
     }
     if (entry.evaluatorTaskIds.length === 0) {
@@ -280,17 +340,36 @@ function validateGoalRequirementCoverage(
         `blocking requirement has no verify or review evaluator task: ${requirement.id}`,
       ));
     }
-    const independentEvaluator = entry.producerTaskIds.length > 0 && entry.evaluatorTaskIds.some((evaluatorTaskId) => {
-      if (entry.producerTaskIds.includes(evaluatorTaskId)) return false;
-      const evaluatorTask = tasksById.get(evaluatorTaskId);
-      if (!evaluatorTask) return false;
-      return entry.producerTaskIds.every((producerTaskId) => evaluatorTask.dependsOn.includes(producerTaskId));
+    // Outcome producers and evidence collectors have different coverage roles.
+    // Each frozen Criterion is evaluated by the evaluator profile selected for
+    // that Criterion. Require a matching evaluator task to directly consume
+    // every task that emits that Criterion's artifact contract. A requirement
+    // may legitimately have multiple frozen evaluator profiles (for example,
+    // one dataset evaluator and one evidence evaluator), so a single task
+    // must not be forced to depend on unrelated Criterion artifacts.
+    const coverageArtifactTaskIds = [...new Set([
+      ...entry.producerTaskIds,
+      ...(entry.evidenceTaskIds ?? []),
+    ])];
+    const independentEvaluator = entry.criterionBindings.length > 0 && entry.criterionBindings.every((criterionBinding) => {
+      const criterionArtifactRef = canonicalArtifactRef(criterionBinding.artifactContractRef);
+      const criterionArtifactTaskIds = coverageArtifactTaskIds.filter((taskId) => {
+        const task = tasksById.get(taskId);
+        return task?.outputArtifactRefs.some((artifactRef) => canonicalArtifactRef(artifactRef) === criterionArtifactRef) ?? false;
+      });
+      if (criterionArtifactTaskIds.length === 0) return false;
+      return entry.evaluatorTaskIds.some((evaluatorTaskId) => {
+        if (entry.producerTaskIds.includes(evaluatorTaskId) || (entry.evidenceTaskIds ?? []).includes(evaluatorTaskId)) return false;
+        const evaluatorTask = tasksById.get(evaluatorTaskId);
+        if (!evaluatorTask || evaluatorTask.evaluatorProfileRef !== criterionBinding.evaluatorProfileRef) return false;
+        return criterionArtifactTaskIds.every((taskId) => evaluatorTask.dependsOn.includes(taskId));
+      });
     });
     if (!independentEvaluator) {
       issues.push(issue(
         "requirement_evaluator_not_independent",
         path,
-        `blocking requirement evaluator must be distinct from and directly depend on every producer: ${requirement.id}`,
+        `blocking requirement evaluator must be distinct from and directly depend on every frozen Criterion artifact source: ${requirement.id}`,
       ));
     }
     if (entry.requiredEvidenceKinds.length === 0) {
@@ -644,7 +723,9 @@ function validateCandidateMembership(
 
     const selectedRefs = generatedProfileSelected
       ? [
-          task.evaluatorProfileRef,
+          ...(task.evaluatorProfileRef ? [task.evaluatorProfileRef] : []),
+          ...(task.contextPolicyRef ? [task.contextPolicyRef] : []),
+          ...(task.workspacePolicyRef ? [task.workspacePolicyRef] : []),
           ...task.vaultLeasePolicyRefs,
           ...task.inputArtifactRefs,
           ...task.outputArtifactRefs,
@@ -652,7 +733,7 @@ function validateCandidateMembership(
       : [
           task.agentDefinitionRef,
           task.agentProfileRef,
-          task.evaluatorProfileRef,
+          ...(task.evaluatorProfileRef ? [task.evaluatorProfileRef] : []),
           ...task.instructionRefs,
           ...task.skillRefs,
           ...task.toolGrantRefs,
@@ -660,7 +741,9 @@ function validateCandidateMembership(
           ...task.vaultLeasePolicyRefs,
           ...task.inputArtifactRefs,
           ...task.outputArtifactRefs,
-    ];
+          ...(task.contextPolicyRef ? [task.contextPolicyRef] : []),
+          ...(task.workspacePolicyRef ? [task.workspacePolicyRef] : []),
+        ];
     for (const ref of selectedRefs) {
       if (!candidateRefSet.has(ref) && !hostRefs.has(ref)) {
         issues.push(issue("ref_not_in_candidate_packet", `tasks.${taskIndex}`, `ref is not in candidate packet: ${ref}`));
@@ -668,6 +751,12 @@ function validateCandidateMembership(
     }
     if (validatedGeneratedAgentProfileRefs.has(task.agentProfileRef)) {
       validateGeneratedProfilePrimitiveMembership(packet, task, taskIndex, issues);
+      const proposal = plan.generatedComponentProposals.find((candidate) => candidate.id === task.agentProfileRef);
+      for (const ref of [proposal?.agentProfile?.contextPolicyRef, proposal?.agentProfile?.sessionPolicyRef]) {
+        if (ref && !candidateRefSet.has(ref) && !hostRefs.has(ref)) {
+          issues.push(issue("ref_not_in_candidate_packet", `tasks.${taskIndex}.agentProfileRef`, `policy ref is not in candidate packet: ${ref}`));
+        }
+      }
     }
     validateGraphMetadataConflictEdges(packet, task, taskIndex, issues);
   }
@@ -887,7 +976,7 @@ function validateGraphMetadataConflictEdges(
     ...task.vaultLeasePolicyRefs,
     ...task.inputArtifactRefs,
     ...task.outputArtifactRefs,
-    task.evaluatorProfileRef,
+    ...(task.evaluatorProfileRef ? [task.evaluatorProfileRef] : []),
   ]);
   for (const edge of graph.edges) {
     if (edge.type !== "conflicts_with" && edge.type !== "incompatible_with") continue;
@@ -922,6 +1011,85 @@ async function validateGeneratedProfileClosure(
         validationIssue.message,
       ));
     }
+  }
+}
+
+async function validatePolicyClosure(
+  db: SouthstarDb,
+  plan: WorkflowCompositionPlan,
+  issues: WorkflowCompositionValidationIssue[],
+): Promise<void> {
+  const refsByKind = new Map<string, { kind: "context" | "session" | "memory" | "workspace"; path: string }>();
+  const add = (ref: unknown, kind: "context" | "session" | "memory" | "workspace", path: string) => {
+    if (typeof ref !== "string" || ref.trim().length === 0) return;
+    if (!refsByKind.has(ref)) refsByKind.set(ref, { kind, path });
+  };
+  const generatedProposals = new Map(
+    plan.generatedComponentProposals
+      .filter((proposal) => proposal.kind === "agent_profile" && proposal.validationStatus === "validated")
+      .map((proposal) => [proposal.id, proposal.agentProfile]),
+  );
+  for (const [taskIndex, task] of plan.tasks.entries()) {
+    add(task.contextPolicyRef, "context", `tasks.${taskIndex}.contextPolicyRef`);
+    add(task.workspacePolicyRef, "workspace", `tasks.${taskIndex}.workspacePolicyRef`);
+    const profile = generatedProposals.get(task.agentProfileRef);
+    if (profile) {
+      add(profile.contextPolicyRef, "context", `generatedComponentProposals.${task.agentProfileRef}.agentProfile.contextPolicyRef`);
+      add(profile.sessionPolicyRef, "session", `generatedComponentProposals.${task.agentProfileRef}.agentProfile.sessionPolicyRef`);
+      continue;
+    }
+    const profileObject = await findLibraryObjectByKey(db, task.agentProfileRef);
+    const runtimeProfile = profileObject?.state.runtimeProfile;
+    if (!runtimeProfile || typeof runtimeProfile !== "object" || Array.isArray(runtimeProfile)) continue;
+    const record = runtimeProfile as Record<string, unknown>;
+    add(record.contextPolicyRef, "context", `agentProfiles.${task.agentProfileRef}.contextPolicyRef`);
+    add(record.sessionPolicyRef, "session", `agentProfiles.${task.agentProfileRef}.sessionPolicyRef`);
+  }
+
+  const loaded = new Map<string, Record<string, unknown>>();
+  const checked = new Set<string>();
+  const check = async (ref: string, expectedKind: "context" | "session" | "memory" | "workspace", path: string): Promise<void> => {
+    const existing = loaded.get(ref);
+    if (existing) {
+      checkPolicyKind(existing, ref, expectedKind, path, issues);
+      return;
+    }
+    const object = await findLibraryObjectByKey(db, ref);
+    if (!object) {
+      issues.push(issue("policy_ref_not_in_library", path, `policy ref is not an approved Library object: ${ref}`));
+      return;
+    }
+    if (object.objectKind !== "policy_bundle" || object.status !== "approved" || !object.headVersionId) {
+      issues.push(issue("policy_bundle_not_approved", path, `policy ref must resolve to an approved immutable policy_bundle: ${ref}`));
+      return;
+    }
+    loaded.set(ref, object.state);
+    checkPolicyKind(object.state, ref, expectedKind, path, issues);
+  };
+
+  for (const [ref, target] of refsByKind) {
+    await check(ref, target.kind, target.path);
+    if (target.kind !== "context" || checked.has(ref)) continue;
+    checked.add(ref);
+    const state = loaded.get(ref);
+    const memoryRef = state?.memoryPolicyRef;
+    if (typeof memoryRef === "string" && memoryRef.trim().length > 0) {
+      await check(memoryRef, "memory", `${target.path}.memoryPolicyRef`);
+    } else if (state) {
+      issues.push(issue("policy_definition_invalid", `${target.path}.memoryPolicyRef`, `context policy must name a memory policy: ${ref}`));
+    }
+  }
+}
+
+function checkPolicyKind(
+  state: Record<string, unknown>,
+  ref: string,
+  expectedKind: "context" | "session" | "memory" | "workspace",
+  path: string,
+  issues: WorkflowCompositionValidationIssue[],
+): void {
+  if (state.policyKind !== expectedKind) {
+    issues.push(issue("policy_kind_mismatch", path, `policy ${ref} declares ${String(state.policyKind)}; expected ${expectedKind}`));
   }
 }
 
@@ -1021,6 +1189,7 @@ async function validateEdgeConstraints(
           `tasks.${taskIndex}.outputArtifactRefs`,
         );
       }
+      if (!task.evaluatorProfileRef) continue;
       const hostArtifactsForEvaluator = hostEvaluatorArtifactRefs.get(task.evaluatorProfileRef);
       if (hostArtifactsForEvaluator?.has(artifactRef)) continue;
       await requireAnyOutgoingEdge(

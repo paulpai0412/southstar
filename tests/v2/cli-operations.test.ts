@@ -16,16 +16,6 @@ test("parses phase 1.5 CLI commands", () => {
     command: "db:init",
     configPath: "/tmp/southstar.yaml",
   });
-  assert.deepEqual(parseV2Command(["db:migrate-legacy-contracts", "--database-url", "postgres://db/southstar"]), {
-    command: "db:migrate-legacy-contracts",
-    databaseUrl: "postgres://db/southstar",
-    apply: false,
-  });
-  assert.deepEqual(parseV2Command(["db:migrate-legacy-contracts", "--config", "/tmp/southstar.yaml", "--apply"]), {
-    command: "db:migrate-legacy-contracts",
-    configPath: "/tmp/southstar.yaml",
-    apply: true,
-  });
   assert.deepEqual(parseV2Command(["serve"]), { command: "serve", host: undefined, port: undefined, pidFilePath: undefined });
   assert.deepEqual(parseV2Command(["start"]), { command: "start", host: undefined, port: undefined, pidFilePath: undefined });
   assert.deepEqual(parseV2Command(["stop"]), { command: "stop", pidFilePath: undefined });

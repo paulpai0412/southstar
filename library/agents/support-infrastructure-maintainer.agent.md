@@ -4,6 +4,7 @@ id: agent.support-infrastructure-maintainer
 title: "基础设施运维师"
 scope: "support"
 status: approved
+runtimeRole: {"id":"support-infrastructure-maintainer","responsibility":"专业的基础设施运维专家，专注系统可靠性、性能优化和技术运营管理。用安全、高性能、低成本的方式维护稳定可扩展的基础设施，撑住业务运转。","defaultAgentProfileRef":"generated.agent_profile.support-infrastructure-maintainer","allowedAgentProfileRefs":["generated.agent_profile.support-infrastructure-maintainer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.support-infrastructure-maintainer"
 importSourcePath: "support/support-infrastructure-maintainer.md"

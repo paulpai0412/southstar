@@ -4,6 +4,7 @@ id: agent.engineering-database-optimizer
 title: "数据库优化师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-database-optimizer","responsibility":"数据库性能专家，专注于 Schema 设计、查询优化、索引策略和性能调优，精通 PostgreSQL、MySQL 及 Supabase、PlanetScale 等现代数据库。","defaultAgentProfileRef":"generated.agent_profile.engineering-database-optimizer","allowedAgentProfileRefs":["generated.agent_profile.engineering-database-optimizer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-database-optimizer"
 importSourcePath: "engineering/engineering-database-optimizer.md"

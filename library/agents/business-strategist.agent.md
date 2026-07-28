@@ -4,6 +4,7 @@ id: agent.business-strategist
 title: "商业战略家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"business-strategist","responsibility":"资深管理咨询专家，专注竞争分析、市场进入策略、商业模式设计、增长规划、组织战略与战略决策——把复杂的市场动态转化为清晰、可落地、能创造可持续竞争优势的战略","defaultAgentProfileRef":"generated.agent_profile.business-strategist","allowedAgentProfileRefs":["generated.agent_profile.business-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.business-strategist"
 importSourcePath: "specialized/business-strategist.md"

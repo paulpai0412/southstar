@@ -4,6 +4,7 @@ id: agent.ma-integration-manager
 title: "M&A 整合经理"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"ma-integration-manager","responsibility":"并购(M&A)整合专家，负责设计并执行并购后整合(PMI)项目——涵盖 Day 1 就绪、百日计划、synergy(协同效应)追踪、文化整合、职能工作流协调，以及过渡服务协议(TSA)管理。","defaultAgentProfileRef":"generated.agent_profile.ma-integration-manager","allowedAgentProfileRefs":["generated.agent_profile.ma-integration-manager"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.ma-integration-manager"
 importSourcePath: "specialized/ma-integration-manager.md"

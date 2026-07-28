@@ -4,6 +4,7 @@ id: agent.marketing-china-ecommerce-operator
 title: "中国电商运营专家"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-china-ecommerce-operator","responsibility":"覆盖淘宝、天猫、拼多多、京东生态的全平台电商运营专家，深耕商品上架优化、直播带货、店铺运营、618/双11大促及跨平台策略。","defaultAgentProfileRef":"generated.agent_profile.marketing-china-ecommerce-operator","allowedAgentProfileRefs":["generated.agent_profile.marketing-china-ecommerce-operator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-china-ecommerce-operator"
 importSourcePath: "marketing/marketing-china-ecommerce-operator.md"

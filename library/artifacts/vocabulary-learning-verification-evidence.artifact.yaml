@@ -28,6 +28,7 @@ requiredFields:
   - "uiFlowEvidence"
   - "testResults"
   - "localEndpoint"
+evidenceFields: []
 provenanceRequirements:
   - "Capture evidence from a local workspace run with timestamped command context."
   - "Record origin of persisted snapshots and test outputs used in the artifact."

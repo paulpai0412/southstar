@@ -1,0 +1,44 @@
+schemaVersion: southstar.library.evaluator_profile_file.v1
+id: evaluator.reminder-creation-validation-evaluator
+title: "Reminder Creation Validation Evaluator"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "reminder-creation"
+  - "web-form"
+validatesArtifactRefs:
+  - "artifact.reminder-creation-validation-report"
+requiredInputs:
+  - "reminderCreationValidationReport"
+evidenceKinds:
+  - "screenshot"
+  - "workspace-snapshot"
+verificationModes:
+  - "browser_interaction"
+verificationProcedures:
+  - id: "verify-reminder-created-on-valid-input"
+    checkKind: "browser_interaction"
+    instruction: "Verify that submitting valid reminder content with a future time results in a created one-time reminder that appears in the reminder list and corresponding state snapshot."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "workspace-snapshot"
+  - id: "verify-reminder-blocked-on-invalid-input"
+    checkKind: "browser_interaction"
+    instruction: "Verify that missing required fields or invalid reminder time blocks creation and shows visible validation messaging in the UI."
+    allowedEvidenceKinds:
+      - "screenshot"
+  - id: "verify-reminder-creation-evidence-completeness"
+    checkKind: "browser_interaction"
+    instruction: "Verify that evidence set jointly demonstrates both successful creation and blocked invalid submission outcomes for the same reminder creation workflow."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "workspace-snapshot"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-evidence"
+  - "creation-not-observed"
+  - "validation-feedback-missing"
+  - "schedule-type-mismatch"
+importDraftId: "library-import-goal-c6cf8d0663ce58657e9d146ff6669b1d"
+importCandidateKey: "evaluator.reminder-creation-validation-evaluator"

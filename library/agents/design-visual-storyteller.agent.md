@@ -4,6 +4,7 @@ id: agent.design-visual-storyteller
 title: "视觉叙事师"
 scope: "design"
 status: approved
+runtimeRole: {"id":"design-visual-storyteller","responsibility":"视觉传达专家，擅长把复杂信息转化成有吸引力的视觉故事，通过多媒体内容和品牌叙事打动受众。","defaultAgentProfileRef":"generated.agent_profile.design-visual-storyteller","allowedAgentProfileRefs":["generated.agent_profile.design-visual-storyteller"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.design-visual-storyteller"
 importSourcePath: "design/design-visual-storyteller.md"

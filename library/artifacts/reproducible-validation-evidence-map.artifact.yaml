@@ -28,6 +28,7 @@ requiredFields:
   - "coverageSummary"
   - "evidenceRefs"
   - "generatedAt"
+evidenceFields: []
 provenanceRequirements:
   - "Record deterministic command argv arrays and execution environment identifiers."
   - "Record rerun sequence order and timestamps for reproducibility audits."

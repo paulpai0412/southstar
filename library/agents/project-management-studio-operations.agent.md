@@ -4,6 +4,7 @@ id: agent.project-management-studio-operations
 title: "工作室运营"
 scope: "project-management"
 status: approved
+runtimeRole: {"id":"project-management-studio-operations","responsibility":"专注工作室日常效率、流程优化和资源协调的运营管理专家，让所有团队都有好用的工具和顺畅的流程，保证事情稳定推进。","defaultAgentProfileRef":"generated.agent_profile.project-management-studio-operations","allowedAgentProfileRefs":["generated.agent_profile.project-management-studio-operations"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.project-management-studio-operations"
 importSourcePath: "project-management/project-management-studio-operations.md"

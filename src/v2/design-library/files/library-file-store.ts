@@ -38,6 +38,7 @@ const SUPPORTED_LIBRARY_FILE_SUFFIXES = [
   ".artifact.yaml",
   ".domain.yaml",
   ".evaluator.yaml",
+  ".policy.yaml",
 ];
 
 const OBJECT_KIND_BY_FILE_KIND: Record<LibraryFileRecord["kind"], LibraryDefinitionKind> = {
@@ -52,6 +53,7 @@ const OBJECT_KIND_BY_FILE_KIND: Record<LibraryFileRecord["kind"], LibraryDefinit
   artifact: "artifact_contract",
   domain: "domain_taxonomy",
   evaluator: "evaluator_profile",
+  policy: "policy_bundle",
 };
 
 const EDGE_REF_PROJECTIONS: Array<{ key: string; edgeType: LibraryEdgeType }> = [
@@ -66,6 +68,7 @@ const EDGE_REF_PROJECTIONS: Array<{ key: string; edgeType: LibraryEdgeType }> = 
   { key: "skillRefs", edgeType: "uses" },
   { key: "instructionRefs", edgeType: "uses_instruction" },
   { key: "validatesArtifactRefs", edgeType: "validates_artifact" },
+  { key: "memoryPolicyRef", edgeType: "uses_policy" },
 ];
 
 export async function listLibraryFiles(input: { root: string }): Promise<LibraryFileListItem[]> {
@@ -124,7 +127,7 @@ export type LibraryFilePublication = {
 };
 
 export type LibraryFilePublicationIdentity = {
-  kind: "candidate_install" | "legacy_approval" | "library_file_patch";
+  kind: "candidate_install" | "import_approval" | "library_file_patch";
   importDraftId?: string;
   plannerDraftId?: string;
   relativePath?: string;
@@ -455,7 +458,7 @@ function assertLibraryPublicationManifest(
     || resolve(manifest.libraryRoot) !== libraryRoot
     || !["prepared", "published", "committed_or_recoverable"].includes(manifest.phase)
     || !identity
-    || !["candidate_install", "legacy_approval", "library_file_patch"].includes(identity.kind)
+    || !["candidate_install", "import_approval", "library_file_patch"].includes(identity.kind)
     || !entriesValid) {
     throw new Error(`invalid Library publication journal: ${directoryName}`);
   }
@@ -712,6 +715,7 @@ export function projectLibraryFileToGraph(file: LibraryFileRecord): LibraryFileG
     title: file.title,
     sourcePath: file.path,
     sourceHash: file.sourceHash,
+    ...(file.objectKind === "skill_spec" ? { assetBundlePath: file.path.replace(/\.skill\.md$/, "") } : {}),
   };
 
   return {
@@ -837,7 +841,7 @@ function assertValidationArtifactTarget(
 }
 
 function isKnownLibraryObjectKey(objectKey: string): boolean {
-  return /^(agent|artifact|capability|domain|evaluator|instruction|mcp|profile|skill|template|tool|vault)\.[^\s.]+(?:[^\s]*)$/.test(objectKey);
+  return /^(agent|artifact|capability|domain|evaluator|instruction|mcp|policy|profile|skill|template|tool|vault)\.[^\s.]+(?:[^\s]*)$/.test(objectKey);
 }
 
 async function resolveLibraryPath(input: {

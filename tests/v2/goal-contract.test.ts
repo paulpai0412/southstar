@@ -94,6 +94,7 @@ test("Goal interpreter returns structured vocabulary gaps without repairing into
             summary: "Deliver membership subscriptions",
             requirements: [{
               statement: "Members can subscribe",
+              semanticTags: ["subscription"],
               acceptanceCriteria: [criterion("A successful purchase activates a subscription")],
               blocking: true,
               source: "explicit",
@@ -137,6 +138,7 @@ test("LLM interpretation produces a host-owned GoalContractV1", async () => {
         summary: "Create an offline HTML article from notes.md",
         requirements: [{
           statement: "The result opens without network access",
+          semanticTags: ["offline", "article"],
           acceptanceCriteria: [{
             ...criterion("article.html loads with the network disabled"),
             requiredAssurance: ["browser_interaction"],
@@ -175,7 +177,7 @@ test("Goal Contract rejects blocking requirements without acceptance criteria", 
         intent: "implement_feature",
         workType: "software_feature",
         summary: "Build it",
-        requirements: [{ statement: "Build it", acceptanceCriteria: [], blocking: true, source: "explicit", expectedArtifacts: [] }],
+        requirements: [{ statement: "Build it", semanticTags: ["build"], acceptanceCriteria: [], blocking: true, source: "explicit", expectedArtifacts: [] }],
         expectedArtifactRefs: [],
         requiredCapabilities: [],
         nonGoals: [],
@@ -227,6 +229,7 @@ test("Goal Contract drops unsafe optional expected artifact paths", () => {
       ...interpretation("Build it"),
       requirements: [{
         statement: "Build it",
+        semanticTags: ["build"],
         acceptanceCriteria: [criterion("Build it")],
         blocking: true,
         source: "explicit",
@@ -297,10 +300,10 @@ test("Goal interpreter decomposes a compound outcome into observable requirement
         workType: "software_feature",
         summary: "Deliver a production-ready membership subscription flow",
           requirements: [
-            { statement: "Authorized members can access subscription-only features", acceptanceCriteria: [criterion("Unauthorized users are denied and authorized members are allowed")], blocking: true, source: "explicit", expectedArtifacts: [] },
-            { statement: "Members can purchase a subscription and payment state is persisted", acceptanceCriteria: [criterion("A successful payment activates exactly one subscription")], blocking: true, source: "explicit", expectedArtifacts: [] },
-            { statement: "Members can cancel and receive the configured refund behavior", acceptanceCriteria: [criterion("Cancellation and refund state are observable and idempotent")], blocking: true, source: "explicit", expectedArtifacts: [] },
-            { statement: "Operators can inspect subscription and audit events", acceptanceCriteria: [criterion("Administrative reporting shows the recorded lifecycle events")], blocking: true, source: "explicit", expectedArtifacts: [] },
+            { statement: "Authorized members can access subscription-only features", semanticTags: ["access"], acceptanceCriteria: [criterion("Unauthorized users are denied and authorized members are allowed")], blocking: true, source: "explicit", expectedArtifacts: [] },
+            { statement: "Members can purchase a subscription and payment state is persisted", semanticTags: ["billing"], acceptanceCriteria: [criterion("A successful payment activates exactly one subscription")], blocking: true, source: "explicit", expectedArtifacts: [] },
+            { statement: "Members can cancel and receive the configured refund behavior", semanticTags: ["cancellation"], acceptanceCriteria: [criterion("Cancellation and refund state are observable and idempotent")], blocking: true, source: "explicit", expectedArtifacts: [] },
+            { statement: "Operators can inspect subscription and audit events", semanticTags: ["audit"], acceptanceCriteria: [criterion("Administrative reporting shows the recorded lifecycle events")], blocking: true, source: "explicit", expectedArtifacts: [] },
           ],
           expectedArtifactRefs: ["artifact.implementation_report", "artifact.verification_report"],
           requiredCapabilities: ["capability.repo-read", "capability.repo-write", "capability.test-execution"],
@@ -391,6 +394,7 @@ test("Goal interpreter repairs one schema-invalid LLM response", async () => {
           ...interpretation("Build it"),
           requirements: [{
             statement: "Build it",
+            semanticTags: ["build"],
             acceptanceCriteria: [criterion("Build it")],
             blocking: true,
             source: callCount === 1 ? "user" : "explicit",
@@ -492,6 +496,7 @@ test("Goal Contract revision keeps ids for unchanged statements", () => {
       ...interpretation("Build it with docs"),
       requirements: [{
         statement: "Build it",
+        semanticTags: ["build"],
         acceptanceCriteria: [criterion("Build it with passing tests")],
         blocking: true,
         source: "explicit",
@@ -519,6 +524,7 @@ test("Goal Contract revision versions changed Criteria without replacing canonic
       ...interpretation("Build it with explicit verification"),
       requirements: [{
         statement: "Build it",
+        semanticTags: ["build"],
         acceptanceCriteria: [{
           ...criterion("Build it with passing verification"),
           id: previousCriterion.id,
@@ -552,6 +558,7 @@ test("Goal Contract revision never reuses Criterion identity by array position",
       ...interpretation("Replace the verification contract"),
       requirements: [{
         statement: "Build it",
+        semanticTags: ["build"],
         acceptanceCriteria: [criterion("A different observable outcome is verified")],
         blocking: true,
         source: "explicit",
@@ -578,6 +585,7 @@ test("Goal Contract revision carries prior explicit requirements forward", () =>
       ...interpretation("Also document it"),
       requirements: [{
         statement: "Document it",
+        semanticTags: ["documentation"],
         acceptanceCriteria: [criterion("The usage is documented")],
         blocking: true,
         source: "explicit",
@@ -640,6 +648,7 @@ function interpretation(summary: string) {
     summary,
     requirements: [{
       statement: summary,
+      semanticTags: ["goal"],
       acceptanceCriteria: [criterion(summary)],
       blocking: true,
       source: "explicit" as const,

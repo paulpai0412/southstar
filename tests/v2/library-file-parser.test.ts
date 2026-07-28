@@ -36,6 +36,37 @@ Builds React interfaces.
   assert.deepEqual(parsed.file.frontmatter.capabilityRefs, ["capability.react-ui"]);
 });
 
+test("parses an executable agent runtime role from inline JSON frontmatter", () => {
+  const parsed = parseLibraryFileContent({
+    path: "library/agents/frontend-developer.agent.md",
+    content: `---
+schemaVersion: southstar.library.agent_definition_file.v1
+id: agent.frontend-developer
+title: Frontend Developer
+scope: software
+status: approved
+runtimeRole: {"id":"frontend-developer","responsibility":"Build frontend UI","defaultAgentProfileRef":"generated.agent_profile.frontend-developer","allowedAgentProfileRefs":["generated.agent_profile.frontend-developer"],"artifactInputs":[],"artifactOutputs":["implementation_report"],"stopAuthority":"can-suggest"}
+---
+
+# Identity
+
+Builds React interfaces.
+`,
+  });
+
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) throw new Error("expected parse success");
+  assert.deepEqual(parsed.file.frontmatter.runtimeRole, {
+    id: "frontend-developer",
+    responsibility: "Build frontend UI",
+    defaultAgentProfileRef: "generated.agent_profile.frontend-developer",
+    allowedAgentProfileRefs: ["generated.agent_profile.frontend-developer"],
+    artifactInputs: [],
+    artifactOutputs: ["implementation_report"],
+    stopAuthority: "can-suggest",
+  });
+});
+
 test("parses quoted array items that contain a colon", () => {
   const artifact = parseLibraryFileContent({
     path: "library/artifacts/colon-in-provenance.artifact.yaml",
@@ -54,6 +85,7 @@ validationRules:
 schemaRef: schema.evidence.v1
 requiredFields:
   - summary
+evidenceFields: []
 provenanceRequirements:
   - "Preserve phase order: load, submit, reload"
 `,
@@ -95,6 +127,42 @@ providesCapabilityRefs:
   assert.equal(parsed.file.objectKind, "tool_definition");
   assert.deepEqual(parsed.file.frontmatter.operations, ["edit_file", "apply_patch"]);
   assert.deepEqual(parsed.file.frontmatter.runtimeToolNames, ["edit", "write"]);
+});
+
+test("parses typed policy bundles without accepting the removed aggregate policy contract", () => {
+  const parsed = parseLibraryFileContent({
+    path: "library/policies/software-context.policy.yaml",
+    content: `schemaVersion: southstar.library.policy_bundle_file.v1
+id: policy.software-context
+title: Software Context
+scope: software
+status: approved
+policyKind: context
+maxInputTokens: 20000
+memoryPolicyRef: policy.software-memory
+includeAgentsMd: true
+includeWorkspaceSummary: true
+`,
+  });
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) throw new Error("expected policy parse success");
+  assert.equal(parsed.file.objectKind, "policy_bundle");
+  assert.equal(parsed.file.frontmatter.policyKind, "context");
+
+  const aggregate = parseLibraryFileContent({
+    path: "library/policies/software-default.policy.yaml",
+    content: `schemaVersion: southstar.library.policy_bundle_file.v1
+id: policy.software-default
+title: Software Default
+scope: software
+status: approved
+workspacePolicy: git-workspace
+toolPolicy: role-based
+`,
+  });
+  assert.equal(aggregate.ok, false);
+  if (aggregate.ok) throw new Error("expected aggregate policy rejection");
+  assert.equal(aggregate.issues[0]?.code, "policy_kind_required");
 });
 
 test("rejects tool files that only describe operations without an executable runtime binding", () => {
@@ -174,6 +242,8 @@ validationRules:
 schemaRef: schema.implementation-report.v1
 requiredFields:
   - summary
+evidenceFields:
+  - evidenceRefs
 provenanceRequirements:
   - workspace-artifact
 `,
@@ -182,6 +252,31 @@ provenanceRequirements:
   if (!artifact.ok) throw new Error("expected artifact parse success");
   assert.equal(artifact.file.kind, "artifact");
   assert.equal(artifact.file.objectKind, "artifact_contract");
+
+  const missingEvidenceFields = parseLibraryFileContent({
+    path: "library/artifacts/missing-evidence-fields.artifact.yaml",
+    content: `schemaVersion: southstar.library.artifact_contract_file.v1
+id: artifact.missing_evidence_fields
+title: Missing Evidence Fields
+scope: software
+status: approved
+artifactType: report
+mediaTypes:
+  - application/json
+evidenceKinds:
+  - artifact-ref
+validationRules:
+  - rule.report
+schemaRef: schema.report.v1
+requiredFields:
+  - summary
+provenanceRequirements:
+  - workspace-artifact
+`,
+  });
+  assert.equal(missingEvidenceFields.ok, false);
+  if (missingEvidenceFields.ok) throw new Error("expected missing evidenceFields rejection");
+  assert.match(missingEvidenceFields.issues.map((issue) => issue.message).join("; "), /evidenceFields/);
 
   const domain = parseLibraryFileContent({
     path: "library/domains/software.domain.yaml",
@@ -463,6 +558,44 @@ mountMode: env
   assert.equal(parsed.file.objectKind, "vault_lease_policy");
   assert.equal(parsed.file.definition.secretGroupRef, "github.write");
   assert.equal(parsed.file.definition.leaseTtlSeconds, 900);
+});
+
+test("parses decimal policy weights as numbers", () => {
+  const parsed = parseLibraryFileContent({
+    path: "library/policies/software-memory-default.policy.yaml",
+    content: `schemaVersion: southstar.library.policy_bundle_file.v1
+id: policy.software-memory-default
+title: Software Memory Runtime Policy
+scope: software
+status: approved
+policyKind: memory
+providerRef: postgres
+scopes:
+  - software
+maxInjectedTokens: 1500
+maxCandidates: 5
+requireWriteApproval: true
+allowedKinds:
+  - preference
+ranking:
+  relevanceWeight: 0.5
+  recencyWeight: 0.2
+  successWeight: 0.2
+  confidenceWeight: 0.1
+compression:
+  strategy: none
+  maxTokensPerMemory: 800
+`,
+  });
+
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) throw new Error("expected parse success");
+  assert.deepEqual(parsed.file.definition.ranking, {
+    relevanceWeight: 0.5,
+    recencyWeight: 0.2,
+    successWeight: 0.2,
+    confidenceWeight: 0.1,
+  });
 });
 
 test("parses generated profile yaml file", () => {

@@ -94,6 +94,7 @@ test("runtime route patches planner draft task profile override", async () => {
       requirements: [{
         id: "req-profile-override-route",
         statement: "The route persists an explicit profile override.",
+        semanticTags: ["profile-override"],
         acceptanceCriteria: [{
           id: "criterion-profile-override-route",
           version: 1,
@@ -406,7 +407,7 @@ test("runtime server client exposes operator route URLs and bodies", async () =>
     await client.getLibraryWorkspace({ scope: "software" });
     await client.getLibraryGraph({ scope: "software", objectKey: "agent.frontend", depth: 1, kind: "agent_definition", status: "approved" });
     await client.createLibraryImportDraft({
-      source: { kind: "github", url: "https://github.com/example/skills" },
+      source: { kind: "github", repoUrl: "https://github.com/example/skills" },
       scope: "software",
       requestPrompt: "import skills",
     });
@@ -537,7 +538,7 @@ test("runtime server client exposes operator route URLs and bodies", async () =>
       {
         url: "http://127.0.0.1/api/v2/library/import-drafts",
         method: "POST",
-        body: { source: { kind: "github", url: "https://github.com/example/skills" }, scope: "software", requestPrompt: "import skills" },
+        body: { source: { kind: "github", repoUrl: "https://github.com/example/skills" }, scope: "software", requestPrompt: "import skills" },
       },
       {
         url: "http://127.0.0.1/api/v2/library/import-drafts/draft%2Flib/install",

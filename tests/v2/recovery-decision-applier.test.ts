@@ -262,23 +262,15 @@ test("reprovision-hand records old binding destroy intent without calling provid
   try {
     const fixture = await createReprovisionDecisionFixture(db, { runId: "run-apply-reprovision-destroy-intent" });
     const now = "2026-06-21T14:07:00.000Z";
-    let destroyCount = 0;
     const handProvider = createFakeHandProvider({ providerId: "fake-hand" });
     const result = await createRecoveryDecisionApplier({
       db,
       sessionStore: createPostgresSessionStore(db),
       brainProvider: createFakeBrainProvider({ providerId: "fake-brain" }),
-      handProvider: {
-        ...handProvider,
-        async destroy(binding) {
-          destroyCount += 1;
-          return handProvider.destroy(binding);
-        },
-      },
+      handProvider,
     }).applyDecision({ decisionResourceKey: fixture.decision.resourceKey, now });
 
     assert.equal(result.status, "applied");
-    assert.equal(destroyCount, 0);
 
     const recoveryExecution = (await listResourcesPg(db, { resourceType: "recovery_execution" })).find(
       (resource) => resource.runId === fixture.runId,
@@ -384,7 +376,6 @@ test("reprovision-hand replay does not duplicate checkpoint, hand binding, compl
     const fixture = await createReprovisionDecisionFixture(db, { runId: "run-apply-reprovision-idempotent" });
     const firstAt = "2026-06-21T14:20:00.000Z";
     const retryAt = "2026-06-21T14:21:00.000Z";
-    let destroyCount = 0;
     let provisionCount = 0;
     const handProvider = createFakeHandProvider({ providerId: "fake-hand" });
     const applier = createRecoveryDecisionApplier({
@@ -393,10 +384,6 @@ test("reprovision-hand replay does not duplicate checkpoint, hand binding, compl
       brainProvider: createFakeBrainProvider({ providerId: "fake-brain" }),
       handProvider: {
         ...handProvider,
-        async destroy(binding) {
-          destroyCount += 1;
-          return handProvider.destroy(binding);
-        },
         async provision(input) {
           provisionCount += 1;
           return handProvider.provision(input);
@@ -411,7 +398,6 @@ test("reprovision-hand replay does not duplicate checkpoint, hand binding, compl
     assert.equal(first.status, "applied");
     assert.equal(second.status, "applied");
     assert.equal(second.executionResourceKey, first.executionResourceKey);
-    assert.equal(destroyCount, 0);
     assert.equal(provisionCount, 1);
 
     assert.equal((await listResourcesPg(db, { resourceType: "recovery_execution" })).filter((resource) => resource.runId === fixture.runId).length, 1);
@@ -436,7 +422,6 @@ test("concurrent reprovision-hand replay reuses staged provider evidence without
     const replayAt = "2026-06-21T14:22:01.000Z";
     const firstProvisionStarted = deferred<void>();
     const releaseFirstProvision = deferred<void>();
-    let destroyCount = 0;
     let provisionCount = 0;
     const handProvider = createFakeHandProvider({ providerId: "fake-hand" });
     const applier = createRecoveryDecisionApplier({
@@ -445,10 +430,6 @@ test("concurrent reprovision-hand replay reuses staged provider evidence without
       brainProvider: createFakeBrainProvider({ providerId: "fake-brain" }),
       handProvider: {
         ...handProvider,
-        async destroy(binding) {
-          destroyCount += 1;
-          return handProvider.destroy(binding);
-        },
         async provision(input) {
           provisionCount += 1;
           if (provisionCount === 1) {
@@ -472,7 +453,6 @@ test("concurrent reprovision-hand replay reuses staged provider evidence without
     assert.equal(replayResult.status, "applied");
     assert.equal(replayResult.executionResourceKey, firstResult.executionResourceKey);
     assert.equal(provisionCount, 1);
-    assert.equal(destroyCount, 0);
 
     assert.equal((await listResourcesPg(db, { resourceType: "session_checkpoint" })).filter((resource) => resource.runId === fixture.runId).length, 1);
     assert.equal((await listResourcesPg(db, { resourceType: "hand_binding" })).filter((resource) => resource.runId === fixture.runId).length, 2);

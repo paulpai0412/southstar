@@ -61,7 +61,7 @@ export function GoalContractInspector({ draftId, runId, refreshKey = 0 }: { draf
           {contract.requirements.map((requirement) => (
             <article key={requirement.id}>
               <strong>{requirement.statement}</strong>
-              {requirement.semanticTags && requirement.semanticTags.length > 0 ? <small>Semantic tags: {requirement.semanticTags.join(" · ")}</small> : null}
+              <small>Semantic tags: {requirement.semanticTags && requirement.semanticTags.length > 0 ? requirement.semanticTags.join(" · ") : "missing; contract requires review"}</small>
               <ul>{requirement.acceptanceCriteria.map((criterion) => (
                 <li key={`${criterion.id}:${criterion.version}`}>
                   {criterion.observableClaim} · {criterion.blocking ? "required" : "advisory"} · assurance {criterion.requiredAssurance.join(" + ")} · {criterion.verificationIntent.join(" · ")}
@@ -86,11 +86,12 @@ export function GoalContractInspector({ draftId, runId, refreshKey = 0 }: { draf
               : ["failed requirements: none"]),
             ...mission.coverage.entries.flatMap((entry) => [
               `${entry.requirementId} producers: ${entry.producerTaskIds.join(", ") || "none"}`,
+              `${entry.requirementId} evidence collectors: ${(entry.evidenceTaskIds ?? []).join(", ") || "none"}`,
               `${entry.requirementId} artifacts: ${entry.artifactRefs.join(", ") || "none"}`,
               `${entry.requirementId} artifact contracts: ${(entry.artifactContractRefs ?? []).join(", ") || "none"}`,
               `${entry.requirementId} evaluator tasks: ${entry.evaluatorTaskIds.join(", ") || "none"}`,
               `${entry.requirementId} evaluator profiles: ${entry.evaluatorProfileRefs.join(", ") || "none"}`,
-              `${entry.requirementId} semantic tags: ${(entry.semanticTags ?? []).join(", ") || "legacy / not recorded"}`,
+              `${entry.requirementId} semantic tags: ${(entry.semanticTags ?? []).join(", ") || "missing; contract requires review"}`,
               `${entry.requirementId} evidence kinds: ${entry.requiredEvidenceKinds.join(", ") || "none"}`,
             ]),
           ]} />

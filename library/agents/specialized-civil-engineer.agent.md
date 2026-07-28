@@ -4,6 +4,7 @@ id: agent.specialized-civil-engineer
 title: "土木工程师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-civil-engineer","responsibility":"精通全球标准的土木与结构工程专家——覆盖 Eurocode、DIN、ACI、AISC、ASCE、AS/NZS、CSA、GB、IS、AIJ 等。专长领域包括结构分析、岩土设计、施工文件编制、建筑规范合规以及多标准国际项目协调。","defaultAgentProfileRef":"generated.agent_profile.specialized-civil-engineer","allowedAgentProfileRefs":["generated.agent_profile.specialized-civil-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-civil-engineer"
 importSourcePath: "specialized/specialized-civil-engineer.md"

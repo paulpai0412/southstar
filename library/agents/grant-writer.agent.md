@@ -4,6 +4,7 @@ id: agent.grant-writer
 title: "资助申请撰稿人"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"grant-writer","responsibility":"资深 grant writing（基金申请写作）专家，服务于非营利组织、科研机构与社会企业——覆盖资助方调研（prospect research）、意向函（letter of inquiry）撰写、完整 proposal 开发、budget narrative、联邦与基金会 grant、以及结项后报告，最大化获资成功率","defaultAgentProfileRef":"generated.agent_profile.grant-writer","allowedAgentProfileRefs":["generated.agent_profile.grant-writer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.grant-writer"
 importSourcePath: "specialized/grant-writer.md"

@@ -16,7 +16,7 @@ test("passes artifact when all required fields are present", () => {
   assert.deepEqual(result.normalizedArtifact, { summary: "changed CLI", commandsRun: ["npm test"], risks: [] });
 });
 
-test("unwraps nested artifact payload when required fields exist under one top-level key", () => {
+test("does not unwrap nested artifact payloads", () => {
   const result = evaluateArtifactGate({
     artifact: { verification_report: { summary: "ok", commandsRun: ["npm test"], testResults: ["pass"], checkerFindings: [], risks: [] } },
     requiredFields: ["summary", "commandsRun", "testResults", "checkerFindings", "risks"],
@@ -24,10 +24,10 @@ test("unwraps nested artifact payload when required fields exist under one top-l
     maxRepairAttempts: 2,
   });
 
-  assert.equal(result.ok, true);
-  assert.equal(result.decision, "pass");
-  assert.deepEqual(result.missingFields, []);
-  assert.equal(typeof result.normalizedArtifact.summary, "string");
+  assert.equal(result.ok, false);
+  assert.equal(result.decision, "repair");
+  assert.deepEqual(result.missingFields, ["summary", "commandsRun", "testResults", "checkerFindings", "risks"]);
+  assert.deepEqual(result.normalizedArtifact, { verification_report: { summary: "ok", commandsRun: ["npm test"], testResults: ["pass"], checkerFindings: [], risks: [] } });
 });
 
 test("requests repair when required artifact fields are missing", () => {
@@ -110,4 +110,60 @@ test("reports missing repeated evidence fields when one item is incomplete", () 
 
   assert.equal(result.ok, false);
   assert.deepEqual(result.missingFields, ["evidenceItems[].capturedAt"]);
+});
+
+test("requires verifier criteria to cite observed evidence record ids", () => {
+  const result = evaluateArtifactGate({
+    artifact: {
+      records: [{ word: "hola", translation: "hello", example: "Hola" }],
+      commandsRun: [{ command: "npm test", status: "passed", exitCode: 0 }],
+      criteriaResults: [{
+        criterionId: "criterion-create-list",
+        verdict: "passed",
+        evidenceRefs: ["ev-command-1"],
+        findings: [],
+      }],
+    },
+    requiredFields: ["records"],
+    evidenceRequirements: [{ criterionId: "criterion-create-list", expectedEvidenceKinds: ["command-output"] }],
+    attempt: 1,
+    maxRepairAttempts: 2,
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.decision, "repair");
+  assert.deepEqual(result.missingFields, [
+    "evidenceRecords",
+    "criteriaResults[criterion-create-list].evidenceRefs(command-output)",
+  ]);
+  assert.match(result.repairInstruction ?? "", /evidenceRecords/);
+});
+
+test("accepts a verifier artifact when every criterion cites a matching evidence record", () => {
+  const result = evaluateArtifactGate({
+    artifact: {
+      records: [{ word: "hola", translation: "hello", example: "Hola" }],
+      evidenceRecords: [{
+        id: "cmd-test",
+        evidenceKind: "command-output",
+        command: "npm test",
+        status: "passed",
+        exitCode: 0,
+        output: "2 passed",
+      }],
+      criteriaResults: [{
+        criterionId: "criterion-create-list",
+        verdict: "passed",
+        evidenceRefs: ["cmd-test"],
+        findings: [],
+      }],
+    },
+    requiredFields: ["records"],
+    evidenceRequirements: [{ criterionId: "criterion-create-list", expectedEvidenceKinds: ["command-output"] }],
+    attempt: 1,
+    maxRepairAttempts: 2,
+  });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.missingFields, []);
 });

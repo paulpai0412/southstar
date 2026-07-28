@@ -19,6 +19,7 @@ import {
   DeterministicFixtureComposer,
   alignFixtureCompositionWithGoalDesignPackage,
   deterministicFixtureComposition,
+  seedRuntimePolicies,
   seedDeterministicWorkflowGraph,
 } from "./fixtures/deterministic-workflow-composer.ts";
 import { createWorkflowRunPg, getResourceByKeyPg, upsertRuntimeResourcePg } from "../../src/v2/stores/postgres-runtime-store.ts";
@@ -26,7 +27,6 @@ import {
   finalizeGoalContract,
   goalContractHash,
   requirementSpecFromGoalContract,
-  type GoalContractInterpreter,
   type GoalContractV1,
 } from "../../src/v2/orchestration/goal-contract.ts";
 import {
@@ -113,7 +113,7 @@ test("planner draft creation rejects missing and incompatible Goal Design packag
       () => createCanonicalPostgresPlannerDraft(db, {
         goalPrompt: goalContract.originalPrompt,
         cwd: goalContract.workspace.cwd,
-        goalInterpreter: fixedGoalInterpreter(goalContract),
+        goalContract,
         goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
         goalRequirementDraftHash: "0".repeat(64),
       }),
@@ -128,24 +128,12 @@ async function createCanonicalPlannerDraftFixture(
     goalDesignPackage?: CreatePostgresPlannerDraftInput["goalDesignPackage"];
   },
 ) {
-  if (input.goalDesignPackage) {
-    return await createCanonicalPostgresPlannerDraft(db, input as CreatePostgresPlannerDraftInput);
-  }
   const snapshot = {
     ...input,
     ...(input.libraryHints ? { libraryHints: structuredClone(input.libraryHints) } : {}),
-    ...(input.compositionPlan ? { compositionPlan: structuredClone(input.compositionPlan) } : {}),
   };
-  const goalContract = input.goalDesignPackage?.goalContract ?? await input.goalInterpreter.interpret({
-      goalPrompt: input.goalPrompt,
-      cwd: input.cwd ?? process.cwd(),
-      libraryVocabulary: { scopes: [], capabilityRefs: [], artifactRefs: [], evaluatorRefs: [] },
-    });
-  const goalDesignPackage = input.goalDesignPackage
-    ?? canonicalGoalDesignPackageFixture(goalContract, input.goalRequirementDraftHash);
-  const compositionPlan = snapshot.compositionPlan
-    ? alignFixtureCompositionWithGoalDesignPackage(snapshot.compositionPlan, goalDesignPackage)
-    : undefined;
+  const goalDesignPackage = snapshot.goalDesignPackage
+    ?? canonicalGoalDesignPackageFixture(snapshot.goalContract, snapshot.goalRequirementDraftHash);
   const composer = snapshot.composer
     ? {
         async compose(composeInput: ComposeWorkflowInput) {
@@ -159,9 +147,7 @@ async function createCanonicalPlannerDraftFixture(
   await seedCanonicalValidationEdges(db, goalDesignPackage);
   return await createCanonicalPostgresPlannerDraft(db, {
     ...snapshot,
-    goalInterpreter: input.goalDesignPackage ? input.goalInterpreter : fixedGoalInterpreter(goalContract),
     goalDesignPackage,
-    ...(compositionPlan ? { compositionPlan } : {}),
     ...(composer ? { composer } : {}),
   });
 }
@@ -650,6 +636,7 @@ test("Chat requirement revisions design UI contracts against the persisted requi
       requirements: [{
         title: "Review card",
         statement: "A learner can reveal the revised answer for a card.",
+        semanticTags: ["review", "interaction"],
         source: "explicit",
         blocking: true,
         userVisibleBehaviors: ["The revised answer is hidden until requested."],
@@ -718,6 +705,7 @@ test("Chat requirement revisions reject stale generated UI contract criteria ins
       requirements: [{
         title: "Review card",
         statement: "A learner can reveal the revised answer for a card.",
+        semanticTags: ["review", "interaction"],
         source: "explicit",
         blocking: true,
         userVisibleBehaviors: ["The revised answer is hidden until requested."],
@@ -1150,6 +1138,46 @@ test("installed Goal validation repairs stale Contract lineage before resume", a
   });
 });
 
+test("lifecycle persists a manual validation gate as validation_ready", async () => {
+  await withDb(async (db) => {
+    const goal = await createConfirmedGoalRequirementDraft(db, "Create an offline article with operator approval");
+    await upsertLibraryObject(db, {
+      objectKey: "artifact.offline-html",
+      objectKind: "artifact_contract",
+      status: "approved",
+      headVersionId: "artifact.offline-html@1",
+      state: {},
+    });
+    await upsertLibraryObject(db, {
+      objectKey: "evaluator.offline-html",
+      objectKind: "evaluator_profile",
+      status: "approved",
+      headVersionId: "evaluator.offline-html@1",
+      state: {},
+    });
+    const readyResolution = validationResolution(goal, true);
+    const { resolutionHash: _oldResolutionHash, ...withoutHash } = readyResolution;
+    const manualWithoutHash: Omit<GoalValidationResolutionV2, "resolutionHash"> = {
+      ...withoutHash,
+      previews: withoutHash.previews.map((preview) => ({ ...preview, status: "manual" as const })),
+    };
+    const manualResolution: GoalValidationResolutionV2 = {
+      ...manualWithoutHash,
+      resolutionHash: contentHashForPayload(manualWithoutHash),
+    };
+
+    const validation = await resolveAndPersistGoalValidationPg(db, {
+      draftId: goal.draftId,
+      expectedGoalContractHash: goal.goalContractHash,
+      resolver: async () => manualResolution,
+    });
+
+    assert.equal(validation.status, "validation_ready");
+    assert.equal(validation.phase, "validation_ready");
+    assert.equal(validation.goalValidationResolution.previews[0]!.status, "manual");
+  });
+});
+
 test("validation_ready continues on the same planner draft into a V2 Slice review", async () => {
   await withDb(async (db) => {
     const goal = await createConfirmedGoalRequirementDraft(db, "Create an offline article with frozen validation");
@@ -1308,7 +1336,7 @@ test("Requirement review through validated DAG has no late validation candidate 
     const composed = await createCanonicalPlannerDraftFixture(db, {
       goalPrompt: goal.goalContract.originalPrompt,
       cwd: goal.goalContract.workspace.cwd,
-      goalInterpreter: fixedGoalInterpreter(goal.goalContract),
+      goalContract: goal.goalContract,
       goalDesignPackage: sliced.goalDesignPackage,
       goalRequirementDraftId: goal.draftId,
       goalRequirementDraftHash: goal.goalRequirementDraftHash,
@@ -1528,7 +1556,7 @@ test("Library install rechecks Goal validation under the install transaction loc
               resolution: changed,
             });
           }
-          return { proposedEdges: [] };
+          return JSON.stringify({ proposedEdges: [] });
         }
         return await resolveProvider(request);
       };
@@ -1579,7 +1607,7 @@ test("a post-commit Library install reuses its validated proposal without a seco
           // never call this ranker again.
           if (rankCalls > 1) throw new Error("temporary ranker outage after committed install");
         }
-        if (prompt.startsWith("Generate ontology edges")) return { proposedEdges: [] };
+        if (prompt.startsWith("Generate ontology edges")) return JSON.stringify({ proposedEdges: [] });
         return await resolveProvider(request);
       };
       const waiting = await resolveAndPersistGoalValidationPg(db, {
@@ -1784,6 +1812,48 @@ test("Goal validation persistence rejects a self-declared ready resolution witho
         actor: "test",
       }),
       /goal_validation_resolution_invalid/,
+    );
+  });
+});
+
+test("Goal validation lifecycle rejects ready resolutions with partial coverage previews", async () => {
+  await withDb(async (db) => {
+    const goal = await createConfirmedGoalRequirementDraft(db, "Reject a ready validation result with partial coverage");
+    await upsertLibraryObject(db, {
+      objectKey: "artifact.offline-html",
+      objectKind: "artifact_contract",
+      status: "approved",
+      headVersionId: "artifact.offline-html@1",
+      state: {},
+    });
+    await upsertLibraryObject(db, {
+      objectKey: "evaluator.offline-html",
+      objectKind: "evaluator_profile",
+      status: "approved",
+      headVersionId: "evaluator.offline-html@1",
+      state: {},
+    });
+    const valid = validationResolution(goal, true);
+    const { resolutionHash: _resolutionHash, ...withoutHash } = valid;
+    const partialWithoutHash = {
+      ...withoutHash,
+      ready: true,
+      previews: withoutHash.previews.map((preview) => ({ ...preview, status: "partial" as const })),
+    };
+    const partial = {
+      ...partialWithoutHash,
+      resolutionHash: contentHashForPayload(partialWithoutHash),
+    };
+
+    await assert.rejects(
+      () => persistGoalValidationResolutionPg(db, {
+        draftId: goal.draftId,
+        expectedGoalContractHash: goal.goalContractHash,
+        expectedGoalRequirementDraftHash: goal.goalRequirementDraftHash,
+        resolution: partial,
+        actor: "test",
+      }),
+      /goal_validation_resolution_invalid: .*ready/,
     );
   });
 });
@@ -2076,7 +2146,7 @@ test("planner draft persists a design/article Goal Contract and uses its domain"
     const draft = await createCanonicalPlannerDraftFixture(db, {
       goalPrompt,
       cwd: "/workspace/article",
-      goalInterpreter: fixedGoalInterpreter(goalContract),
+      goalContract,
       composer: new DeterministicFixtureComposer(),
     });
     assert.equal(draft.status, "validated", JSON.stringify(draft.validationIssues));
@@ -2128,7 +2198,7 @@ test("generated planner DAG keeps source requirement lineage through materializa
       () => createCanonicalPlannerDraftFixture(db, {
         goalPrompt,
         cwd,
-        goalInterpreter: fixedGoalInterpreter(goalContract),
+        goalContract,
         composer: new DeterministicFixtureComposer(),
         goalRequirementDraftId: sourceRequirement.draftId,
         goalRequirementDraftHash: sourceRequirement.goalRequirementDraftHash,
@@ -2154,7 +2224,7 @@ test("generated planner DAG keeps source requirement lineage through materializa
       () => createCanonicalPlannerDraftFixture(db, {
         goalPrompt,
         cwd,
-        goalInterpreter: fixedGoalInterpreter(goalContract),
+        goalContract,
         composer: new DeterministicFixtureComposer(),
         goalRequirementDraftId: sourceRequirement.draftId,
         goalRequirementDraftHash: sourceRequirement.goalRequirementDraftHash,
@@ -2179,7 +2249,7 @@ test("generated planner DAG keeps source requirement lineage through materializa
       () => createCanonicalPlannerDraftFixture(db, {
         goalPrompt,
         cwd,
-        goalInterpreter: fixedGoalInterpreter(goalContract),
+        goalContract,
         composer: new DeterministicFixtureComposer(),
         goalRequirementDraftId: sourceRequirement.draftId,
         goalRequirementDraftHash: sourceRequirement.goalRequirementDraftHash,
@@ -2197,7 +2267,7 @@ test("generated planner DAG keeps source requirement lineage through materializa
       () => createCanonicalPlannerDraftFixture(db, {
         goalPrompt,
         cwd: "/workspace/article",
-        goalInterpreter: fixedGoalInterpreter(goalContract),
+        goalContract,
         composer: new DeterministicFixtureComposer(),
         goalRequirementDraftId: sourceRequirement.draftId,
         goalRequirementDraftHash: sourceRequirement.goalRequirementDraftHash,
@@ -2209,7 +2279,7 @@ test("generated planner DAG keeps source requirement lineage through materializa
         goalPrompt,
         cwd,
         projectRef: "different-project",
-        goalInterpreter: fixedGoalInterpreter(goalContract),
+        goalContract,
         composer: new DeterministicFixtureComposer(),
         goalRequirementDraftId: sourceRequirement.draftId,
         goalRequirementDraftHash: sourceRequirement.goalRequirementDraftHash,
@@ -2219,7 +2289,7 @@ test("generated planner DAG keeps source requirement lineage through materializa
     const draft = await createCanonicalPlannerDraftFixture(db, {
       goalPrompt,
       cwd,
-      goalInterpreter: fixedGoalInterpreter(goalContract),
+      goalContract,
       composer: new DeterministicFixtureComposer(),
       goalRequirementDraftId: sourceRequirement.draftId,
       goalRequirementDraftHash: sourceRequirement.goalRequirementDraftHash,
@@ -2303,23 +2373,17 @@ test("planner draft snapshots source lineage before asynchronous validation", as
         goalPrompt,
         cwd,
         projectRef: "snapshot-project",
-        compositionPlan: alignFixtureCompositionWithGoalDesignPackage(
-          deterministicFixtureComposition(goalContract),
-          goalDesignPackage,
-        ),
-        goalInterpreter: fixedGoalInterpreter(goalContract),
+        goalContract,
         goalDesignPackage,
         composer: new DeterministicFixtureComposer(),
         goalRequirementDraftId: sourceRequirement.draftId,
         goalRequirementDraftHash: sourceRequirement.goalRequirementDraftHash,
       };
-      const expectedCompositionPlan = structuredClone(mutableInput.compositionPlan);
       const draftPromise = createCanonicalPlannerDraftFixture(db, mutableInput);
       mutableInput.cwd = "/workspace/mutated";
       mutableInput.projectRef = "mutated-project";
       mutableInput.goalRequirementDraftId = "mutated-source";
       mutableInput.goalRequirementDraftHash = "f".repeat(64);
-      mutableInput.compositionPlan.tasks[0]!.name = "Mutated after request";
       const draft = await draftPromise;
       assert.equal(draft.status, "validated");
       const stored = await getResourceByKeyPg(db, "planner_draft", draft.draftId);
@@ -2327,66 +2391,10 @@ test("planner draft snapshots source lineage before asynchronous validation", as
       assert.equal((stored!.payload as any).plannerRequest.projectRef, "snapshot-project");
       assert.equal((stored!.payload as any).plannerRequest.goalRequirementDraftId, sourceRequirement.draftId);
       assert.equal((stored!.payload as any).plannerRequest.goalRequirementDraftHash, sourceRequirement.goalRequirementDraftHash);
-      assert.deepEqual((stored!.payload as any).plannerRequest.compositionPlan, expectedCompositionPlan);
+      assert.equal("compositionPlan" in (stored!.payload as any).plannerRequest, false);
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
-  });
-});
-
-test("planner draft gives the Goal interpreter approved Library vocabulary", async () => {
-  await withDb(async (db) => {
-    const goalPrompt = "Turn notes.md into an offline HTML article";
-    const goalContract = articleGoalContract(goalPrompt);
-    await seedDeterministicWorkflowGraph(db, goalContract.domain);
-    await upsertLibraryObject(db, {
-      objectKey: "domain.design-article",
-      objectKind: "domain_taxonomy",
-      status: "approved",
-      headVersionId: "domain.design-article@v1",
-      state: { scope: "design/article" },
-    });
-    await upsertLibraryObject(db, {
-      objectKey: "capability.article-workspace-read",
-      objectKind: "capability_spec",
-      status: "approved",
-      headVersionId: "capability.article-workspace-read@v1",
-      state: { scope: "design/article" },
-    });
-    await upsertLibraryObject(db, {
-      objectKey: "artifact.article_html",
-      objectKind: "artifact_contract",
-      status: "approved",
-      headVersionId: "artifact.article_html@v1",
-      state: { scope: "design/article" },
-    });
-    let vocabulary: Parameters<GoalContractInterpreter["interpret"]>[0]["libraryVocabulary"];
-    const goalDesignPackage = canonicalGoalDesignPackageFixture(goalContract);
-    await seedCanonicalValidationEdges(db, goalDesignPackage);
-
-    await createCanonicalPlannerDraftFixture(db, {
-      goalPrompt,
-      cwd: "/workspace/article",
-      goalDesignPackage,
-      goalInterpreter: {
-        async interpret(input) {
-          vocabulary = input.libraryVocabulary;
-          return structuredClone(goalContract);
-        },
-      },
-      composer: {
-        async compose(input) {
-          return alignFixtureCompositionWithGoalDesignPackage(
-            deterministicFixtureComposition(input.goalContract),
-            goalDesignPackage,
-          );
-        },
-      },
-    });
-
-    assert.ok(vocabulary?.scopes.includes("design/article"));
-    assert.ok(vocabulary?.capabilityRefs.some((ref) => ref.startsWith("capability.")));
-    assert.ok(vocabulary?.artifactRefs.some((ref) => ref.startsWith("artifact.")));
   });
 });
 
@@ -2767,7 +2775,7 @@ test("Package V3 review chat revises through the JSON and SSE planner routes", a
   });
 });
 
-test("Package V3 confirmation rejects stale hashes and materializes exactly one run", async () => {
+test("Package V3 confirmation rejects stale hashes and leaves run lifecycle to explicit actions", async () => {
   await withDb(async (db) => {
     await seedInlineArticleValidationAndCompositionGraph(db);
     await seedOfflineHtmlValidationObjects(db);
@@ -2793,12 +2801,18 @@ test("Package V3 confirmation rejects stale hashes and materializes exactly one 
       composer: {
         async compose(input: ComposeWorkflowInput) {
           composerCalls += 1;
-          return inlineArticleComposition(
+          const composition = inlineArticleComposition(
             input.goalContract,
             input.goalDesignPackage!.slicePlan.slices[0]!.id,
             "artifact.offline-html",
             "evaluator.offline-html",
           );
+          return {
+            ...composition,
+            tasks: composition.tasks.map((task) => task.templateSlotRef === "implement"
+              ? { ...task, evaluatorProfileRef: undefined }
+              : task),
+          };
         },
       },
     };
@@ -2820,14 +2834,31 @@ test("Package V3 confirmation rejects stale hashes and materializes exactly one 
       draftId: goal.draftId,
       expectedPackageHash: designed.goalDesignPackageHash,
     });
-    assert.equal(first.runId, replay.runId);
-    assert.equal(first.draftStatus, "validated");
-    assert.equal(first.goalDesignPhase, "dag_validated");
+    assert.equal(first.runId, undefined);
+    assert.equal(replay.runId, undefined);
+    assert.equal(first.draftStatus, "needs_validation");
+    assert.equal(replay.draftStatus, "needs_validation");
+    assert.equal(first.goalDesignPhase, "dag_composed");
     assert.equal(composerCalls, 1);
     const runCount = await db.one<{ count: string }>("select count(*)::text as count from southstar.workflow_runs");
-    assert.equal(runCount.count, "1");
+    assert.equal(runCount.count, "0");
+    const automaticLifecycleResources = await db.one<{ count: string }>(
+      "select count(*)::text as count from southstar.runtime_resources where resource_type in ('approval', 'goal_execution_set')",
+    );
+    assert.equal(automaticLifecycleResources.count, "0");
     const source = await getPostgresPlannerDraftOrchestration(db, { draftId: goal.draftId });
-    assert.equal(source.goalDesignPhase, "dag_validated");
+    assert.equal(source.goalDesignPhase, "dag_composed");
+
+    const composed = await getPostgresPlannerDraftOrchestration(db, { draftId: first.draftId });
+    assert.equal(composed.status, "needs_validation");
+    const validated = await validatePostgresPlannerDraft(db, { draftId: first.draftId });
+    assert.equal(validated.status, "validated");
+    const validatedSource = await getPostgresPlannerDraftOrchestration(db, { draftId: goal.draftId });
+    assert.equal(validatedSource.goalDesignPhase, "dag_validated");
+    const run = await createPostgresRunFromDraft(db, { draftId: first.draftId });
+    assert.ok(run.runId);
+    const explicitRunCount = await db.one<{ count: string }>("select count(*)::text as count from southstar.workflow_runs");
+    assert.equal(explicitRunCount.count, "1");
   });
 });
 
@@ -2839,7 +2870,7 @@ test("run materialization restores a missing manifest domain from the validated 
     const draft = await createCanonicalPlannerDraftFixture(db, {
       goalPrompt,
       cwd: "/workspace/article",
-      goalInterpreter: fixedGoalInterpreter(goalContract),
+      goalContract,
       composer: new DeterministicFixtureComposer(),
     });
     const storedDraft = await getResourceByKeyPg(db, "planner_draft", draft.draftId);
@@ -2975,7 +3006,7 @@ test("Postgres run API persists the originating session in the run journey conte
       sessionId,
       orchestrationMode: "llm-constrained",
       composerMode: "llm",
-      goalInterpreter: fixedGoalInterpreter(contract),
+      goalContract: contract,
       composer: new DeterministicFixtureComposer(),
     });
     const storedDraft = await getResourceByKeyPg(db, "planner_draft", draft.draftId);
@@ -3229,10 +3260,9 @@ test("Postgres planner draft task profile override updates one task without chan
         model: "gpt-5-codex",
         thinkingLevel: "high",
         instruction: "Use the smallest patch and include test evidence.",
-        skillRefs: ["software.calc-cli", "software.test-evidence"],
-        mcpGrantRefs: ["filesystem-workspace"],
-        toolGrantRefs: ["tool.workspace-write", "tool.shell-read"],
-        vaultLeasePolicyRefs: ["vault.github-write-token"],
+        skillRefs: ["skill.software-implementation", "skill.software-verification"],
+        mcpGrantRefs: ["mcp.filesystem-workspace"],
+        toolGrantRefs: ["tool.workspace-write"],
         nodePromptSpec: {
           nodeType: "implement",
           goal: "Implement calc sum with tests",
@@ -3250,7 +3280,7 @@ test("Postgres planner draft task profile override updates one task without chan
     assert.equal(result.draftId, draft.draftId);
     assert.equal(result.taskId, "implement-feature");
     assert.equal(result.status, "needs_validation");
-    assert.deepEqual(result.profileOverride.skillRefs, ["software.calc-cli", "software.test-evidence"]);
+    assert.deepEqual(result.profileOverride.skillRefs, ["skill.software-implementation", "skill.software-verification"]);
 
     const row = await db.one<{
       status: string;
@@ -3265,10 +3295,9 @@ test("Postgres planner draft task profile override updates one task without chan
     const implement = row.payload_json.workflow.tasks.find((task) => task.id === "implement-feature");
     const verify = row.payload_json.workflow.tasks.find((task) => task.id === "verify-feature");
     assert.equal(implement?.profileOverride.model, "gpt-5-codex");
-    assert.deepEqual(implement?.skillRefs, ["software.calc-cli", "software.test-evidence"]);
-    assert.deepEqual(implement?.mcpGrantRefs, ["filesystem-workspace"]);
-    assert.deepEqual(implement?.toolGrantRefs, ["tool.workspace-write", "tool.shell-read"]);
-    assert.deepEqual(implement?.vaultLeasePolicyRefs, ["vault.github-write-token"]);
+    assert.deepEqual(implement?.skillRefs, ["skill.software-implementation", "skill.software-verification"]);
+    assert.deepEqual(implement?.mcpGrantRefs, ["mcp.filesystem-workspace"]);
+    assert.deepEqual(implement?.toolGrantRefs, ["tool.workspace-write"]);
     assert.equal(implement?.promptInputs?.nodePromptSpec?.goal, "Implement calc sum with tests");
     assert.equal(verify?.profileOverride, undefined);
   });
@@ -3285,8 +3314,8 @@ test("Postgres planner draft validation gates run creation after profile overrid
         provider: "codex",
         model: "gpt-5-codex",
         instruction: "Use a tight patch and include validation evidence.",
-        skillRefs: ["software.calc-cli"],
-        mcpGrantRefs: ["filesystem-workspace"],
+        skillRefs: ["skill.software-implementation"],
+        mcpGrantRefs: ["mcp.filesystem-workspace"],
       },
     });
 
@@ -3317,10 +3346,9 @@ test("Postgres run from draft materializes task profile override into run manife
         model: "gpt-5-codex",
         thinkingLevel: "high",
         instruction: "Prefer the smallest verified patch and cite command evidence.",
-        skillRefs: ["software.calc-cli", "skill.software-verification"],
-        mcpGrantRefs: ["filesystem-workspace"],
+        skillRefs: ["skill.software-implementation", "skill.software-verification"],
+        mcpGrantRefs: ["mcp.filesystem-workspace"],
         toolGrantRefs: ["tool.workspace-write"],
-        vaultLeasePolicyRefs: ["vault.github-write-token"],
         nodePromptSpec: {
           nodeType: "implement",
           goal: "Implement calc sum with command evidence",
@@ -3347,10 +3375,9 @@ test("Postgres run from draft materializes task profile override into run manife
     }>("select workflow_manifest_json from southstar.workflow_runs where id = $1", [run.runId]);
     const implementTask = runRow.workflow_manifest_json.tasks.find((task) => task.id === "implement-feature");
     assert.equal(implementTask?.agentProfileRef, "profile.generated.software-implement-feature__implement-feature__override");
-    assert.deepEqual(implementTask?.skillRefs, ["software.calc-cli", "skill.software-verification"]);
-    assert.deepEqual(implementTask?.mcpGrantRefs, ["filesystem-workspace"]);
+    assert.deepEqual(implementTask?.skillRefs, ["skill.software-implementation", "skill.software-verification"]);
+    assert.deepEqual(implementTask?.mcpGrantRefs, ["mcp.filesystem-workspace"]);
     assert.deepEqual(implementTask?.toolGrantRefs, ["tool.workspace-write"]);
-    assert.deepEqual(implementTask?.vaultLeasePolicyRefs, ["vault.github-write-token"]);
     assert.equal(implementTask?.promptInputs?.nodePromptSpec?.goal, "Implement calc sum with command evidence");
     assert.equal(implementTask?.profileOverride?.model, "gpt-5-codex");
 
@@ -3361,10 +3388,9 @@ test("Postgres run from draft materializes task profile override into run manife
     assert.equal(overriddenProfile?.provider, "codex");
     assert.equal(overriddenProfile?.model, "gpt-5-codex");
     assert.equal(overriddenProfile?.thinkingLevel, "high");
-    assert.deepEqual(overriddenProfile?.skillRefs, ["software.calc-cli", "skill.software-verification"]);
-    assert.deepEqual(overriddenProfile?.mcpGrantRefs, ["filesystem-workspace"]);
+    assert.deepEqual(overriddenProfile?.skillRefs, ["skill.software-implementation", "skill.software-verification"]);
+    assert.deepEqual(overriddenProfile?.mcpGrantRefs, ["mcp.filesystem-workspace"]);
     assert.deepEqual(overriddenProfile?.toolPolicy.allowedTools, ["tool.workspace-write"]);
-    assert.deepEqual(overriddenProfile?.vaultLeasePolicyRefs, ["vault.github-write-token"]);
 
     const taskRow = await db.one<{ snapshot_json: Record<string, any> }>(
       "select snapshot_json from southstar.workflow_tasks where run_id = $1 and id = 'implement-feature'",
@@ -3387,7 +3413,7 @@ test("Postgres run API supports llm-constrained planner drafts and preserves tas
     const draft = await createCanonicalPlannerDraftFixture(db, {
       goalPrompt: "implement calc sum",
       orchestrationMode: "llm-constrained",
-      goalInterpreter: fixedGoalInterpreter(softwareGoalContract("implement calc sum")),
+      goalContract: softwareGoalContract("implement calc sum"),
       composer: new DeterministicFixtureComposer(),
     });
     assert.match(draft.draftId, /^draft-wf-composed-/);
@@ -3431,46 +3457,10 @@ test("llm-constrained planner drafts fail closed when llm composer is not config
       () => createCanonicalPlannerDraftFixture(db, {
         goalPrompt: "implement calc sum",
         orchestrationMode: "llm-constrained",
-        goalInterpreter: fixedGoalInterpreter(softwareGoalContract("implement calc sum")),
+        goalContract: softwareGoalContract("implement calc sum"),
       }),
       /LLM workflow composer is not configured/,
     );
-  });
-});
-
-test("planner draft creates from an existing composition without calling an LLM composer", async () => {
-  await withDb(async (db) => {
-    await seedDeterministicWorkflowGraph(db);
-    const goalContract = softwareGoalContract("reuse visible DAG");
-    const draft = await createCanonicalPlannerDraftFixture(db, {
-      goalPrompt: "reuse visible DAG",
-      orchestrationMode: "llm-constrained",
-      goalInterpreter: fixedGoalInterpreter(goalContract),
-      compositionPlan: deterministicFixtureComposition(goalContract),
-    });
-
-    assert.equal(draft.status, "validated");
-    assert.equal(draft.taskSummaries[0]?.taskId, "understand-repo");
-
-    const draftResource = await db.one<{
-      summary_json: { planner?: string };
-      payload_json: {
-        plannerTrace?: {
-          composerMode?: string;
-        };
-        orchestrationSnapshot?: {
-          selectedCompositionPlan?: { title?: string };
-        };
-        goalRequirementCoverage?: { goalContractHash?: string };
-      };
-    }>(
-      "select summary_json, payload_json from southstar.runtime_resources where resource_type = 'planner_draft' and resource_key = $1",
-      [draft.draftId],
-    );
-    assert.equal(draftResource.summary_json.planner, "existing-composition-compiler");
-    assert.equal(draftResource.payload_json.plannerTrace?.composerMode, "existing-composition");
-    assert.equal(draftResource.payload_json.orchestrationSnapshot?.selectedCompositionPlan?.title, "Software Dynamic Feature Workflow");
-    assert.equal(draftResource.payload_json.goalRequirementCoverage?.goalContractHash, goalContractHash(goalContract));
   });
 });
 
@@ -3511,6 +3501,37 @@ test("planner draft validation marks a persisted summary task missing requiremen
   });
 });
 
+test("planner draft validation fails closed when canonical compiler inputs are missing", async () => {
+  await withDb(async (db) => {
+    for (const missing of ["candidatePacket", "selectedCompositionPlan"] as const) {
+      const draft = await createFixturePlannerDraft(db, `validate missing ${missing}`);
+      const stored = await getResourceByKeyPg(db, "planner_draft", draft.draftId);
+      assert.ok(stored);
+      const payload = structuredClone(stored.payload) as Record<string, any>;
+      if (missing === "candidatePacket") delete payload.candidatePacket;
+      else delete payload.orchestrationSnapshot.selectedCompositionPlan;
+      await upsertRuntimeResourcePg(db, {
+        id: stored.id,
+        resourceType: "planner_draft",
+        resourceKey: draft.draftId,
+        scope: stored.scope,
+        status: "needs_validation",
+        ...(stored.title ? { title: stored.title } : {}),
+        payload,
+        summary: stored.summary,
+        metrics: stored.metrics,
+      });
+
+      const validated = await validatePostgresPlannerDraft(db, { draftId: draft.draftId });
+
+      assert.equal(validated.status, "invalid");
+      const issue = validated.validationIssues.find((item) => item.code === "composition_needs_regeneration");
+      assert.ok(issue);
+      assert.match(issue.message, new RegExp(missing));
+    }
+  });
+});
+
 test("llm-constrained planner trace records analyzer/composer and validation audit metadata", async () => {
   await withDb(async (db) => {
     await seedDeterministicWorkflowGraph(db);
@@ -3518,7 +3539,7 @@ test("llm-constrained planner trace records analyzer/composer and validation aud
       goalPrompt: "implement calc sum",
       orchestrationMode: "llm-constrained",
       composerMode: "llm",
-      goalInterpreter: fixedGoalInterpreter(softwareGoalContract("implement calc sum")),
+      goalContract: softwareGoalContract("implement calc sum"),
       composer: new DeterministicFixtureComposer(),
     });
     const draftResource = await db.one<{
@@ -3567,7 +3588,7 @@ test("llm-constrained planner does not fallback when primary composer fails", as
         goalPrompt: "implement calc sum",
         orchestrationMode: "llm-constrained",
         composerMode: "llm",
-        goalInterpreter: fixedGoalInterpreter(softwareGoalContract("implement calc sum")),
+        goalContract: softwareGoalContract("implement calc sum"),
         composer: failingComposer,
       }),
       /forced llm composer failure/,
@@ -3591,7 +3612,7 @@ test("llm-constrained planner passes requested cwd to workflow composer", async 
       orchestrationMode: "llm-constrained",
       composerMode: "llm",
       cwd: "/home/timmypai/apps/southstar-vocab",
-      goalInterpreter: fixedGoalInterpreter(softwareGoalContract("implement vocab challenge")),
+      goalContract: softwareGoalContract("implement vocab challenge"),
       composer,
     });
 
@@ -3610,7 +3631,7 @@ test("Postgres planner draft can use injected scripted LLM composer for non-fixt
       goalPrompt: "implement calc sum with a single exploration task",
       orchestrationMode: "llm-constrained",
       composerMode: "llm",
-      goalInterpreter: fixedGoalInterpreter(goalContract),
+      goalContract,
       composer,
     });
     const draftResource = await db.one<{ payload_json: { repairAttempts: Array<{ validation: { ok: boolean } }> } }>(
@@ -3642,7 +3663,7 @@ test("llm-constrained planner uses graph metadata even when legacy capability ca
       goalPrompt: "build a vocabulary learning feature",
       orchestrationMode: "llm-constrained",
       composerMode: "llm",
-      goalInterpreter: fixedGoalInterpreter(goalContract),
+      goalContract,
       composer,
     });
 
@@ -3711,7 +3732,7 @@ test("Postgres planner draft is invalid when repair loop remains invalid after m
       goalPrompt: "implement calc sum with invalid explorer profile",
       orchestrationMode: "llm-constrained",
       composerMode: "llm",
-      goalInterpreter: fixedGoalInterpreter(goalContract),
+      goalContract,
       composer,
     });
     assert.ok(draft.draftId.length > 0);
@@ -3745,7 +3766,7 @@ test("Postgres planner draft orchestration inspection helper returns public summ
     const draft = await createCanonicalPlannerDraftFixture(db, {
       goalPrompt: "implement calc sum",
       orchestrationMode: "llm-constrained",
-      goalInterpreter: fixedGoalInterpreter(softwareGoalContract("implement calc sum")),
+      goalContract: softwareGoalContract("implement calc sum"),
       composer: new DeterministicFixtureComposer(),
     });
     const inspection = await getPostgresPlannerDraftOrchestration(db, { draftId: draft.draftId });
@@ -3896,7 +3917,7 @@ test("Postgres planner draft snapshots structured request before async orchestra
     }));
     const draftPromise = createCanonicalPlannerDraftFixture(db, {
       ...request,
-      goalInterpreter: fixedGoalInterpreter(goalContract),
+      goalContract,
       goalDesignPackage,
       composer: new DeterministicFixtureComposer(),
     });
@@ -3946,11 +3967,12 @@ async function withDb(run: (db: SouthstarDb) => Promise<void>): Promise<void> {
 
 async function createFixturePlannerDraft(db: SouthstarDb, goalPrompt: string) {
   await seedDeterministicWorkflowGraph(db);
+  const goalContract = softwareGoalContract(goalPrompt);
   return await createCanonicalPlannerDraftFixture(db, {
     goalPrompt,
     orchestrationMode: "llm-constrained",
     composerMode: "llm",
-    goalInterpreter: fixedGoalInterpreter(softwareGoalContract(goalPrompt)),
+    goalContract,
     composer: new DeterministicFixtureComposer(),
   });
 }
@@ -4034,8 +4056,9 @@ function articleGoalContract(goalPrompt: string): GoalContractV1 {
       workType: "general",
       summary: "Create an offline HTML article from the supplied notes",
       requirements: [{
-        statement: "Create a readable offline HTML article from notes.md",
-        acceptanceCriteria: [{
+          statement: "Create a readable offline HTML article from notes.md",
+          semanticTags: ["article-publishing", "offline"],
+          acceptanceCriteria: [{
           observableClaim: "The article opens offline as a single HTML file",
           blocking: true,
           verificationIntent: ["Open the article without network access and inspect its content."],
@@ -4109,6 +4132,7 @@ function validGoalRequirementDraftInput(goalPrompt: string, cwd: string, project
     requirements: [{
       title: "Offline article",
       statement: "Create a readable article that opens without a network connection.",
+      semanticTags: ["article-publishing", "offline"],
       source: "explicit",
       blocking: true,
       userVisibleBehaviors: ["The article opens from a local file."],
@@ -4134,6 +4158,7 @@ function visualRequirementDraft(goalPrompt: string, cwd: string) {
     requirements: [{
       title: "Review card",
       statement: "A learner can reveal the answer for a card.",
+      semanticTags: ["review", "interaction"],
       source: "explicit",
       blocking: true,
       userVisibleBehaviors: ["The answer is hidden until requested."],
@@ -4160,6 +4185,7 @@ function multiVisualRequirementDraft(goalPrompt: string, cwd: string) {
       {
         title: "First review card",
         statement: "A learner can reveal the answer for the first card.",
+        semanticTags: ["review", "first-card"],
         source: "explicit",
         blocking: true,
         userVisibleBehaviors: ["The first answer is hidden until requested."],
@@ -4175,6 +4201,7 @@ function multiVisualRequirementDraft(goalPrompt: string, cwd: string) {
       {
         title: "Second review card",
         statement: "A learner can reveal the answer for the second card.",
+        semanticTags: ["review", "second-card"],
         source: "explicit",
         blocking: true,
         userVisibleBehaviors: ["The second answer is hidden until requested."],
@@ -4300,7 +4327,7 @@ function inlineArticleComposition(
     vaultLeasePolicyRefs: [],
     inputArtifactRefs,
     outputArtifactRefs,
-    evaluatorProfileRef: evaluatorRef,
+    ...(nodeType === "verify" ? { evaluatorProfileRef: evaluatorRef } : {}),
     recoveryStrategyRefs: [],
     rationale: `${nodeType} the frozen slice with approved validation contracts.`,
   });
@@ -4328,8 +4355,8 @@ function inlineArticleComposition(
         harnessRef: "pi",
         instruction: "Produce or independently verify the declared document artifact according to the node prompt contract.",
         promptTemplateRef: "graph-generated",
-        contextPolicyRef: "context.generated",
-        sessionPolicyRef: "session.generated",
+        contextPolicyRef: "policy.design-article-context",
+        sessionPolicyRef: "policy.design-article-session",
         memoryScopes: [],
         agentsMdRefs: [],
         vaultLeasePolicyRefs: [],
@@ -4384,6 +4411,7 @@ async function seedInlineArticleValidationAndCompositionGraph(db: SouthstarDb): 
     state: {
       scope: "design/article",
       title: "Offline document",
+      semanticTags: ["article-publishing", "offline"],
       artifactType: "offline_document",
       mediaTypes: ["text/html"],
       evidenceFields: ["content"],
@@ -4395,6 +4423,71 @@ async function seedInlineArticleValidationAndCompositionGraph(db: SouthstarDb): 
     },
   });
   await upsertLibraryObject(db, {
+    objectKey: "policy.design-article-memory",
+    objectKind: "policy_bundle",
+    status: "approved",
+    headVersionId: "policy.design-article-memory@1",
+    state: {
+      scope: "design/article",
+      title: "Design article memory policy",
+      policyKind: "memory",
+      providerRef: "postgres",
+      scopes: ["design/article", "workspace", "run"],
+      maxInjectedTokens: 1500,
+      maxCandidates: 5,
+      requireWriteApproval: true,
+      allowedKinds: ["preference", "architecture_decision", "domain_pattern", "failure_lesson", "artifact_summary", "workflow_learning"],
+      ranking: { relevanceWeight: 0.5, recencyWeight: 0.2, successWeight: 0.2, confidenceWeight: 0.1 },
+      compression: { strategy: "none", maxTokensPerMemory: 800 },
+    },
+  });
+  await upsertLibraryObject(db, {
+    objectKey: "policy.design-article-context",
+    objectKind: "policy_bundle",
+    status: "approved",
+    headVersionId: "policy.design-article-context@1",
+    state: {
+      scope: "design/article",
+      title: "Design article context policy",
+      policyKind: "context",
+      maxInputTokens: 120000,
+      memoryPolicyRef: "policy.design-article-memory",
+      includeAgentsMd: true,
+      includeWorkspaceSummary: true,
+    },
+  });
+  await upsertLibraryObject(db, {
+    objectKey: "policy.design-article-session",
+    objectKind: "policy_bundle",
+    status: "approved",
+    headVersionId: "policy.design-article-session@1",
+    state: {
+      scope: "design/article",
+      title: "Design article session policy",
+      policyKind: "session",
+      checkpointOn: ["task-start", "artifact-accepted", "before-recovery"],
+      allowFork: true,
+      allowReset: true,
+      allowRollback: true,
+    },
+  });
+  await upsertLibraryObject(db, {
+    objectKey: "policy.design-article-workspace",
+    objectKind: "policy_bundle",
+    status: "approved",
+    headVersionId: "policy.design-article-workspace@1",
+    state: {
+      scope: "design/article",
+      title: "Design article workspace policy",
+      policyKind: "workspace",
+      provider: "git",
+      snapshotAtTaskStart: true,
+      snapshotAtAcceptedArtifact: true,
+      forkOnCheckerReject: true,
+      rollbackOnTestFailure: true,
+    },
+  });
+  await upsertLibraryObject(db, {
     objectKey: "evaluator.offline-document",
     objectKind: "evaluator_profile",
     status: "approved",
@@ -4402,6 +4495,7 @@ async function seedInlineArticleValidationAndCompositionGraph(db: SouthstarDb): 
     state: {
       scope: "design/article",
       title: "Offline document evaluator",
+      semanticTags: ["article-publishing", "offline"],
       validatesArtifactRefs: ["artifact.offline-document"],
       requiredInputs: ["accepted-artifact"],
       evidenceKinds: ["screenshot"],
@@ -4438,6 +4532,7 @@ async function seedOfflineHtmlValidationObjects(db: SouthstarDb): Promise<void> 
     state: {
       scope: "design/article",
       title: "Offline HTML",
+      semanticTags: ["article-publishing", "offline"],
       artifactType: "offline_html",
       requiredFields: ["content"],
       evidenceFields: ["content"],
@@ -4456,6 +4551,7 @@ async function seedOfflineHtmlValidationObjects(db: SouthstarDb): Promise<void> 
     state: {
       scope: "design/article",
       title: "Offline HTML evaluator",
+      semanticTags: ["article-publishing", "offline"],
       requiredInputs: ["accepted-artifact"],
       evidenceKinds: ["screenshot"],
       evaluators: [{ id: "offline-html-schema", kind: "schema", config: {}, required: true }],
@@ -4591,15 +4687,17 @@ function validationResolution(
   return { ...withoutHash, resolutionHash: contentHashForPayload(withoutHash) };
 }
 
-function validationImportCandidates(prompt?: string) {
+function validationImportCandidates(prompt?: string): string {
   const candidates = [{
       objectKey: "artifact.offline-html",
       kind: "artifact",
       title: "Offline HTML",
       scope: "design/article",
+      semanticTags: ["article-publishing", "offline"],
       artifactType: "offline_html",
       mediaTypes: ["text/html"],
       evidenceKinds: ["screenshot"],
+      evidenceFields: ["content"],
       validationRules: ["rule.offline-html"],
       schemaRef: "schema.offline-html.v1",
       requiredFields: ["content"],
@@ -4610,6 +4708,7 @@ function validationImportCandidates(prompt?: string) {
       kind: "evaluator",
       title: "Offline HTML Evaluator",
       scope: "design/article",
+      semanticTags: ["article-publishing", "offline"],
       validatesArtifactRefs: ["artifact.offline-html"],
       requiredInputs: ["accepted-artifact"],
       evidenceKinds: ["screenshot"],
@@ -4626,7 +4725,7 @@ function validationImportCandidates(prompt?: string) {
       selectedByDefault: true,
     }];
   const constraints = goalValidationCoverageConstraintsFromPrompt(prompt);
-  return {
+  return JSON.stringify({
     candidates,
     ...(constraints.length > 0 ? {
       candidateCoverageTargets: constraints.flatMap((constraint) => candidates.map((candidate) => ({
@@ -4636,7 +4735,7 @@ function validationImportCandidates(prompt?: string) {
         criterionIds: constraint.criterionIds,
       }))),
     } : {}),
-  };
+  });
 }
 
 function goalValidationCoverageConstraintsFromPrompt(prompt: string | undefined): Array<{ gapRef: string; requirementId: string; criterionIds: string[] }> {
@@ -4660,9 +4759,9 @@ function realGoalValidationImportProvider(): LibraryImportLlmProvider {
   return async ({ prompt }) => {
     if (prompt.startsWith("Rank only the supplied approved artifact contracts")) {
       if (!prompt.includes('"ref":"artifact.offline-html"') || !prompt.includes('"ref":"evaluator.offline-html"')) {
-        return { recommendations: [] };
+        return JSON.stringify({ recommendations: [] });
       }
-      return {
+      return JSON.stringify({
         recommendations: [{
           artifactRef: "artifact.offline-html",
           evaluatorRef: "evaluator.offline-html",
@@ -4671,9 +4770,9 @@ function realGoalValidationImportProvider(): LibraryImportLlmProvider {
           expectedEvidenceKinds: ["screenshot"],
           reason: "The approved evaluator verifies the required offline HTML evidence.",
         }],
-      };
+      });
     }
-    if (prompt.startsWith("Generate ontology edges")) return { proposedEdges: [] };
+    if (prompt.startsWith("Generate ontology edges")) return JSON.stringify({ proposedEdges: [] });
     return validationImportCandidates(prompt);
   };
 }
@@ -4789,8 +4888,8 @@ function graphMetadataOnlyPlan(goalContract: GoalContractV1): WorkflowCompositio
         harnessRef: "pi",
         instruction: "Implement the vocabulary learning feature with the selected React UI skill, workspace write tool, and React review instruction. Produce artifact.vocab_feature.",
         promptTemplateRef: "react-review",
-        contextPolicyRef: "context.generated",
-        sessionPolicyRef: "session.generated",
+        contextPolicyRef: "policy.software-context-default",
+        sessionPolicyRef: "policy.software-session-default",
         memoryScopes: [],
         agentsMdRefs: [],
         vaultLeasePolicyRefs: [],
@@ -4819,6 +4918,7 @@ function graphMetadataOnlyPlan(goalContract: GoalContractV1): WorkflowCompositio
 }
 
 async function seedGraphMetadataOnlyWorkflowPrimitives(db: SouthstarDb): Promise<void> {
+  await seedRuntimePolicies(db, "software");
   await upsertLibraryObject(db, {
     objectKey: "template.dynamic-single-task",
     objectKind: "workflow_template",

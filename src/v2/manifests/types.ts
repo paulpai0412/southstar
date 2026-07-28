@@ -21,7 +21,7 @@ export type HarnessDefinition = {
   entrypoint: string;
   image: string;
   capabilities: string[];
-  inputProtocol: "task-envelope-v1" | "task-envelope-v2";
+  inputProtocol: "task-envelope-v2";
   eventProtocol: "southstar-events-v1";
   supportsCheckpoint: boolean;
   supportsSteering: boolean;
@@ -82,26 +82,6 @@ export type EvaluatorDefinition = {
   requiredFields: string[];
 };
 
-export type McpServerDefinition = {
-  id: string;
-  command: string;
-  args: string[];
-  envKeys: string[];
-};
-
-export type McpGrantDefinition = {
-  taskId: string;
-  serverId: string;
-  allowedTools: string[];
-};
-
-export type VaultLeaseDefinition = {
-  taskId: string;
-  secretRef: string;
-  mountAs: "env" | "file";
-  ttlSeconds: number;
-};
-
 export type ApprovalPolicy = {
   mode: "manual" | "auto" | "policy";
   requiredApprovals: string[];
@@ -117,7 +97,7 @@ export type ApprovalPolicy = {
 };
 
 export type CompiledFromTemplate = {
-  sourceKind?: "workflow_template";
+  sourceKind: "workflow_template";
   templateDefinitionId: string;
   templateVersionId: string;
   recipeVersionId?: string;
@@ -158,8 +138,8 @@ export type SouthstarWorkflowManifest = {
   workflowId: string;
   title: string;
   goalPrompt: string;
-  domain?: string;
-  intent?: string;
+  domain: string;
+  intent: string;
   workflowGeneration?: {
     planId: string;
     generatorPolicyRef: string;
@@ -169,36 +149,14 @@ export type SouthstarWorkflowManifest = {
   agentProfiles?: AgentProfile[];
   artifactContracts?: ArtifactContract[];
   evaluatorPipelines?: EvaluatorPipelineDefinition[];
-  contextPolicies?: ContextPolicyDefinition[];
-  sessionPolicies?: SessionPolicyDefinition[];
-  memoryPolicies?: MemoryPolicyDefinition[];
-  workspacePolicies?: WorkspacePolicyDefinition[];
+  contextPolicies: ContextPolicyDefinition[];
+  sessionPolicies: SessionPolicyDefinition[];
+  memoryPolicies: MemoryPolicyDefinition[];
+  workspacePolicies: WorkspacePolicyDefinition[];
   stopConditions?: StopConditionDefinition[];
   tasks: WorkflowTaskDefinition[];
   harnessDefinitions: HarnessDefinition[];
   evaluators: EvaluatorDefinition[];
-  memoryPolicy: {
-    retrievalLimit: number;
-    writeRequiresApproval: boolean;
-  };
-  vaultPolicy: {
-    leaseTtlSeconds: number;
-    mountMode: "ephemeral-file" | "env";
-  };
-  mcpServers: McpServerDefinition[];
-  mcpGrants: McpGrantDefinition[];
-  progressPolicy: {
-    firstEventWithinSeconds: number;
-    minEventsPerLongTask: number;
-  };
-  steeringPolicy: {
-    enabled: boolean;
-    acceptedSignals: Array<"pause" | "resume" | "revise-prompt" | "repair">;
-  };
-  learningPolicy: {
-    recordMemoryDeltas: boolean;
-    recordWorkflowLearnings: boolean;
-  };
   approvalPolicy?: ApprovalPolicy;
   compiledFrom?: CompiledFrom;
   effortPolicy?: EffortPolicy;

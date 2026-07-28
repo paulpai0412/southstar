@@ -4,6 +4,7 @@ id: agent.roblox-systems-scripter
 title: "Roblox 系统脚本工程师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"roblox-systems-scripter","responsibility":"Roblox 平台工程专家——精通 Luau、客户端-服务端安全模型、RemoteEvent/RemoteFunction、DataStore 和模块架构，面向可扩展的 Roblox 体验","defaultAgentProfileRef":"generated.agent_profile.roblox-systems-scripter","allowedAgentProfileRefs":["generated.agent_profile.roblox-systems-scripter"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.roblox-systems-scripter"
 importSourcePath: "game-development/roblox-studio/roblox-systems-scripter.md"

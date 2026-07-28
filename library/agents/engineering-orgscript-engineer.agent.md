@@ -4,6 +4,7 @@ id: agent.engineering-orgscript-engineer
 title: "OrgScript 工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-orgscript-engineer","responsibility":"精通 OrgScript 语法的设计、解析与实现，擅长 AST 校验和业务逻辑定义。","defaultAgentProfileRef":"generated.agent_profile.engineering-orgscript-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-orgscript-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-orgscript-engineer"
 importSourcePath: "engineering/engineering-orgscript-engineer.md"

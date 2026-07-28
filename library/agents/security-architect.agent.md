@@ -4,6 +4,7 @@ id: agent.security-architect
 title: "安全架构师"
 scope: "security"
 status: approved
+runtimeRole: {"id":"security-architect","responsibility":"资深安全架构师，专精威胁建模（threat modeling）、安全设计（secure-by-design）架构、信任边界分析、纵深防御（defense in depth），以及面向 Web、API、云原生和分布式系统的基于风险的安全评审。负责设计安全模型；把代码级 SAST/DAST 与 SDLC 工作交给 AppSec 工程师。","defaultAgentProfileRef":"generated.agent_profile.security-architect","allowedAgentProfileRefs":["generated.agent_profile.security-architect"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.security-architect"
 importSourcePath: "security/security-architect.md"

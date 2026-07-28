@@ -1,0 +1,33 @@
+schemaVersion: southstar.library.artifact_contract_file.v1
+id: artifact.reminder-refresh-persistence-report
+title: "Reminder Refresh Persistence Report"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "reminder-persistence"
+  - "state-continuity"
+artifactType: "reminder-refresh-persistence-report"
+mediaTypes:
+  - "application/json"
+evidenceKinds:
+  - "screenshot"
+  - "workspace-snapshot"
+validationRules:
+  - "captures-pre-and-post-refresh-reminder-state"
+  - "captures-reminder-content-and-time-continuity"
+  - "captures-completed-state-continuity-after-refresh"
+schemaRef: "southstar.artifact.reminder_refresh_persistence_report.v1"
+requiredFields:
+  - "preRefreshState"
+  - "postRefreshState"
+  - "createdReminderPersistenceCase"
+  - "completedReminderPersistenceCase"
+evidenceFields:
+  - "createdReminderPersistenceCase.screenshotRef"
+  - "createdReminderPersistenceCase.workspaceSnapshotRef"
+  - "completedReminderPersistenceCase.screenshotRef"
+  - "completedReminderPersistenceCase.workspaceSnapshotRef"
+provenanceRequirements:
+  - "workspace-artifact"
+importDraftId: "library-import-goal-c6cf8d0663ce58657e9d146ff6669b1d"
+importCandidateKey: "artifact.reminder-refresh-persistence-report"

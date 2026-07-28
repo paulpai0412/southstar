@@ -31,6 +31,7 @@ requiredFields:
   - "restartCommandOutputRef"
   - "persistenceTestResultRef"
   - "evidenceTimestampRange"
+evidenceFields: []
 provenanceRequirements:
   - "All snapshots must be generated from the same environment and dataset lineage."
   - "Refresh and restart evidence must reference the same application instance configuration and data store."

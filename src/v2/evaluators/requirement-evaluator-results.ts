@@ -10,6 +10,8 @@ import {
   buildEvidencePacket,
   screenshotEvidenceRef,
 } from "../artifacts/evidence.ts";
+import type { HostAttestedEvidence } from "../artifacts/evidence.ts";
+import { getArtifactRefContentPg } from "../artifacts/artifact-read-service.ts";
 import type { EvidenceKind, EvidencePacket, EvidencePacketLineage, ValidatorResult } from "../artifacts/types.ts";
 import { evidenceValidatorResult } from "../artifacts/validator-results.ts";
 import { contentHashForPayload } from "../design-library/canonical-json.ts";
@@ -17,7 +19,7 @@ import type { SouthstarWorkflowManifest } from "../manifests/types.ts";
 import { criterionValidationCheckKey } from "../design-library/types.ts";
 import type { RequirementValidationMode } from "../design-library/types.ts";
 import { recordRuntimeExceptionInTxPg } from "../exceptions/postgres-runtime-exceptions.ts";
-import { browserCliEvidenceFindings } from "./browser-cli-evidence.ts";
+import { browserCliEvidenceFindings, claimedBrowserCommandRefs } from "./browser-cli-evidence.ts";
 import {
   goalContractHash,
   storedGoalContract,
@@ -278,14 +280,28 @@ async function evaluateEntry(
     acceptanceCriteria: uniqueInOrder(criterionBindings.map((binding) => acceptanceCriteriaById.get(binding.criterionId) ?? binding.criterionId)),
     requiredEvidenceKinds: uniqueSorted(criterionBindings.flatMap((binding) => binding.expectedEvidenceKinds)) as EvidenceKind[],
   };
-  const evaluatorIsIndependent = !entry.producerTaskIds.includes(input.taskId);
-  const acceptedProducerRefs = evaluatorIsIndependent
-    ? await acceptedProducerArtifactRefsPg(db, input.runId, evaluatorEntry, manifest)
+  const evaluatorIsIndependent = !entry.producerTaskIds.includes(input.taskId)
+    && !(entry.evidenceTaskIds ?? []).includes(input.taskId);
+  const acceptedCoverageArtifacts = evaluatorIsIndependent
+    ? await acceptedCoverageArtifactsPg(db, input.runId, evaluatorEntry, manifest)
     : [];
+  const acceptedProducerArtifacts = acceptedCoverageArtifacts.filter((artifact) => entry.producerTaskIds.includes(artifact.taskId));
+  const acceptedEvidenceArtifacts = acceptedCoverageArtifacts.filter((artifact) => (entry.evidenceTaskIds ?? []).includes(artifact.taskId));
+  const acceptedProducerRefs = acceptedProducerArtifacts.map((artifact) => artifact.resourceKey);
   const evaluatorAttemptId = nonEmptyString(input.attemptId);
   if (!evaluatorAttemptId) throw new Error(`evaluator task ${input.taskId} has no explicit attemptId`);
   const claimedRefs = claimedArtifactRefs(input.artifact);
-  const artifactRefs = acceptedProducerRefs.filter((ref) => claimedRefs.has(ref));
+  const artifactRefs = acceptedCoverageArtifacts
+    .map((artifact) => artifact.resourceKey)
+    .filter((ref) => claimedRefs.has(ref));
+  const acceptedBrowserEvidenceArtifacts = acceptedEvidenceArtifacts.filter((artifact) => claimedRefs.has(artifact.resourceKey));
+  const hasUpstreamBrowserEvidence = evaluatorEntry.criterionBindings.some((binding) => binding.verificationMode === "browser_interaction")
+    && (entry.evidenceTaskIds ?? []).length > 0;
+  const browserEvidenceSourceClaims = new Set(
+    acceptedBrowserEvidenceArtifacts.flatMap((artifact) => (
+      artifact.content ? artifactEvidenceClaims(artifact.content, input.runId) : []
+    ).map((claim) => `${claim.kind}\u0000${claim.ref}`)),
+  );
   const artifact = { ...asRecord(input.artifact), acceptedArtifacts: artifactRefs };
   const lineage: EvidencePacketLineage = {
     goalContractHash: goalContractHashValue,
@@ -321,6 +337,7 @@ async function evaluateEntry(
     artifact,
     identityScope: entry.requirementId,
     lineage,
+    hostEvidence: await loadHostAttestedEvidencePg(db, input, acceptedCoverageArtifacts),
     now: input.now,
   });
   await verifyScreenshotEvidenceProvenancePg(db, input.runId, workspaceRoot, artifact, evidence, input.screenshotProof);
@@ -339,6 +356,8 @@ async function evaluateEntry(
     ...(acceptedProducerRefs.length > 0 && artifactRefs.length === 0
       ? [`evaluator did not reference an accepted producer artifact for requirement ${entry.requirementId}`]
       : []),
+    ...criterionArtifactReferenceFindings(evaluatorEntry, acceptedCoverageArtifacts, claimedRefs),
+    ...browserEvidenceSourceFindings(evaluatorEntry, acceptedBrowserEvidenceArtifacts, input.runId),
     ...evidence.completeness.missingKinds.map((kind) => `missing required ${kind} evidence`),
   ];
   const resourceKey = `${contractRef}:${input.taskId}:${input.artifactRefId}`;
@@ -355,6 +374,7 @@ async function evaluateEntry(
     evidence,
     hostFindings: blockedFindings,
     evaluatorCriterionIds,
+    browserEvidenceSourceClaims: hasUpstreamBrowserEvidence ? browserEvidenceSourceClaims : undefined,
   });
   return {
     evidence,
@@ -362,6 +382,71 @@ async function evaluateEntry(
     resourceKey,
     result,
   };
+}
+
+async function loadHostAttestedEvidencePg(
+  db: SouthstarDb,
+  input: { runId: string; taskId: string; artifact: unknown },
+  acceptedCoverageArtifacts: AcceptedCoverageArtifact[],
+): Promise<HostAttestedEvidence> {
+  const rows = await db.query<{
+    resource_type: string;
+    resource_key: string;
+    task_id: string | null;
+    status: string;
+    payload_json: unknown;
+  }>(
+    `select resource_type, resource_key, task_id, status, payload_json
+       from southstar.runtime_resources
+      where run_id = $1
+        and resource_type in ('workspace_snapshot', 'workspace_allocation', 'approval')
+        and status in ('captured', 'available', 'created', 'succeeded', 'merged', 'approved')`,
+    [input.runId],
+  );
+  const taskRows = rows.rows.filter((row) => row.task_id === null || row.task_id === input.taskId);
+  const workspaceSnapshotRefs = taskRows
+    .filter((row) => row.resource_type === "workspace_snapshot" && row.status !== "skipped")
+    .map((row) => row.resource_key);
+  const fileDiffRefs = taskRows
+    .filter((row) => row.resource_type === "workspace_allocation" && asRecord(row.payload_json).changed === true)
+    .map((row) => row.resource_key);
+  const approvalRefs = taskRows
+    .filter((row) => row.resource_type === "approval" && row.status === "approved")
+    .map((row) => row.resource_key);
+  const policyDecisionRefs = taskRows
+    .filter((row) => row.resource_type === "approval"
+      && row.status === "approved"
+      && asRecord(row.payload_json).decidedBy === "policy")
+    .map((row) => row.resource_key);
+  const persistedEvidenceClaims = acceptedCoverageArtifacts.flatMap((artifact) => (
+    artifact.content ? artifactEvidenceClaims(artifact.content, input.runId) : []
+  ));
+  const commandExecutions = [
+    ...hostCommandExecutions(asRecord(input.artifact).runtimeCommandExecutions),
+    ...acceptedCoverageArtifacts.flatMap((artifact) => hostCommandExecutions(artifact.content?.runtimeCommandExecutions)),
+  ].filter((execution, index, all) => all.findIndex((candidate) => candidate.command === execution.command && candidate.ref === execution.ref) === index);
+  return {
+    commandExecutions,
+    artifactRefs: acceptedCoverageArtifacts.map((artifact) => artifact.resourceKey),
+    fileDiffRefs,
+    workspaceSnapshotRefs,
+    approvalRefs,
+    policyDecisionRefs,
+    urlRefs: uniqueSorted(persistedEvidenceClaims.filter((claim) => claim.kind === "url").map((claim) => claim.ref)),
+    screenshotRefs: uniqueSorted(persistedEvidenceClaims.filter((claim) => claim.kind === "screenshot").map((claim) => claim.ref)),
+  };
+}
+
+function hostCommandExecutions(value: unknown): NonNullable<HostAttestedEvidence["commandExecutions"]> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const record = asRecord(item);
+    const ref = nonEmptyString(record.ref);
+    const command = nonEmptyString(record.command);
+    const status = record.status;
+    if (!ref || !command || (status !== "passed" && status !== "failed") || typeof record.ok !== "boolean") return [];
+    return [{ ref, command, status, ok: record.ok }];
+  });
 }
 
 function evaluateCriterionResult(input: {
@@ -377,6 +462,7 @@ function evaluateCriterionResult(input: {
   evidence: EvidencePacket;
   hostFindings: string[];
   evaluatorCriterionIds: ReadonlySet<string>;
+  browserEvidenceSourceClaims?: ReadonlySet<string>;
 }): RequirementEvaluatorResultV2 {
   const rawResults = Array.isArray(input.artifact.criteriaResults)
     ? input.artifact.criteriaResults.map(asRecord)
@@ -440,10 +526,20 @@ function evaluateCriterionResult(input: {
     }
     const expectedKinds = expectedEvidenceKindsForCriterion(input.manifest, input.entry, binding);
     if (binding.verificationMode === "browser_interaction") {
-      findings.push(...browserCliEvidenceFindings({
-        artifact: input.artifact,
-        expectedEvidenceKinds: expectedKinds,
-      }));
+      if (input.browserEvidenceSourceClaims) {
+        for (const evidenceRef of evidenceRefs) {
+          const kinds = claimKindsByRef.get(evidenceRef);
+          if (!kinds || ![...kinds].some((kind) => input.browserEvidenceSourceClaims?.has(`${kind}\u0000${evidenceRef}`))) {
+            findings.push(`browser evidence ref ${evidenceRef} is not present in an accepted upstream evidence artifact for criterion ${checkKey}`);
+          }
+        }
+      } else {
+        findings.push(...browserCliEvidenceFindings({
+          artifact: input.artifact,
+          expectedEvidenceKinds: expectedKinds,
+          claimedCommandRefs: claimedBrowserCommandRefs(input.artifact, evidenceRefs),
+        }));
+      }
     }
     const referencedKinds = new Set<EvidenceKind>();
     for (const evidenceRef of evidenceRefs) {
@@ -563,13 +659,35 @@ function requiredNonEmpty(value: string | undefined, label: string): string {
   return normalized;
 }
 
-export async function acceptedProducerArtifactRefsPg(
+/** Return accepted artifacts declared by outcome producers or evidence collectors. */
+export async function acceptedCoverageArtifactRefsPg(
   db: SouthstarDb,
   runId: string,
   entry: CoverageEntry,
   manifest: SouthstarWorkflowManifest,
 ): Promise<string[]> {
-  if (entry.producerTaskIds.length === 0 || entry.artifactRefs.length === 0) return [];
+  return (await acceptedCoverageArtifactsPg(db, runId, entry, manifest)).map((artifact) => artifact.resourceKey);
+}
+
+type AcceptedCoverageArtifact = {
+  resourceKey: string;
+  taskId: string;
+  contractRefs: string[];
+  contractVersionRefs: string[];
+  content?: Record<string, unknown>;
+};
+
+async function acceptedCoverageArtifactsPg(
+  db: SouthstarDb,
+  runId: string,
+  entry: CoverageEntry,
+  manifest: SouthstarWorkflowManifest,
+): Promise<AcceptedCoverageArtifact[]> {
+  const artifactTaskIds = [...new Set([
+    ...entry.producerTaskIds,
+    ...(entry.evidenceTaskIds ?? []),
+  ])];
+  if (artifactTaskIds.length === 0 || entry.artifactRefs.length === 0) return [];
   const rows = await db.query<{ resource_key: string; task_id: string; payload_json: unknown }>(
     `select resource_key, task_id, payload_json
        from southstar.runtime_resources
@@ -578,29 +696,81 @@ export async function acceptedProducerArtifactRefsPg(
         and resource_type = 'artifact_ref'
         and status = 'accepted'
       order by resource_key`,
-    [runId, entry.producerTaskIds],
+    [runId, artifactTaskIds],
   );
   const aliases = artifactContractAliases(manifest);
   const requiredContracts = new Set(entry.artifactRefs.map((ref) => canonicalContractRef(ref, aliases)));
   const requiredContractVersionRefs = new Set(entry.criterionBindings.map((binding) => binding.artifactContractVersionRef));
-  return rows.rows
-    .filter((row) => {
-      const payload = asRecord(row.payload_json);
-      if (
-        payload.runId !== runId
-        || payload.taskId !== row.task_id
-        || payload.artifactRefId !== row.resource_key
-        || payload.status !== "accepted"
-      ) return false;
-      const hasContract = stringArray(payload.contractRefs)
-        .map((ref) => canonicalContractRef(ref, aliases))
-        .some((ref) => requiredContracts.has(ref));
-      const actualContractVersionRefs = new Set(stringArray(payload.contractVersionRefs));
-      return hasContract
-        && requiredContractVersionRefs.size > 0
-        && [...requiredContractVersionRefs].every((versionRef) => actualContractVersionRefs.has(versionRef));
-    })
-    .map((row) => row.resource_key);
+  if (requiredContractVersionRefs.size === 0) return [];
+
+  const candidates: AcceptedCoverageArtifact[] = [];
+  for (const row of rows.rows) {
+    const payload = asRecord(row.payload_json);
+    if (
+      payload.runId !== runId
+      || payload.taskId !== row.task_id
+      || payload.artifactRefId !== row.resource_key
+      || payload.status !== "accepted"
+    ) continue;
+    const contractRefs = stringArray(payload.contractRefs);
+    const hasContract = contractRefs
+      .map((ref) => canonicalContractRef(ref, aliases))
+      .some((ref) => requiredContracts.has(ref));
+    const contractVersionRefs = stringArray(payload.contractVersionRefs);
+    if (!hasContract || !contractVersionRefs.some((ref) => requiredContractVersionRefs.has(ref))) continue;
+    const artifactContent = await getArtifactRefContentPg(db, { artifactRef: row.resource_key });
+    candidates.push({
+      resourceKey: row.resource_key,
+      taskId: row.task_id,
+      contractRefs,
+      contractVersionRefs,
+      ...(isRecord(artifactContent.content) ? { content: artifactContent.content } : {}),
+    });
+  }
+
+  const coveredVersionRefs = new Set(candidates.flatMap((artifact) => artifact.contractVersionRefs));
+  if ([...requiredContractVersionRefs].some((versionRef) => !coveredVersionRefs.has(versionRef))) return [];
+  return candidates;
+}
+
+function browserEvidenceSourceFindings(
+  entry: CoverageEntry,
+  acceptedEvidenceArtifacts: AcceptedCoverageArtifact[],
+  runId: string,
+): string[] {
+  const browserBindings = entry.criterionBindings.filter((binding) => binding.verificationMode === "browser_interaction");
+  if (browserBindings.length === 0 || (entry.evidenceTaskIds ?? []).length === 0) return [];
+  if (acceptedEvidenceArtifacts.length === 0) {
+    return [`no accepted browser evidence artifact from evidence collector for requirement ${entry.requirementId}`];
+  }
+  const runtimeCommandExecutions = acceptedEvidenceArtifacts.flatMap((artifact) => {
+    const executions = artifact.content?.runtimeCommandExecutions;
+    return Array.isArray(executions) ? executions : [];
+  });
+  const expectedEvidenceKinds = new Set(browserBindings.flatMap((binding) => binding.expectedEvidenceKinds));
+  return browserCliEvidenceFindings({
+    artifact: { runtimeCommandExecutions },
+    expectedEvidenceKinds,
+  }).map((finding) => `${finding} (upstream evidence collector for ${runId})`);
+}
+
+function criterionArtifactReferenceFindings(
+  entry: CoverageEntry,
+  acceptedArtifacts: AcceptedCoverageArtifact[],
+  claimedRefs: ReadonlySet<string>,
+): string[] {
+  return entry.criterionBindings.flatMap((binding) => {
+    const matchingArtifacts = acceptedArtifacts.filter((artifact) => (
+      artifact.contractVersionRefs.includes(binding.artifactContractVersionRef)
+    ));
+    if (matchingArtifacts.length === 0) {
+      return [`no accepted artifact carries frozen contract version ${binding.artifactContractVersionRef} for criterion ${criterionValidationCheckKey(binding.criterionId, binding.verificationMode)}`];
+    }
+    if (!matchingArtifacts.some((artifact) => claimedRefs.has(artifact.resourceKey))) {
+      return [`evaluator did not reference an accepted artifact for criterion ${criterionValidationCheckKey(binding.criterionId, binding.verificationMode)}`];
+    }
+    return [];
+  });
 }
 
 async function verifyScreenshotEvidenceProvenancePg(
@@ -1330,6 +1500,9 @@ function parseCoverage(
     ]) {
       if (!Array.isArray(entry[key])) fail(`entries[${index}].${key}`);
     }
+    if (entry.evidenceTaskIds !== undefined && !Array.isArray(entry.evidenceTaskIds)) {
+      fail(`entries[${index}].evidenceTaskIds`);
+    }
   }
   const coverage = storedGoalRequirementCoverage(value);
   if (!coverage) throw new Error(`invalid Goal Requirement Coverage for run ${runId}: stored projection`);
@@ -1466,15 +1639,18 @@ function parseCoverage(
     for (const producerTaskId of entry.producerTaskIds) {
       if (!manifestTaskIds.has(producerTaskId)) fail(`manifest is missing producer task ${producerTaskId}`);
     }
-    const producerArtifactRefs = new Set(
-      entry.producerTaskIds.flatMap((producerTaskId) =>
+    for (const evidenceTaskId of entry.evidenceTaskIds ?? []) {
+      if (!manifestTaskIds.has(evidenceTaskId)) fail(`manifest is missing evidence task ${evidenceTaskId}`);
+    }
+    const coverageArtifactRefs = new Set(
+      [...entry.producerTaskIds, ...(entry.evidenceTaskIds ?? [])].flatMap((producerTaskId) =>
         (manifestTasks.get(producerTaskId)?.requiredArtifactRefs ?? [])
           .map((ref) => canonicalContractRef(ref, aliases))
       ),
     );
     for (const artifactRef of entry.artifactRefs) {
-      if (!producerArtifactRefs.has(canonicalContractRef(artifactRef, aliases))) {
-        fail(`artifact ref ${artifactRef} is not declared by producer task`);
+      if (!coverageArtifactRefs.has(canonicalContractRef(artifactRef, aliases))) {
+        fail(`artifact ref ${artifactRef} is not declared by a producer or evidence task`);
       }
     }
     for (const evaluatorTaskId of entry.evaluatorTaskIds) {
@@ -1675,6 +1851,10 @@ function nonEmptyString(value: unknown): string | undefined {
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function stringArray(value: unknown): string[] {

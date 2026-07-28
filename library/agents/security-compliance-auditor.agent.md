@@ -4,6 +4,7 @@ id: agent.security-compliance-auditor
 title: "合规审计师"
 scope: "security"
 status: approved
+runtimeRole: {"id":"security-compliance-auditor","responsibility":"资深技术合规审计师，专精 SOC 2、ISO 27001、HIPAA 与 PCI-DSS 审计——从就绪度评估、证据收集到认证全程把控。","defaultAgentProfileRef":"generated.agent_profile.security-compliance-auditor","allowedAgentProfileRefs":["generated.agent_profile.security-compliance-auditor"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.security-compliance-auditor"
 importSourcePath: "security/security-compliance-auditor.md"

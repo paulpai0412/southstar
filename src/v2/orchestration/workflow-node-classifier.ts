@@ -15,6 +15,7 @@ export function classifyWorkflowCompositionTask(
 
 function inferStructuralNodeType(structuralRefs: string): WorkflowNodePromptSpec["nodeType"] {
   if (/\b(repair|fix)\b/.test(structuralRefs)) return "repair";
+  if (/\b(evidence|proof|collect-evidence|evidence-collector|browser-evidence)\b/.test(structuralRefs)) return "evidence";
   if (/\b(reverify|verify|test|check|validation)\b/.test(structuralRefs)) return "verify";
   if (/\b(review|quality|risk)\b/.test(structuralRefs)) return "review";
   if (/\b(summary|summarize|completion|handoff)\b/.test(structuralRefs)) return "summary";
@@ -27,4 +28,8 @@ export function isExplicitCoverageExceptionTask(task: WorkflowCompositionTask): 
   if (task.nodePromptSpec?.nodeType === "summary") return true;
   if (task.nodePromptSpec?.nodeType !== "general") return false;
   return task.templateSlotRef === "coordination" || task.templateSlotRef.endsWith(".coordination");
+}
+
+export function isEvidenceTask(task: WorkflowCompositionTask): boolean {
+  return classifyWorkflowCompositionTask(task) === "evidence";
 }

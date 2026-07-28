@@ -60,8 +60,8 @@ test("managed scheduler loop continues after one active run fails", async () => 
     await seedSoftwareLibraryGraph(db);
     await seedManagedLoopRun(db, { runId: "run-managed-loop-bad", taskId: "task-managed-loop-bad" });
     await seedManagedLoopRun(db, { runId: "run-managed-loop-good", taskId: "task-managed-loop-good" });
+    await db.query("update southstar.workflow_runs set workflow_manifest_json = '{}' where id = $1", ["run-managed-loop-bad"]);
 
-    const baseBrainProvider = createFakeBrainProvider({ providerId: "fake-brain-loop-isolation" });
     const handProvider = createFakeHandProvider({ providerId: "fake-hand-loop-isolation" });
     handProvider.executeTask = async (_binding, input) => ({
       ok: true,
@@ -74,13 +74,6 @@ test("managed scheduler loop continues after one active run fails", async () => 
     const runners = createManagedRuntimeLoopRunners({
       db,
       sessionStore: createPostgresSessionStore(db),
-      brainProvider: {
-        ...baseBrainProvider,
-        async wake(input) {
-          if (input.runId === "run-managed-loop-bad") throw new Error("expected bad run wake failure");
-          return baseBrainProvider.wake(input);
-        },
-      },
       handProvider,
       schedulerIntervalMs: 1000,
       recoveryIntervalMs: 5000,
@@ -94,7 +87,7 @@ test("managed scheduler loop continues after one active run fails", async () => 
       failedRunIds: ["run-managed-loop-bad"],
     });
     const brainBindings = await listResourcesPg(db, { resourceType: "brain_binding" });
-    assert.equal(brainBindings.some((resource) => resource.runId === "run-managed-loop-good"), true);
+    assert.equal(brainBindings.some((resource) => resource.runId === "run-managed-loop-good"), false);
   } finally {
     await db.close();
   }
@@ -150,7 +143,7 @@ test("managed runtime loop dispatches runnable Postgres tasks through scheduler"
 
     const brainBindings = await listResourcesPg(db, { resourceType: "brain_binding" });
     const handBindings = await listResourcesPg(db, { resourceType: "hand_binding" });
-    assert.equal(brainBindings.some((resource) => resource.runId === "run-managed-loop-1"), true);
+    assert.equal(brainBindings.some((resource) => resource.runId === "run-managed-loop-1"), false);
     assert.equal(handBindings.some((resource) => resource.runId === "run-managed-loop-1"), true);
   } finally {
     await db.close();
@@ -207,7 +200,7 @@ test("managed runtime loop dispatches scheduling Postgres runs through scheduler
 
     const brainBindings = await listResourcesPg(db, { resourceType: "brain_binding" });
     const handBindings = await listResourcesPg(db, { resourceType: "hand_binding" });
-    assert.equal(brainBindings.some((resource) => resource.runId === "run-managed-loop-scheduling"), true);
+    assert.equal(brainBindings.some((resource) => resource.runId === "run-managed-loop-scheduling"), false);
     assert.equal(handBindings.some((resource) => resource.runId === "run-managed-loop-scheduling"), true);
   } finally {
     await db.close();
@@ -503,7 +496,6 @@ function managedLoopManifest(workflowId: string, taskId: string): unknown {
       supportsProgress: true,
     }],
     evaluators: [],
-    memoryPolicy: { retrievalLimit: 5, writeRequiresApproval: true },
     vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
     mcpServers: [],
     mcpGrants: [],

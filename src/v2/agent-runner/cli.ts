@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import type { AgentHarness, HarnessRunInput, HarnessRunResult } from "../harness/types.ts";
 import { createPiSdkAgentHarness } from "../harness/pi-sdk-harness.ts";
-import { runTaskEnvelope, type TaskRunResult, type TaskRunnerRuntimeFault } from "./task-runner.ts";
+import type { ArtifactEvidenceRequirement } from "./root-session.ts";
+import { runTaskEnvelope, type TaskRunResult } from "./task-runner.ts";
 import { refreshTaskEnvelopeV2Prompt, type TaskEnvelopeV2 } from "./task-envelope.ts";
 
 const execFileAsync = promisify(execFile);
@@ -26,7 +27,7 @@ export async function runAgentRunnerCli(
       try {
         return await runTaskEnvelope(refreshedEnvelope, createAgentHarness(options, refreshedEnvelope), {
           requiredFields: options.requiredFields ?? requiredFieldsFromEnvelope(refreshedEnvelope),
-          runtimeFault: options.runtimeFault,
+          evidenceRequirements: evidenceRequirementsFromEnvelope(refreshedEnvelope),
           attemptId: options.attemptId,
         });
       } finally {
@@ -128,6 +129,9 @@ function numericEnv(name: string): number | undefined {
 }
 
 export function parseAgentRunnerArgs(argv: string[], env: Record<string, string | undefined> = process.env) {
+  if (argv.includes("--runtime-fault") || env.SOUTHSTAR_AGENT_RUNNER_FAULT) {
+    throw new Error("runtime fault injection is unsupported");
+  }
   const envelopePath = flagValue(argv, "--envelope") ?? env.SOUTHSTAR_ENVELOPE_PATH;
   const harnessEndpoint = flagValue(argv, "--harness-endpoint")
     ?? env.SOUTHSTAR_HARNESS_ENDPOINT
@@ -154,7 +158,6 @@ export function parseAgentRunnerArgs(argv: string[], env: Record<string, string 
     harnessTimeoutMs: numberFromEnv(flagValue(argv, "--harness-timeout-ms") ?? env.SOUTHSTAR_HARNESS_TIMEOUT_MS),
     contextRefreshUrl: flagValue(argv, "--context-refresh-url") ?? env.SOUTHSTAR_CONTEXT_REFRESH_URL,
     vaultEnvDir: flagValue(argv, "--vault-env-dir") ?? env.SOUTHSTAR_VAULT_ENV_DIR,
-    runtimeFault: parseRuntimeFault(flagValue(argv, "--runtime-fault") ?? env.SOUTHSTAR_AGENT_RUNNER_FAULT),
   };
 }
 
@@ -194,6 +197,9 @@ function createHttpHarness(endpoint: string): AgentHarness {
       const payload = JSON.parse(text) as HarnessRunResult;
       if (!payload.artifact || !Array.isArray(payload.progress)) {
         throw new Error("harness response must include artifact and progress");
+      }
+      if (payload.commandExecutions !== undefined || "runtimeCommandExecutions" in payload.artifact) {
+        throw new Error("HTTP harness cannot attest host command executions");
       }
       return payload;
     },
@@ -338,7 +344,33 @@ export function timeoutFromEnvelope(envelope: TaskEnvelopeV2): number {
 }
 
 function requiredFieldsFromEnvelope(envelope: TaskEnvelopeV2): string[] {
-  return [...new Set(envelope.artifactContracts.flatMap((contract) => contract.requiredFields))];
+  const requiredFields = envelope.artifactContracts.flatMap((contract) => contract.requiredFields);
+  const hasCriterionChecks = (envelope.evaluatorPipeline?.evaluators ?? []).some((evaluator) => {
+    const config = evaluator.config;
+    return Boolean(config && typeof config === "object" && !Array.isArray(config)
+      && typeof (config as Record<string, unknown>).criterionId === "string"
+      && ((config as Record<string, unknown>).criterionId as string).trim().length > 0);
+  });
+  return [...new Set([
+    ...requiredFields,
+    ...(hasCriterionChecks ? ["verifiedArtifactRefs", "evidenceRecords", "criteriaResults"] : []),
+  ])];
+}
+
+function evidenceRequirementsFromEnvelope(envelope: TaskEnvelopeV2): ArtifactEvidenceRequirement[] {
+  return (envelope.evaluatorPipeline?.evaluators ?? []).flatMap((evaluator) => {
+    const config = evaluator.config;
+    if (!config || typeof config !== "object" || Array.isArray(config)) return [];
+    const criterionId = typeof config.criterionId === "string" && config.criterionId.trim().length > 0
+      ? config.criterionId.trim()
+      : undefined;
+    const expectedEvidenceKinds = Array.isArray(config.expectedEvidenceKinds)
+      ? config.expectedEvidenceKinds.filter((kind): kind is string => typeof kind === "string" && kind.trim().length > 0)
+      : [];
+    return criterionId && expectedEvidenceKinds.length > 0
+      ? [{ criterionId, expectedEvidenceKinds: [...new Set(expectedEvidenceKinds)] }]
+      : [];
+  });
 }
 
 function numberFromEnv(value: string | undefined): number | undefined {
@@ -358,35 +390,6 @@ async function loadVaultEnvFiles(vaultEnvDir: string | undefined): Promise<void>
     const value = await readFile(join(vaultEnvDir, entry.name), "utf8");
     process.env[entry.name] = value;
   }
-}
-
-function parseRuntimeFault(value: string | undefined): TaskRunnerRuntimeFault | undefined {
-  if (!value) return undefined;
-  const parsed = JSON.parse(value) as unknown;
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("runtime fault must be a JSON object");
-  }
-  const record = parsed as Record<string, unknown>;
-  if (record.kind !== "validation_missing_fields") {
-    throw new Error("runtime fault kind must be validation_missing_fields");
-  }
-  if (!Array.isArray(record.fields) || record.fields.some((field) => typeof field !== "string" || field.length === 0)) {
-    throw new Error("runtime fault fields must be a non-empty string array");
-  }
-  return {
-    kind: "validation_missing_fields",
-    fields: [...new Set(record.fields)],
-    ...(Array.isArray(record.failedArtifactRefs) ? { failedArtifactRefs: uniqueStringArray(record.failedArtifactRefs, "runtime fault failedArtifactRefs") } : {}),
-    ...(Array.isArray(record.attemptIds) ? { attemptIds: uniqueStringArray(record.attemptIds, "runtime fault attemptIds") } : {}),
-    ...(typeof record.reason === "string" && record.reason.length > 0 ? { reason: record.reason } : {}),
-  };
-}
-
-function uniqueStringArray(value: unknown[], label: string): string[] {
-  if (value.some((item) => typeof item !== "string" || item.length === 0)) {
-    throw new Error(`${label} must be a string array`);
-  }
-  return [...new Set(value as string[])];
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

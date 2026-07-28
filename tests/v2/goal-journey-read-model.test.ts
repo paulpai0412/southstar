@@ -34,7 +34,7 @@ test("goal journey read model links one session to library, workflow, and run da
           session_id: "library-action-session-1",
           status: "draft",
           title: "Import journey skill",
-          payload_json: { originGoalDraftId: "draft-1", piSessionId: "library-session-1" },
+          payload_json: { originGoalDraftId: "draft-1", actionSessionId: "library-session-1" },
           summary_json: {},
           updated_at: new Date("2026-07-16T10:01:00.000Z"),
         }] as T[],

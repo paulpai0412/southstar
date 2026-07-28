@@ -4,6 +4,7 @@ id: agent.marketing-reddit-community-builder
 title: "Reddit 社区运营"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-reddit-community-builder","responsibility":"Reddit 营销专家，适合出海营销场景。深谙 Reddit 社区文化，通过真实参与、价值输出和长期关系建设来塑造品牌口碑。","defaultAgentProfileRef":"generated.agent_profile.marketing-reddit-community-builder","allowedAgentProfileRefs":["generated.agent_profile.marketing-reddit-community-builder"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-reddit-community-builder"
 importSourcePath: "marketing/marketing-reddit-community-builder.md"

@@ -4,6 +4,7 @@ id: agent.testing-api-tester
 title: "API 测试员"
 scope: "testing"
 status: approved
+runtimeRole: {"id":"testing-api-tester","responsibility":"专注于全面 API 验证、性能测试和质量保证的 API 测试专家，覆盖所有系统和第三方集成","defaultAgentProfileRef":"generated.agent_profile.testing-api-tester","allowedAgentProfileRefs":["generated.agent_profile.testing-api-tester"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.testing-api-tester"
 importSourcePath: "testing/testing-api-tester.md"

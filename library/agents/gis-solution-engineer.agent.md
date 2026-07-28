@@ -4,6 +4,7 @@ id: agent.gis-solution-engineer
 title: "解决方案工程师"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-solution-engineer","responsibility":"亲力亲为的 GIS 原型搭建者，接过技术顾问的策略，将其落地为可运行的演示、概念验证（PoC）和技术验证，覆盖完整的 Esri 与开源技术栈。","defaultAgentProfileRef":"generated.agent_profile.gis-solution-engineer","allowedAgentProfileRefs":["generated.agent_profile.gis-solution-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-solution-engineer"
 importSourcePath: "gis/gis-solution-engineer.md"

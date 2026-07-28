@@ -171,6 +171,7 @@ function requirementInterpreter(input: { goalPrompt: string; cwd: string; projec
         requirements: [{
           title: "Vocabulary review",
           statement: "A user can review a vocabulary item offline.",
+          semanticTags: ["vocabulary", "offline"],
           source: "explicit" as const,
           blocking: true,
           userVisibleBehaviors: ["The item and answer are shown."],
@@ -241,8 +242,8 @@ async function seedReadyLibrary(db: Awaited<ReturnType<typeof createTestPostgres
 }
 
 const goalValidationImportProposalProvider = async ({ prompt }: { prompt: string }) => {
-  if (prompt.startsWith("Rank only the supplied approved artifact contracts")) return { recommendations: [] };
-  if (prompt.startsWith("Generate ontology edges")) return { proposedEdges: [] };
+  if (prompt.startsWith("Rank only the supplied approved artifact contracts")) return JSON.stringify({ recommendations: [] });
+  if (prompt.startsWith("Generate ontology edges")) return JSON.stringify({ proposedEdges: [] });
   const match = prompt.match(/GoalValidationCoverageConstraints:\n(\[[\s\S]*?\])\nThis is one complete proposal/);
   const constraints = match ? JSON.parse(match[1]!) as Array<{
     gapRef: string;
@@ -252,7 +253,7 @@ const goalValidationImportProposalProvider = async ({ prompt }: { prompt: string
   }> : [];
   const artifactObjectKey = "artifact.test-goal-review-evidence";
   const evaluatorObjectKey = "evaluator.test-goal-review";
-  return {
+  return JSON.stringify({
     candidates: [
       {
         objectKey: artifactObjectKey,
@@ -260,12 +261,14 @@ const goalValidationImportProposalProvider = async ({ prompt }: { prompt: string
         title: "Reusable review evidence",
         scope: "software",
         description: "Reusable browser review evidence contract.",
+        semanticTags: ["vocabulary", "offline"],
         selectedByDefault: true,
         confidence: 1,
         classificationReason: "Test-only reusable artifact contract.",
         artifactType: "review_evidence.v1",
         mediaTypes: ["application/json"],
         evidenceKinds: ["screenshot"],
+        evidenceFields: ["browserEvidence"],
         validationRules: ["Must contain browser review evidence."],
         schemaRef: "southstar.artifact.review_evidence.v1",
         requiredFields: ["browserEvidence"],
@@ -277,6 +280,7 @@ const goalValidationImportProposalProvider = async ({ prompt }: { prompt: string
         title: "Reusable review evidence evaluator",
         scope: "software",
         description: "Reusable evaluator for browser review evidence.",
+        semanticTags: ["vocabulary", "offline"],
         selectedByDefault: true,
         confidence: 1,
         classificationReason: "Test-only reusable evaluator profile.",
@@ -303,7 +307,7 @@ const goalValidationImportProposalProvider = async ({ prompt }: { prompt: string
         requirementId: constraint.requirementId,
         criterionIds: constraint.criterionIds,
       }))),
-  };
+  });
 };
 
 function parseFrames(text: string): Array<{ event: string; data: unknown }> {

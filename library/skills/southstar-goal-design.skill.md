@@ -9,7 +9,7 @@ purpose: goal_design
 
 # Southstar Goal Design
 
-Guide Goal Contract interpretation from the user prompt and bounded workspace discovery, then transform the finalized contract into evaluator contracts, the smallest cohesive outcome slices, and a single-run or per-slice-runs composition strategy.
+Guide Goal Contract interpretation from the user prompt and bounded workspace discovery, then transform the finalized contract into evaluator contracts and the smallest cohesive outcome slices inside one planner draft.
 
 ## SOP
 
@@ -21,7 +21,7 @@ Guide Goal Contract interpretation from the user prompt and bounded workspace di
 6. Assign every blocking requirement to exactly one owner slice.
 7. Merge requirements only when they share one state or artifact owner, one atomic mutation boundary, and compatible evaluator evidence; record the merge reason.
 8. Add a dependency only when the downstream slice consumes a declared upstream output artifact.
-9. Choose single-run by default. Choose per-slice-runs only when independently persisted Slice DAGs are explicitly useful; every run still uses the same Goal Contract workspace.
+9. Keep all independent Slice DAGs as parallel tasks inside the one planner draft and one run. Do not create separate per-slice runs.
 
 ## Output
 

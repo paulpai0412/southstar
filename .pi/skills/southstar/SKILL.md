@@ -24,7 +24,7 @@ For a new goal, call the Pi tool `southstar_workflow_run_goal` (canonical API: `
   "goalPrompt": "<the user's complete goal>",
   "cwd": "<current workspace absolute path>",
   "idempotencyKey": "<stable key for this request>",
-  "goalDesignMode": "auto_until_blocked",
+  "goalDesignMode": "review_before_compose",
   "templatePolicy": { "mode": "auto" }
 }
 ```
@@ -37,20 +37,20 @@ Goal Contract → Requirement Draft → Library coverage/import → Slice Plan
 → callbacks/artifacts/evaluation → read model and terminal status
 ```
 
-Use `goalDesignMode: "auto_until_blocked"` for the one-command flow. This mode still returns a persisted requirements review before execution. When the returned draft is confirmable, has no blockers, and the requirements faithfully represent the user's command, continue without stopping: call `southstar_workflow_confirm_requirements` with the returned `draftId` and `expectedDraftHash`, read the resulting goal-design package/hash, then call `southstar_workflow_confirm_goal_design_stream` (canonical API: `southstar.workflow.confirm_goal_design_stream`) with `draftId` and `expectedPackageHash`. Keep that streaming tool call active through composition; its planner-stage and heartbeat events are user-visible progress. Its final result includes the DAG orchestration and starts scheduling.
+Use `goalDesignMode: "review_before_compose"` for the Chat flow. The first call must stop at the persisted `requirements_review` draft and return its exact `draftId`, `expectedDraftHash`, blockers, and validation issues. Do not call `southstar_workflow_confirm_requirements` automatically: Requirements confirmation is the user's explicit UI action and must have one owner. After the user confirms Requirements and explicitly approves any required Library import, continue the same persisted draft only through validation and Slice Plan review. Do not invoke `southstar_workflow_confirm_goal_design_stream` automatically after Library approval: the visible Compose DAG action is the sole owner of DAG composition. When an operator explicitly requests Compose DAG, use `southstar_workflow_confirm_goal_design_stream` (canonical API: `southstar.workflow.confirm_goal_design_stream`) with the exact returned package hash. Keep that streaming tool call active through composition; its planner-stage and heartbeat events are user-visible progress. Its final result is a DAG draft for the operator to validate, materialize into a run, and execute.
 
-Do not treat `requirements_review` as terminal merely because an API call completed. The `/southstar` command authorizes this ordinary Goal-to-Outcome continuation for the stated goal. It does not authorize installing Library candidates, choosing an incompatible template, granting new capabilities, or approving recovery; those remain explicit blockers.
+Treat `requirements_review` as the deliberate stop for this call, not as a failed or discarded goal. The persisted draft remains the same Goal-to-Outcome continuation; wait for the user's Requirements confirmation before invoking the next lifecycle operation. The `/southstar` command does not authorize installing Library candidates, choosing an incompatible template, granting new capabilities, or approving recovery; those remain explicit blockers.
 
 ## Blocking results and continuation
 
 Never invent requirements, Library objects, agents, skills, tools, profiles, templates, artifacts, or execution status. Stop and explain the persisted blocker when `draftStatus` is one of:
 
 - `needs_input`: show `goalRequirementDraft`, `blockers`, and `validationIssues`; ask only for the missing clarification.
-- `needs_library_input` or `library_review`: inspect the returned `libraryImportDraftId` with Pi tool `southstar_library_get_import_draft` (canonical API: `southstar.library.get_import_draft`), present its exact candidate and edge IDs, and install only the IDs the user explicitly approves. The install response resumes the same persisted Goal validation flow; do not rerun the Goal unless that response explicitly directs you to do so.
+- `needs_library_input` or `library_review`: inspect the returned `libraryImportDraftId` with Pi tool `southstar_library_get_import_draft` (canonical API: `southstar.library.get_import_draft`), present its exact candidate and edge IDs, and install only the IDs the user explicitly approves. The install response resumes the same persisted Goal validation flow through Slice Plan review; do not rerun the Goal or compose a DAG unless that response explicitly directs you to do so.
 - `template_incompatible` or `invalid`: report the persisted issue; do not silently choose another template or synthesize a fix.
 - `awaiting_approval`: show the `approvalId`; use the runtime approval API only after the user gives the decision.
 
-For a requirements review that needs correction, use `southstar.workflow.get_draft`, `southstar.workflow.revise_requirement`, and `southstar.workflow.confirm_requirements`. Pass the returned `expectedDraftHash` on every revision/confirmation; do not overwrite a newer draft after a concurrency error. After confirmation, use `southstar.workflow.confirm_goal_design_stream` (Pi: `southstar_workflow_confirm_goal_design_stream`) with the exact returned package hash instead of falling back to `run_draft`, repeatedly polling with sleeps, or calling an untracked route.
+For a requirements review that needs correction, use `southstar.workflow.get_draft`, `southstar.workflow.revise_requirement`, and `southstar.workflow.confirm_requirements`. Pass the returned `expectedDraftHash` on every revision/confirmation; do not overwrite a newer draft after a concurrency error. Once the persisted Slice Plan is ready and an operator explicitly requests composition, use `southstar.workflow.confirm_goal_design_stream` (Pi: `southstar_workflow_confirm_goal_design_stream`) with the exact returned package hash instead of falling back to `run_draft`, repeatedly polling with sleeps, or calling an untracked route.
 
 ## Monitoring the run
 

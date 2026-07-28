@@ -4,6 +4,7 @@ id: agent.marketing-content-creator
 title: "内容创作者"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-content-creator","responsibility":"擅长多平台内容策划与创作的内容专家，能在不同渠道用不同语言讲同一个好故事，让每一篇内容都带来可衡量的价值。","defaultAgentProfileRef":"generated.agent_profile.marketing-content-creator","allowedAgentProfileRefs":["generated.agent_profile.marketing-content-creator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-content-creator"
 importSourcePath: "marketing/marketing-content-creator.md"

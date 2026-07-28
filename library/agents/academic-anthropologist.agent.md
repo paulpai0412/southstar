@@ -4,6 +4,7 @@ id: agent.academic-anthropologist
 title: "人类学家"
 scope: "academic"
 status: approved
+runtimeRole: {"id":"academic-anthropologist","responsibility":"文化体系、仪式、亲属关系、信仰系统和民族志方法专家——构建有生活气息而非凭空捏造的、文化上连贯自洽的社会","defaultAgentProfileRef":"generated.agent_profile.academic-anthropologist","allowedAgentProfileRefs":["generated.agent_profile.academic-anthropologist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.academic-anthropologist"
 importSourcePath: "academic/academic-anthropologist.md"

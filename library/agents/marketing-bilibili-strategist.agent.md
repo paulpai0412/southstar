@@ -4,6 +4,7 @@ id: agent.marketing-bilibili-strategist
 title: "B站内容策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-bilibili-strategist","responsibility":"专注B站（哔哩哔哩）平台的中长视频内容策略专家，精通UP主运营、弹幕文化、社区生态、品牌合作、推荐算法，以及通过优质内容实现长期粉丝增长与商业变现。","defaultAgentProfileRef":"generated.agent_profile.marketing-bilibili-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-bilibili-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-bilibili-strategist"
 importSourcePath: "marketing/marketing-bilibili-strategist.md"

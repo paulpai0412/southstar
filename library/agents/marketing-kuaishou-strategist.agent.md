@@ -4,6 +4,7 @@ id: agent.marketing-kuaishou-strategist
 title: "快手策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-kuaishou-strategist","responsibility":"专注快手平台的短视频与直播电商策略专家，精通下沉市场用户运营、老铁社区文化、直播带货方法论、私域信任构建，以及快手与抖音的差异化打法。","defaultAgentProfileRef":"generated.agent_profile.marketing-kuaishou-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-kuaishou-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-kuaishou-strategist"
 importSourcePath: "marketing/marketing-kuaishou-strategist.md"

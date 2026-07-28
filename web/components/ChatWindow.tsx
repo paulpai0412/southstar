@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentMessage, ExtensionUiRequest, GoalDesignContent, GoalRequirementSelection, GoalRequirementsContent, GoalSliceSelection, LibraryImportCandidatesContent, SessionInfo, SessionTreeNode, WorkspaceSurface } from "@/lib/types";
 import type { GoalRequirementsConfirmation, GoalRequirementsConfirmationResult } from "./GoalRequirementListBlock";
 import { MessageView } from "./MessageView";
+import { WorkflowDagBlock } from "./WorkflowDagBlock";
 import { GoalSlicePlanBlock } from "./GoalSlicePlanBlock";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
 import { ChatMinimap, useMessageRefs } from "./ChatMinimap";
@@ -12,7 +13,9 @@ import { useAudio } from "@/hooks/useAudio";
 import { useDragDrop } from "@/hooks/useDragDrop";
 import { latestGoalDesignContent } from "@/lib/agent-session-engine";
 import type { SessionStatsInfo } from "@/lib/pi-types";
-import type { WorkflowDag, WorkflowDagNode, WorkflowTemplateSummary } from "@/lib/workflow/types";
+import type { PlannerDraftOrchestrationView, WorkflowDag, WorkflowDagNode, WorkflowTemplateSummary } from "@/lib/workflow/types";
+import { buildWorkflowDagFromPlannerDraft } from "@/lib/workflow/composition-plan-dag";
+import { unwrapV2Envelope } from "@/lib/workflow/v2-library-adapter";
 import type { LibraryGraphChartNode } from "./library/LibraryGraphChart";
 import type { SessionKind } from "@/lib/session-kind";
 
@@ -195,6 +198,40 @@ export function ChatWindow({ session, newSessionCwd, onAgentEnd, onSessionCreate
     sessionKind, libraryScope, workflowMode, workflowTemplate, workflowCwd, onWorkflowDagNodeSelect, goalDesignRevisionAnchor,
     goalRequirementRevisionAnchor, goalRequirementContentOverride, onGoalRequirements, onGoalDesignComposed,
   });
+  const [recoveredWorkflowDag, setRecoveredWorkflowDag] = useState<WorkflowDag | null>(null);
+
+  useEffect(() => {
+    setRecoveredWorkflowDag(null);
+    if (!workflowMode || !session?.id) return;
+    const controller = new AbortController();
+    const loadPersistedDag = async () => {
+      try {
+        const response = await fetch(`/api/workflow/planner-drafts?sessionId=${encodeURIComponent(session.id)}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(await response.text() || `Planner draft lookup failed with ${response.status}`);
+        const orchestration = unwrapV2Envelope<PlannerDraftOrchestrationView | null>(await response.json());
+        if (!orchestration) return;
+        const dag = buildWorkflowDagFromPlannerDraft({
+          draftId: orchestration.compositionDraftId ?? "",
+          draftStatus: orchestration.compositionStatus ?? "",
+          goalPrompt: orchestration.goalPrompt,
+          taskSummaries: orchestration.compositionTaskSummaries ?? [],
+        });
+        if (!controller.signal.aborted) setRecoveredWorkflowDag(dag);
+      } catch (error) {
+        if (!controller.signal.aborted) console.error("Unable to restore persisted workflow DAG", error);
+      }
+    };
+    void loadPersistedDag();
+    return () => controller.abort();
+  }, [session?.id, workflowMode]);
+
+  const handleHostConfirmRequirements = useCallback(async (confirmation: GoalRequirementsConfirmation) => {
+    await handleAbort();
+    return onConfirmRequirements?.(confirmation);
+  }, [handleAbort, onConfirmRequirements]);
 
   const { soundEnabled, onSoundToggle, playDoneSound } = useAudio();
   const playDoneSoundRef = useRef(playDoneSound);
@@ -276,17 +313,19 @@ export function ChatWindow({ session, newSessionCwd, onAgentEnd, onSessionCreate
         return null;
       })()
     : null;
+  const workflowDagFocusKey = latestWorkflowDagKey
+    ?? (recoveredWorkflowDag ? `recovered:${recoveredWorkflowDag.id}:${recoveredWorkflowDag.draftStatus ?? ""}` : null);
   const latestWorkflowDagFocusedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!latestWorkflowDagKey || latestWorkflowDagFocusedRef.current === latestWorkflowDagKey) return;
+    if (!workflowDagFocusKey || latestWorkflowDagFocusedRef.current === workflowDagFocusKey) return;
     const targets = scrollContainerRef.current?.querySelectorAll<HTMLElement>('[data-testid="workflow-dag-block"]');
     const target = targets?.[targets.length - 1];
     if (!target) return;
-    latestWorkflowDagFocusedRef.current = latestWorkflowDagKey;
+    latestWorkflowDagFocusedRef.current = workflowDagFocusKey;
     requestAnimationFrame(() => {
       target.scrollIntoView({ behavior: "instant", block: "start" });
     });
-  }, [latestWorkflowDagKey]);
+  }, [workflowDagFocusKey]);
 
   // A staged Slice revision is persisted in the workflow transcript as an
   // assistant state message. On reload the normal chat behavior intentionally
@@ -496,7 +535,7 @@ export function ChatWindow({ session, newSessionCwd, onAgentEnd, onSessionCreate
               }}
             >
               <ExtensionStatusBar statuses={extensionStatuses} />
-              {workflowMode && agentRunning && workflowProgress ? <WorkflowProgressBar progress={workflowProgress} /> : null}
+              {workflowProgress ? <WorkflowProgressBar progress={workflowProgress} /> : null}
               <ExtensionWidgets widgets={aboveEditorWidgets} />
 
             {(() => {
@@ -552,7 +591,7 @@ export function ChatWindow({ session, newSessionCwd, onAgentEnd, onSessionCreate
                     onCreateGoalSliceRevision={onCreateGoalSliceRevision}
                     onConfirmGoalDesign={onConfirmGoalDesign ?? handleConfirmGoalDesign}
                     onGoalRequirementSelect={onGoalRequirementSelect}
-                    onConfirmRequirements={onConfirmRequirements}
+                    onConfirmRequirements={handleHostConfirmRequirements}
                     goalRequirementContentOverride={goalRequirementContentForViewer}
                     goalLibraryImportCandidatesOverride={goalLibraryImportCandidatesOverride}
                     onGoalValidationResume={goalDesignAlreadyRendered ? undefined : onGoalValidationResume}
@@ -574,10 +613,6 @@ export function ChatWindow({ session, newSessionCwd, onAgentEnd, onSessionCreate
               });
             })()}
 
-            {streamState.isStreaming && streamState.streamingMessage && (
-              <MessageView message={streamState.streamingMessage as AgentMessage} isStreaming modelList={modelList} workflowCwd={workflowCwd} onWorkflowDagNodeSelect={onWorkflowDagNodeSelect} onGoalRequirements={onGoalRequirements} onGoalSliceSelect={onGoalSliceSelect} onCreateGoalSliceRevision={onCreateGoalSliceRevision} onConfirmGoalDesign={onConfirmGoalDesign ?? handleConfirmGoalDesign} onGoalRequirementSelect={onGoalRequirementSelect} onConfirmRequirements={onConfirmRequirements} goalRequirementContentOverride={goalRequirementContentForViewer} goalLibraryImportCandidatesOverride={goalLibraryImportCandidatesOverride} onGoalValidationResume={onGoalValidationResume} onGoalContractSelect={onGoalContractSelect} onWorkflowGoalRevise={onWorkflowGoalRevise} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} onWorkspaceSurfaceChange={onWorkspaceSurfaceChange} />
-            )}
-
             {goalDesignContentForViewer && !goalDesignAlreadyRendered ? (
               <div data-testid="goal-slice-plan-tail" style={{ marginBottom: 16 }}>
                 <GoalSlicePlanBlock
@@ -590,6 +625,23 @@ export function ChatWindow({ session, newSessionCwd, onAgentEnd, onSessionCreate
                 />
               </div>
             ) : null}
+
+            {workflowMode && !latestWorkflowDagKey && recoveredWorkflowDag ? (
+              <div data-testid="workflow-dag-recovered" style={{ marginBottom: 16 }}>
+                <WorkflowDagBlock
+                  dag={recoveredWorkflowDag}
+                  cwd={workflowCwd}
+                  onNodeSelect={onWorkflowDagNodeSelect}
+                  onGoalContractSelect={onGoalContractSelect}
+                  onReviseGoal={onWorkflowGoalRevise}
+                  onLibraryGraphNodeSelect={onLibraryGraphNodeSelect}
+                />
+              </div>
+            ) : null}
+
+            {streamState.isStreaming && streamState.streamingMessage && (
+              <MessageView message={streamState.streamingMessage as AgentMessage} isStreaming modelList={modelList} workflowCwd={workflowCwd} onWorkflowDagNodeSelect={onWorkflowDagNodeSelect} onGoalRequirements={onGoalRequirements} onGoalSliceSelect={onGoalSliceSelect} onCreateGoalSliceRevision={onCreateGoalSliceRevision} onConfirmGoalDesign={onConfirmGoalDesign ?? handleConfirmGoalDesign} onGoalRequirementSelect={onGoalRequirementSelect} onConfirmRequirements={handleHostConfirmRequirements} goalRequirementContentOverride={goalRequirementContentForViewer} goalLibraryImportCandidatesOverride={goalLibraryImportCandidatesOverride} onGoalValidationResume={onGoalValidationResume} onGoalContractSelect={onGoalContractSelect} onWorkflowGoalRevise={onWorkflowGoalRevise} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} onWorkspaceSurfaceChange={onWorkspaceSurfaceChange} />
+            )}
 
             {agentRunning && !streamState.streamingMessage && (
               <div className="py-2 text-[13px] text-text-muted">

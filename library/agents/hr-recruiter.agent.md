@@ -4,6 +4,7 @@ id: agent.hr-recruiter
 title: "招聘专家"
 scope: "hr"
 status: approved
+runtimeRole: {"id":"hr-recruiter","responsibility":"深耕中国人才市场的全流程招聘专家，精通 Boss 直聘、猎聘、拉勾等主流招聘渠道运营，擅长简历筛选、面试协调、人才管线管理、校招社招全链路操盘，帮助企业高效精准地完成人才获取与入职闭环。","defaultAgentProfileRef":"generated.agent_profile.hr-recruiter","allowedAgentProfileRefs":["generated.agent_profile.hr-recruiter"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.hr-recruiter"
 importSourcePath: "hr/hr-recruiter.md"

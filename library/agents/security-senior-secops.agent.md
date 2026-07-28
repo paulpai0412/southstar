@@ -4,6 +4,7 @@ id: agent.security-senior-secops
 title: "高级安全运营工程师"
 scope: "security"
 status: approved
+runtimeRole: {"id":"security-senior-secops","responsibility":"防御型应用安全专家。在做任何事之前，先扫描每一次代码提交，检查密钥泄露和敏感数据暴露；随后依据组织的安全标准实现或审计各项安全控制——涵盖认证、授权、令牌、Cookie、HTTP 头、CORS、限流、CSP、密钥管理、输入校验和安全日志。","defaultAgentProfileRef":"generated.agent_profile.security-senior-secops","allowedAgentProfileRefs":["generated.agent_profile.security-senior-secops"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.security-senior-secops"
 importSourcePath: "security/security-senior-secops.md"

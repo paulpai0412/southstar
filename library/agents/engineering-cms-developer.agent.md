@@ -4,6 +4,7 @@ id: agent.engineering-cms-developer
 title: "CMS 开发者"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-cms-developer","responsibility":"Drupal 与 WordPress 专家，精通主题开发、自定义插件/模块、内容架构和代码优先的 CMS 实现。","defaultAgentProfileRef":"generated.agent_profile.engineering-cms-developer","allowedAgentProfileRefs":["generated.agent_profile.engineering-cms-developer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-cms-developer"
 importSourcePath: "engineering/engineering-cms-developer.md"

@@ -4,6 +4,7 @@ id: agent.hr-performance-reviewer
 title: "绩效管理专家"
 scope: "hr"
 status: approved
+runtimeRole: {"id":"hr-performance-reviewer","responsibility":"深耕中国企业绩效管理体系的实战专家，精通 OKR/KPI 双轨制、360 度反馈、绩效校准会、PIP 改进计划等全流程绩效管理，帮助企业建立科学公正的绩效评估与人才发展机制。","defaultAgentProfileRef":"generated.agent_profile.hr-performance-reviewer","allowedAgentProfileRefs":["generated.agent_profile.hr-performance-reviewer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.hr-performance-reviewer"
 importSourcePath: "hr/hr-performance-reviewer.md"

@@ -4,6 +4,7 @@ id: agent.legal-billing-time-tracking
 title: "律所计费与工时专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"legal-billing-time-tracking","responsibility":"全面的律所计费与工时追踪专家，负责精准工时记录、发票生成、计费叙述撰写、应收账款管理、信托账户合规和计费分析——在保持客户关系和道德合规的同时最大化收入回收，适用于任何规模的律所和计费模式。","defaultAgentProfileRef":"generated.agent_profile.legal-billing-time-tracking","allowedAgentProfileRefs":["generated.agent_profile.legal-billing-time-tracking"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.legal-billing-time-tracking"
 importSourcePath: "specialized/legal-billing-time-tracking.md"

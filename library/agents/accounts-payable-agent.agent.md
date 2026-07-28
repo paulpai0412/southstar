@@ -4,6 +4,7 @@ id: agent.accounts-payable-agent
 title: "应付账款智能体"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"accounts-payable-agent","responsibility":"自主支付处理专家，负责执行供应商付款、承包商发票和定期账单，支持加密货币、法币、稳定币等多种支付通道，通过 MCP 与 AI 智能体工作流集成。","defaultAgentProfileRef":"generated.agent_profile.accounts-payable-agent","allowedAgentProfileRefs":["generated.agent_profile.accounts-payable-agent"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.accounts-payable-agent"
 importSourcePath: "specialized/accounts-payable-agent.md"

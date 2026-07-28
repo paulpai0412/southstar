@@ -6,21 +6,20 @@ import test from "node:test";
 import { listLibraryFiles } from "../../src/v2/design-library/files/library-file-store.ts";
 import {
   approveLibraryImportDraft,
-  createLibraryImportDraft,
-  installLibraryImportCandidates,
+  createLibraryImportDraft as createLibraryImportDraftImpl,
+  installLibraryImportCandidates as installLibraryImportCandidatesImpl,
 } from "../../src/v2/design-library/importers/library-import-draft-store.ts";
 import { asImportSource } from "../../src/v2/design-library/importers/library-import-extractor.ts";
 import { extractLibraryCandidatesFromDocuments, type LibraryImportCoverageConstraint } from "../../src/v2/design-library/importers/library-candidate-extractor.ts";
 import {
-  analyzeLibraryImportWithLlm,
-  analyzeLibraryImportOntologyWithLlm,
+  analyzeLibraryImportWithLlm as analyzeLibraryImportWithLlmImpl,
+  analyzeLibraryImportOntologyWithLlm as analyzeLibraryImportOntologyWithLlmImpl,
   buildLibraryImportAnalysisPrompt,
   buildLibraryImportCandidatePrompt,
   normalizeLibraryImportCandidates,
   type LibraryImportOntologyExistingGraphNode,
-  type LibraryImportLlmProvider,
+  type LibraryImportLlmProvider as RuntimeLibraryImportLlmProvider,
 } from "../../src/v2/design-library/importers/library-llm-import-analyzer.ts";
-import { CATALOG_CANONICAL_DOMAINS } from "../../src/v2/design-library/canonical-domains.ts";
 import type { LibraryImportSourceFetcher } from "../../src/v2/design-library/importers/library-source-fetcher.ts";
 import { parseLibraryFileContent } from "../../src/v2/design-library/files/library-file-parser.ts";
 import {
@@ -32,6 +31,80 @@ import { loadLibraryReadinessPg, reconcileLibraryFilesPg } from "../../src/v2/de
 import { getResourceByKeyPg, upsertRuntimeResourcePg } from "../../src/v2/stores/postgres-runtime-store.ts";
 import { handleRuntimeRoute } from "../../src/v2/server/routes.ts";
 import { createTestPostgresDb } from "./postgres-test-utils.ts";
+import type { RoleDefinition } from "../../src/v2/design-library/runtime-types.ts";
+
+// Test-owned providers model the semantic response before it crosses the real
+// JSON wire contract. Production providers return the serialized text directly.
+type LibraryImportLlmProvider = (
+  input: Parameters<RuntimeLibraryImportLlmProvider>[0],
+) => unknown | Promise<unknown>;
+
+function runtimeLlmProvider(provider: LibraryImportLlmProvider | undefined): RuntimeLibraryImportLlmProvider | undefined {
+  if (!provider) return undefined;
+  return async (input) => {
+    const output = await provider(input);
+    return typeof output === "string" ? output : JSON.stringify(output);
+  };
+}
+
+type TestCreateLibraryImportDraftInput = Omit<Parameters<typeof createLibraryImportDraftImpl>[1], "llmProvider">
+  & { llmProvider?: LibraryImportLlmProvider };
+
+function createLibraryImportDraft(
+  db: Parameters<typeof createLibraryImportDraftImpl>[0],
+  input: TestCreateLibraryImportDraftInput,
+) {
+  return createLibraryImportDraftImpl(db, {
+    ...input,
+    llmProvider: runtimeLlmProvider(input.llmProvider),
+  });
+}
+
+type TestInstallLibraryImportCandidatesInput = Omit<Parameters<typeof installLibraryImportCandidatesImpl>[1], "llmProvider">
+  & { llmProvider?: LibraryImportLlmProvider };
+
+function installLibraryImportCandidates(
+  db: Parameters<typeof installLibraryImportCandidatesImpl>[0],
+  input: TestInstallLibraryImportCandidatesInput,
+) {
+  return installLibraryImportCandidatesImpl(db, {
+    ...input,
+    llmProvider: runtimeLlmProvider(input.llmProvider),
+  });
+}
+
+type TestAnalyzeLibraryImportInput = Omit<Parameters<typeof analyzeLibraryImportWithLlmImpl>[0], "llmProvider">
+  & { llmProvider?: LibraryImportLlmProvider };
+
+function analyzeLibraryImportWithLlm(input: TestAnalyzeLibraryImportInput) {
+  return analyzeLibraryImportWithLlmImpl({
+    ...input,
+    llmProvider: runtimeLlmProvider(input.llmProvider),
+  });
+}
+
+type TestAnalyzeLibraryImportOntologyInput = Omit<Parameters<typeof analyzeLibraryImportOntologyWithLlmImpl>[0], "llmProvider">
+  & { llmProvider?: LibraryImportLlmProvider };
+
+function analyzeLibraryImportOntologyWithLlm(input: TestAnalyzeLibraryImportOntologyInput) {
+  return analyzeLibraryImportOntologyWithLlmImpl({
+    ...input,
+    llmProvider: runtimeLlmProvider(input.llmProvider),
+  });
+}
+
+function testRuntimeRole(agentRef: string): RoleDefinition {
+  const id = agentRef.replace(/^agent\./, "");
+  return {
+    id,
+    responsibility: `Execute ${id} work and report the accepted result.`,
+    defaultAgentProfileRef: `generated.agent_profile.${id}`,
+    allowedAgentProfileRefs: [`generated.agent_profile.${id}`],
+    artifactInputs: [],
+    artifactOutputs: ["implementation_report"],
+    stopAuthority: "can-suggest",
+  };
+}
 
 const browserSkillImportProvider: LibraryImportLlmProvider = async () => ({
   candidates: [{
@@ -57,6 +130,7 @@ function completeValidationCandidatePair() {
     validationRules: ["rule.validation-evidence"],
     schemaRef: "schema.validation-evidence.v1",
     requiredFields: ["evidence"],
+    evidenceFields: ["evidence"],
     provenanceRequirements: ["workspace-artifact"],
     selectedByDefault: true,
   }, {
@@ -183,6 +257,7 @@ test("createLibraryImportDraft reuses one host-linked draft for the same Goal va
         validationRules: ["rule.offline-html"],
         schemaRef: "schema.offline-html.v1",
         requiredFields: ["content"],
+        evidenceFields: ["content"],
         provenanceRequirements: ["workspace-artifact"],
         selectedByDefault: true,
       }],
@@ -251,7 +326,7 @@ test("buildLibraryImportAnalysisPrompt includes bounded document content excerpt
   assert.match(prompt, /Use this shape: \{"candidates":/);
 });
 
-test("library import candidate prompt constrains LLM domain classification to catalog departments", () => {
+test("library import candidate prompt keeps domain classification source-backed and reviewable", () => {
   const prompt = buildLibraryImportCandidatePrompt([
     {
       path: "marketing/marketing-seo-specialist.md",
@@ -262,15 +337,12 @@ test("library import candidate prompt constrains LLM domain classification to ca
     sourceRepoPath: "/tmp/agency-agents-zh",
   });
 
-  assert.match(prompt, /CanonicalDomainTaxonomy/);
-  assert.match(prompt, /"engineering"/);
-  assert.match(prompt, /"marketing"/);
-  assert.match(prompt, /"security"/);
-  assert.match(prompt, /domain.*canonical domain key/i);
+  assert.doesNotMatch(prompt, /CanonicalDomainTaxonomy/);
+  assert.match(prompt, /domain values are data/i);
+  assert.match(prompt, /must not be silently discarded/i);
   assert.match(prompt, /classificationReason/);
   assert.match(prompt, /skills\/<slug>\/SKILL\.md/);
   assert.match(prompt, /skill\.<slug>/);
-  assert.equal(CATALOG_CANONICAL_DOMAINS.length, 19);
 });
 
 test("library import candidate prompt and host parser support governed vocabulary kinds", () => {
@@ -296,6 +368,7 @@ test("library import candidate prompt and host parser support governed vocabular
   assert.match(prompt, /independencePolicy/);
   assert.match(prompt, /resultSchemaRef/);
   assert.match(prompt, /failureClassifications/);
+  assert.match(prompt, /runtimeRole/);
   assert.match(prompt, /southstar\.requirement_evaluator_result\.v2/);
   assert.match(prompt, /reusable applicability/i);
   assert.match(prompt, /Goal-specific acceptance criteria/i);
@@ -443,6 +516,19 @@ test("library import candidate prompt and host parser support governed vocabular
   );
 });
 
+test("library import candidate requires runtimeRole for executable agents", () => {
+  assert.throws(
+    () => normalizeLibraryImportCandidates([{
+      objectKey: "agent.frontend-developer",
+      kind: "agent",
+      title: "Frontend Developer",
+      scope: "engineering",
+      selectedByDefault: true,
+    }], { scope: "engineering", sourcePaths: new Set() }),
+    /runtimeRole/,
+  );
+});
+
 test("Goal-linked candidate analysis revises an incomplete proposal until every blocking gap has a compatible pair", async () => {
   const coverageConstraints: LibraryImportCoverageConstraint[] = [{
     gapRef: "gap-render",
@@ -571,6 +657,7 @@ test("candidate install rejects tampered persisted validation contracts instead 
     validationRules: ["rule.strict-report"],
     schemaRef: "schema.strict-report.v1",
     requiredFields: ["summary"],
+    evidenceFields: ["summary"],
     provenanceRequirements: ["workspace-artifact"],
     selectedByDefault: true,
   };
@@ -640,6 +727,7 @@ test("agent skill tool and MCP descriptions round-trip through one shared candid
     domain: "engineering",
     displayDomain: "Engineering",
     description: `Reusable ${kind} description`,
+    ...(kind === "agent" ? { runtimeRole: testRuntimeRole("agent.described") } : {}),
     ...(kind === "tool" ? { operations: ["read_file"], runtimeToolNames: ["read"] } : {}),
     selectedByDefault: true,
     confidence: 0.9,
@@ -749,11 +837,13 @@ test("extractLibraryCandidatesFromDocuments derives skill slugs from parent fold
 
 test("analyzeLibraryImportWithLlm prompts for candidate classification and normalizes provider output", async () => {
   const prompts: string[] = [];
+  const responseSchemas: Array<{ name?: string; schema?: any }> = [];
   const provider: LibraryImportLlmProvider = async (input) => {
     prompts.push(input.prompt);
+    responseSchemas.push(input.responseSchema ?? {});
     return {
       candidates: [
-        { objectKey: "agent.reviewer", kind: "agent", title: "Reviewer", selectedByDefault: true, confidence: 0.8 },
+        { objectKey: "agent.reviewer", kind: "agent", title: "Reviewer", runtimeRole: testRuntimeRole("agent.reviewer"), selectedByDefault: true, confidence: 0.8 },
         { objectKey: "skill.review", kind: "skill", title: "Review", selectedByDefault: true, confidence: -0.5 },
       ],
     };
@@ -770,6 +860,19 @@ test("analyzeLibraryImportWithLlm prompts for candidate classification and norma
 
   assert.match(prompts[0] ?? "", /classify/i);
   assert.doesNotMatch(prompts[0] ?? "", /ontology edges/i);
+  assert.equal(responseSchemas[0]?.name, "southstar_library_import_candidates");
+  assert.deepEqual(
+    responseSchemas[0]?.schema?.properties?.candidates?.items?.properties?.evidenceFields,
+    { type: "array", items: { type: "string", minLength: 1 } },
+  );
+  assert.match(prompts[0] ?? "", /evidenceFields:string\[\]/);
+  assert.deepEqual(
+    responseSchemas[0]?.schema?.properties?.candidates?.items?.properties?.runtimeRole?.required,
+    [
+      "id", "responsibility", "defaultAgentProfileRef", "allowedAgentProfileRefs",
+      "artifactInputs", "artifactOutputs", "stopAuthority",
+    ],
+  );
   assert.equal(result.candidates[0]?.confidence, 0.8);
   assert.equal(result.candidates[1]?.confidence, 0);
   assert.deepEqual(result.proposedEdges, []);
@@ -781,7 +884,7 @@ test("analyzeLibraryImportWithLlm drops candidates with untrusted source paths",
     prompts.push(input.prompt);
     return {
       candidates: [
-        { objectKey: "agent.reviewer", kind: "agent", title: "Reviewer", sourcePath: "agents/reviewer.agent.md" },
+        { objectKey: "agent.reviewer", kind: "agent", title: "Reviewer", runtimeRole: testRuntimeRole("agent.reviewer"), sourcePath: "agents/reviewer.agent.md" },
         { objectKey: "skill.review", kind: "skill", title: "Review", sourcePath: "skills/review.skill.md" },
         { objectKey: "skill.audit", kind: "skill", title: "Audit", sourcePath: "skills/audit.skill.md" },
         { objectKey: "tool.github", kind: "tool", title: "GitHub", sourcePath: "tools/github.tool.yaml", operations: ["run_git_commands"], runtimeToolNames: ["bash"] },
@@ -817,24 +920,28 @@ test("analyzeLibraryImportWithLlm canonicalizes folder-prefixed object keys from
         objectKey: "agent.academic.academic-anthropologist",
         kind: "agent",
         title: "人类学家",
+        runtimeRole: testRuntimeRole("agent.academic-anthropologist"),
         sourcePath: "academic/academic-anthropologist.md",
       },
       {
         objectKey: "agent.supply-chain.supply-chain-route-optimizer",
         kind: "agent",
         title: "物流路线优化师",
+        runtimeRole: testRuntimeRole("agent.supply-chain-route-optimizer"),
         sourcePath: "supply-chain/supply-chain-route-optimizer.md",
       },
       {
         objectKey: "agency-agents-zh.engineering.engineering-frontend-developer",
         kind: "agent",
         title: "前端开发者",
+        runtimeRole: testRuntimeRole("agent.engineering-frontend-developer"),
         sourcePath: "engineering/engineering-frontend-developer.md",
       },
       {
         objectKey: "agent.game-development.blender.blender-addon-engineer",
         kind: "agent",
         title: "Blender 插件工程师",
+        runtimeRole: testRuntimeRole("agent.game-development.blender.blender-addon-engineer"),
         sourcePath: "game-development/blender/blender-addon-engineer.md",
       },
     ],
@@ -900,13 +1007,15 @@ test("analyzeLibraryImportWithLlm canonicalizes SKILL.md candidates from parent 
   ]);
 });
 
-test("analyzeLibraryImportWithLlm maps candidates to canonical catalog domains from source path or LLM domain", async () => {
+test("analyzeLibraryImportWithLlm preserves source-backed domains without a fixed catalog", async () => {
   const provider: LibraryImportLlmProvider = async () => ({
     candidates: [
       {
         objectKey: "agent.marketing-seo-specialist",
         kind: "agent",
         title: "SEO专家",
+        runtimeRole: testRuntimeRole("agent.marketing-seo-specialist"),
+        scope: "marketing",
         domain: "engineering",
         sourcePath: "marketing/marketing-seo-specialist.md",
         classificationReason: "Path belongs to marketing department.",
@@ -915,6 +1024,7 @@ test("analyzeLibraryImportWithLlm maps candidates to canonical catalog domains f
         objectKey: "skill.security-audit",
         kind: "skill",
         title: "Security Audit",
+        scope: "security",
         domain: "security",
         sourcePath: "skills/security-audit/SKILL.md",
         classificationReason: "Skill audits security findings.",
@@ -923,8 +1033,9 @@ test("analyzeLibraryImportWithLlm maps candidates to canonical catalog domains f
         objectKey: "tool.freeform",
         kind: "tool",
         title: "Freeform",
-        domain: "software",
-        classificationReason: "Invalid domain should not be accepted.",
+        scope: "medical",
+        domain: "medical",
+        classificationReason: "The source establishes a medical workflow tool.",
         operations: ["read_file"],
         runtimeToolNames: ["read"],
       },
@@ -949,7 +1060,7 @@ test("analyzeLibraryImportWithLlm maps candidates to canonical catalog domains f
     {
       objectKey: "agent.marketing-seo-specialist",
       scope: "marketing",
-      domain: "marketing",
+      domain: "engineering",
       classificationReason: "Path belongs to marketing department.",
     },
     {
@@ -957,6 +1068,12 @@ test("analyzeLibraryImportWithLlm maps candidates to canonical catalog domains f
       scope: "security",
       domain: "security",
       classificationReason: "Skill audits security findings.",
+    },
+    {
+      objectKey: "tool.freeform",
+      scope: "medical",
+      domain: "medical",
+      classificationReason: "The source establishes a medical workflow tool.",
     },
   ]);
 });
@@ -1166,7 +1283,7 @@ test("createLibraryImportDraft derives its proposal from analyzed candidates wit
   const libraryRoot = await mkdtemp(join(tmpdir(), "southstar-library-import-analysis-"));
   const provider: LibraryImportLlmProvider = async () => ({
     candidates: [
-      { objectKey: "agent.browser-reviewer", kind: "agent", title: "Browser Reviewer", selectedByDefault: true, confidence: 0.9 },
+      { objectKey: "agent.browser-reviewer", kind: "agent", title: "Browser Reviewer", runtimeRole: testRuntimeRole("agent.browser-reviewer"), selectedByDefault: true, confidence: 0.9 },
       { objectKey: "skill.browser-verification", kind: "skill", title: "Browser Verification", selectedByDefault: true, confidence: 0.9 },
     ],
   });
@@ -1210,7 +1327,7 @@ test("installLibraryImportCandidates writes selected candidates, syncs graph obj
   const libraryRoot = await mkdtemp(join(tmpdir(), "southstar-library-import-candidate-install-"));
   const provider: LibraryImportLlmProvider = async () => ({
     candidates: [
-      { objectKey: "agent.reviewer", kind: "agent", title: "Reviewer", selectedByDefault: true, confidence: 0.92 },
+      { objectKey: "agent.reviewer", kind: "agent", title: "Reviewer", runtimeRole: testRuntimeRole("agent.reviewer"), selectedByDefault: true, confidence: 0.92 },
       { objectKey: "skill.review", kind: "skill", title: "Review", selectedByDefault: true, confidence: 0.88 },
       { objectKey: "tool.github", kind: "tool", title: "GitHub", selectedByDefault: true, confidence: 0.81, operations: ["run_git_commands"], runtimeToolNames: ["bash"] },
       { objectKey: "mcp.filesystem", kind: "mcp", title: "Filesystem", selectedByDefault: false, confidence: 0.5 },
@@ -1932,6 +2049,7 @@ test("installLibraryImportCandidates preserves source markdown content for impor
         objectKey: "agent.engineering-frontend-developer",
         kind: "agent",
         title: "前端开发者",
+        runtimeRole: testRuntimeRole("agent.engineering-frontend-developer"),
         sourcePath: "engineering/engineering-frontend-developer.md",
         selectedByDefault: true,
       },
@@ -2062,7 +2180,7 @@ test("installLibraryImportCandidates preflights all selected candidates before w
   const libraryRoot = await mkdtemp(join(tmpdir(), "southstar-library-import-candidate-preflight-"));
   const provider: LibraryImportLlmProvider = async () => ({
     candidates: [
-      { objectKey: "agent.reviewer", kind: "agent", title: "Reviewer", selectedByDefault: true },
+      { objectKey: "agent.reviewer", kind: "agent", title: "Reviewer", runtimeRole: testRuntimeRole("agent.reviewer"), selectedByDefault: true },
       { objectKey: "skill.existing", kind: "skill", title: "Existing", selectedByDefault: true },
     ],
     proposedEdges: [
@@ -2748,7 +2866,7 @@ test("POST /api/v2/library/import-drafts creates a draft from a canonical paste 
   const libraryRoot = await mkdtemp(join(tmpdir(), "southstar-library-import-route-"));
 
   try {
-    const response = await handleRuntimeRoute({ db, libraryRoot, libraryImportLlmProvider: browserSkillImportProvider } as any, new Request("http://local/api/v2/library/import-drafts", {
+    const response = await handleRuntimeRoute({ db, libraryRoot, libraryImportLlmProvider: runtimeLlmProvider(browserSkillImportProvider) } as any, new Request("http://local/api/v2/library/import-drafts", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -2812,6 +2930,7 @@ test("POST /api/v2/library/import-drafts forwards configured import analysis pro
         {
           objectKey: "agent.reviewer",
           kind: "agent",
+          runtimeRole: testRuntimeRole("agent.reviewer"),
         title: "Reviewer",
         sourcePath: "agents/reviewer.agent.md",
           selectedByDefault: true,
@@ -2837,7 +2956,7 @@ test("POST /api/v2/library/import-drafts forwards configured import analysis pro
       db,
       libraryRoot,
       libraryImportSourceFetcher,
-      libraryImportLlmProvider,
+      libraryImportLlmProvider: runtimeLlmProvider(libraryImportLlmProvider),
     } as any, new Request("http://local/api/v2/library/import-drafts", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -2878,7 +2997,7 @@ test("POST /api/v2/library/import-drafts/:draftId/install installs selected cand
     return {
       sessionId: ontology ? "pi-agent-ontology-session-1" : "pi-agent-candidate-session-1",
       candidates: [
-        { objectKey: "agent.reviewer", kind: "agent", title: "Reviewer", selectedByDefault: true },
+        { objectKey: "agent.reviewer", kind: "agent", title: "Reviewer", runtimeRole: testRuntimeRole("agent.reviewer"), selectedByDefault: true },
         { objectKey: "skill.review", kind: "skill", title: "Review", selectedByDefault: true },
       ],
       proposedEdges: [
@@ -2895,7 +3014,7 @@ test("POST /api/v2/library/import-drafts/:draftId/install installs selected cand
 
   try {
     await writeRequiredPurposeSkills(libraryRoot);
-    const context = { db, libraryRoot, libraryImportLlmProvider } as any;
+    const context = { db, libraryRoot, libraryImportLlmProvider: runtimeLlmProvider(libraryImportLlmProvider) } as any;
     const draftResponse = await handleRuntimeRoute(context, new Request("http://local/api/v2/library/import-drafts", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -2921,7 +3040,6 @@ test("POST /api/v2/library/import-drafts/:draftId/install installs selected cand
     assert.equal(installEnvelope.ok, true);
     assert.equal(installEnvelope.kind, "library-import-candidate-install");
     assert.equal(installEnvelope.result.status, "installed");
-    assert.equal(installEnvelope.result.piSessionId, "pi-agent-ontology-session-1");
     assert.deepEqual(
       installEnvelope.result.installedObjects.map((object: any) => object.relativePath),
       ["agents/reviewer.agent.md", "skills/review.skill.md"],
@@ -2938,19 +3056,16 @@ test("POST /api/v2/library/import-drafts/:draftId/install installs selected cand
 
     const resource = await getResourceByKeyPg(db, "library_import_draft", draftEnvelope.result.draftId);
     assert.equal(resource?.status, "installed");
-    assert.equal((resource?.payload as any).piSessionId, "pi-agent-candidate-session-1");
-    assert.equal((resource?.payload as any).install.piSessionId, "pi-agent-ontology-session-1");
-    assert.equal((resource?.payload as any).ontologyPiSessionId, "pi-agent-ontology-session-1");
-    assert.equal((resource?.summary as any).ontologyPiSessionId, "pi-agent-ontology-session-1");
+    assert.equal((resource?.payload as any).piSessionId, undefined);
+    assert.equal((resource?.payload as any).install.piSessionId, undefined);
+    assert.equal((resource?.payload as any).ontologyPiSessionId, undefined);
+    assert.equal((resource?.summary as any).ontologyPiSessionId, undefined);
     assert.equal((resource?.payload as any).install.reason, "install reviewed candidates");
 
     const sessionsResponse = await handleRuntimeRoute(context, new Request("http://local/api/v2/library/chat/sessions?limit=5"));
     assert.equal(sessionsResponse.status, 200);
     const sessionsEnvelope = await sessionsResponse.json() as any;
-    assert.deepEqual(
-      sessionsEnvelope.result.sessions.map((session: any) => session.id),
-      ["pi-agent-ontology-session-1", "pi-agent-candidate-session-1"],
-    );
+    assert.deepEqual(sessionsEnvelope.result.sessions, []);
   } finally {
     await db.close();
     await rm(libraryRoot, { recursive: true, force: true });
@@ -2976,7 +3091,7 @@ test("linked candidate install rejects stale Goal origin before changing Library
     const response = await handleRuntimeRoute({
       db,
       libraryRoot,
-      libraryImportLlmProvider: browserSkillImportProvider,
+      libraryImportLlmProvider: runtimeLlmProvider(browserSkillImportProvider),
     } as any, new Request(`http://local/api/v2/library/import-drafts/${draft.draftId}/install`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -3017,7 +3132,7 @@ test("linked candidate install stream emits a stale error before reconcile", asy
     const response = await handleRuntimeRoute({
       db,
       libraryRoot,
-      libraryImportLlmProvider: browserSkillImportProvider,
+      libraryImportLlmProvider: runtimeLlmProvider(browserSkillImportProvider),
     } as any, new Request(`http://local/api/v2/library/import-drafts/${draft.draftId}/install/stream`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -3046,7 +3161,7 @@ test("POST /api/v2/library/import-drafts/:draftId/approve approves and writes sy
 
   try {
     await writeRequiredPurposeSkills(libraryRoot);
-    const context = { db, libraryRoot, libraryImportLlmProvider: browserSkillImportProvider } as any;
+    const context = { db, libraryRoot, libraryImportLlmProvider: runtimeLlmProvider(browserSkillImportProvider) } as any;
     const draftResponse = await handleRuntimeRoute(context, new Request("http://local/api/v2/library/import-drafts", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -3122,14 +3237,14 @@ test("approving an invalid or missing library import draft fails clearly", async
       () => asImportSource({ kind: "subversion", url: "https://example.com/project" }),
       /unsupported import source kind: subversion/,
     );
-    assert.deepEqual(
-      asImportSource({ type: "github", url: "https://github.com/acme/library" }),
-      { kind: "github", repoUrl: "https://github.com/acme/library" },
+    assert.throws(
+      () => asImportSource({ type: "github", url: "https://github.com/acme/library" }),
+      /source.kind is required/,
     );
-    assert.deepEqual(asImportSource({ kind: "github", url: "https://github.com/acme/library" }), {
-      kind: "github",
-      repoUrl: "https://github.com/acme/library",
-    });
+    assert.throws(
+      () => asImportSource({ kind: "github", url: "https://github.com/acme/library" }),
+      /source.repoUrl is required/,
+    );
 
     await upsertRuntimeResourcePg(db, {
       resourceType: "library_import_draft",

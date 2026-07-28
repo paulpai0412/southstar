@@ -42,6 +42,7 @@ requiredFields:
   - "uiScreenshotRefs"
   - "testResultRefs"
   - "evidenceTimestampRange"
+evidenceFields: []
 provenanceRequirements:
   - "Evidence must originate from the same run/session and target environment."
   - "URL, screenshots, command outputs, and test results must reference the same code revision or workspace state."

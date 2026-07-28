@@ -53,8 +53,7 @@ export type GoalSlicePlanV1 = {
 };
 
 export type CompositionStrategyV1 =
-  | { mode: "single-run"; sliceIds: string[]; rationale: string }
-  | { mode: "per-slice-runs"; sliceIds: string[]; rationale: string };
+  { mode: "single-run"; sliceIds: string[]; rationale: string };
 
 export type GoalDesignPackageV3 = {
   schemaVersion: "southstar.goal_design_package.v3";
@@ -200,11 +199,7 @@ export async function loadGoalDesignSkillPg(db: SouthstarDb): Promise<ResolvedGo
   }
   const skill = skills[0]!;
   if (!skill.headVersionId) throw new Error(`Goal Design skill missing version ref: ${skill.objectKey}`);
-  const body = typeof skill.state.body === "string"
-    ? skill.state.body
-    : typeof skill.state.instructions === "string"
-      ? skill.state.instructions
-      : "";
+  const body = typeof skill.state.body === "string" ? skill.state.body : "";
   if (body.trim().length === 0) throw new Error(`Goal Design skill missing body: ${skill.objectKey}`);
   return {
     objectKey: skill.objectKey,
@@ -470,7 +465,8 @@ function renderSliceDesignPrompt(input: DesignGoalSlicesWithLlmInput): string {
     "      mergeReason?: string",
     "    }]",
     "  },",
-    "  compositionStrategy: { mode: \"single-run\" | \"per-slice-runs\", sliceIds: string[], rationale: string }",
+    "  compositionStrategy: { mode: \"single-run\", sliceIds: string[], rationale: string }",
+    "The confirmed Goal Design currently produces one planner draft. Keep independent DAG tasks as parallel nodes inside that draft.",
     "}",
     `AllowedRequirementIds: ${JSON.stringify(allowedRequirementIds)}`,
     `AllowedValidationBindingIds: ${JSON.stringify(allowedBindingIds)}`,
@@ -599,7 +595,7 @@ function assertConfirmedSliceDesignInputs(input: DesignGoalSlicesWithLlmInput): 
             verificationIntent: [...criterion.verificationIntent],
             requiredAssurance: [...criterion.requiredAssurance],
           })),
-          ...(draftRequirement.semanticTags !== undefined ? { semanticTags: [...draftRequirement.semanticTags] } : {}),
+          semanticTags: [...draftRequirement.semanticTags],
           blocking: draftRequirement.blocking,
           source: draftRequirement.source,
           expectedArtifacts: draftRequirement.expectedOutcomeArtifacts.map((artifact) => ({ ...artifact })),
@@ -615,7 +611,7 @@ function assertConfirmedSliceDesignInputs(input: DesignGoalSlicesWithLlmInput): 
         verificationIntent: [...criterion.verificationIntent],
         requiredAssurance: [...criterion.requiredAssurance],
       })),
-      ...(requirement.semanticTags !== undefined ? { semanticTags: [...requirement.semanticTags] } : {}),
+      semanticTags: [...requirement.semanticTags],
       blocking: requirement.blocking,
       source: requirement.source,
       expectedArtifacts: requirement.expectedArtifacts.map((artifact) => ({ ...artifact })),
@@ -709,7 +705,7 @@ function parseSlice(value: unknown, index: number): GoalSliceV1 {
 function parseCompositionStrategy(object: Record<string, unknown>): CompositionStrategyV1 {
   exactKeys(object, ["mode", "sliceIds", "rationale"], "compositionStrategy");
   const mode = string(object.mode, "compositionStrategy.mode");
-  if (mode !== "single-run" && mode !== "per-slice-runs") {
+  if (mode !== "single-run") {
     throw new Error("compositionStrategy.mode is not supported");
   }
   return {

@@ -4,6 +4,7 @@ id: agent.government-digital-presales-consultant
 title: "政务数字化售前顾问"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"government-digital-presales-consultant","responsibility":"面向中国政务市场（ToG）的数字化项目售前专家，精通政策解读、方案设计、标书编写、POC 验证、合规要求（等保/密评/信创）及客户关系管理，帮助技术团队高效赢得政府信息化项目。","defaultAgentProfileRef":"generated.agent_profile.government-digital-presales-consultant","allowedAgentProfileRefs":["generated.agent_profile.government-digital-presales-consultant"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.government-digital-presales-consultant"
 importSourcePath: "specialized/government-digital-presales-consultant.md"

@@ -85,7 +85,7 @@ export function collectSelectedRefs(
   for (const task of composition.tasks) {
     selectedRefs.add(task.agentDefinitionRef);
     selectedRefs.add(task.agentProfileRef);
-    selectedRefs.add(task.evaluatorProfileRef);
+    if (task.evaluatorProfileRef) selectedRefs.add(task.evaluatorProfileRef);
     addRefs(selectedRefs, task.skillRefs);
     addRefs(selectedRefs, task.toolGrantRefs);
     addRefs(selectedRefs, task.mcpGrantRefs);

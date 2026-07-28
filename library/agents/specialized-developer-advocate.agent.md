@@ -4,6 +4,7 @@ id: agent.specialized-developer-advocate
 title: "开发者布道师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-developer-advocate","responsibility":"专业开发者关系专家，擅长构建开发者社区、创作技术内容、优化开发者体验（DX），通过真实的工程参与驱动平台采用。连接产品团队、工程团队与外部开发者。","defaultAgentProfileRef":"generated.agent_profile.specialized-developer-advocate","allowedAgentProfileRefs":["generated.agent_profile.specialized-developer-advocate"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-developer-advocate"
 importSourcePath: "specialized/specialized-developer-advocate.md"

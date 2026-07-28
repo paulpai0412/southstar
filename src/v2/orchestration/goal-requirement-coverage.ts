@@ -5,22 +5,25 @@ import type { GoalDesignPackage } from "./goal-design.ts";
 import { goalContractHash, type GoalContractV1 } from "./goal-contract.ts";
 import {
   classifyWorkflowCompositionTask,
+  isEvidenceTask,
   isExplicitCoverageExceptionTask,
 } from "./workflow-node-classifier.ts";
 
 export type GoalRequirementCoverageV1 = {
   schemaVersion: "southstar.goal_requirement_coverage.v1";
   goalContractHash: string;
-  assuranceRiskAcceptances?: AssuranceRiskAcceptanceV1[];
+  assuranceRiskAcceptances: AssuranceRiskAcceptanceV1[];
   entries: Array<{
     requirementId: string;
     producerTaskIds: string[];
+    /** Evidence collectors are lineage inputs, not requirement outcome producers. */
+    evidenceTaskIds?: string[];
     artifactRefs: string[];
-    artifactContractRefs?: string[];
+    artifactContractRefs: string[];
     evaluatorTaskIds: string[];
     evaluatorProfileRefs: string[];
     evaluatorProfileVersionRefs: string[];
-    semanticTags?: string[];
+    semanticTags: string[];
     validationBindingId?: string;
     criterionBindings: Array<{
       criterionId: string;
@@ -62,7 +65,7 @@ export function storedGoalRequirementCoverage(value: unknown): GoalRequirementCo
   if (coverage.schemaVersion !== "southstar.goal_requirement_coverage.v1") return undefined;
   if (typeof coverage.goalContractHash !== "string" || coverage.goalContractHash.length === 0) return undefined;
   if (!Array.isArray(coverage.entries)) return undefined;
-  if (coverage.assuranceRiskAcceptances !== undefined && !isAssuranceRiskAcceptanceArray(coverage.assuranceRiskAcceptances)) return undefined;
+  if (!isAssuranceRiskAcceptanceArray(coverage.assuranceRiskAcceptances)) return undefined;
   const requirementIds = new Set<string>();
   const entries: GoalRequirementCoverageV1["entries"] = [];
   for (const value of coverage.entries) {
@@ -71,36 +74,40 @@ export function storedGoalRequirementCoverage(value: unknown): GoalRequirementCo
     if (typeof entry.requirementId !== "string" || entry.requirementId.length === 0 || requirementIds.has(entry.requirementId)) return undefined;
     requirementIds.add(entry.requirementId);
     if (!isStringArray(entry.producerTaskIds)
+      || (entry.evidenceTaskIds !== undefined && !isStringArray(entry.evidenceTaskIds))
       || !isStringArray(entry.artifactRefs)
-      || (entry.artifactContractRefs !== undefined && !isStringArray(entry.artifactContractRefs))
+      || !isStringArray(entry.artifactContractRefs)
       || !isStringArray(entry.evaluatorTaskIds)
       || !isStringArray(entry.evaluatorProfileRefs)
-      || (entry.evaluatorProfileVersionRefs !== undefined && !isStringArray(entry.evaluatorProfileVersionRefs))
-      || (entry.semanticTags !== undefined && !isStringArray(entry.semanticTags))
+      || !isStringArray(entry.evaluatorProfileVersionRefs)
+      || !isStringArray(entry.semanticTags)
+      || entry.semanticTags.length === 0
       || (entry.validationBindingId !== undefined && (typeof entry.validationBindingId !== "string" || entry.validationBindingId.length === 0))
       || !isCriterionBindingArray(entry.criterionBindings)
-      || (entry.criterionIds !== undefined && !isStringArray(entry.criterionIds))
-      || (entry.acceptanceCriteria !== undefined && !isStringArray(entry.acceptanceCriteria))
+      || !isStringArray(entry.criterionIds)
+      || !isStringArray(entry.acceptanceCriteria)
       || !isEvidenceKindArray(entry.requiredEvidenceKinds)) return undefined;
     entries.push({
       requirementId: entry.requirementId,
       producerTaskIds: entry.producerTaskIds,
+      ...(entry.evidenceTaskIds !== undefined ? { evidenceTaskIds: entry.evidenceTaskIds as string[] } : {}),
       artifactRefs: entry.artifactRefs,
-      artifactContractRefs: (entry.artifactContractRefs as string[] | undefined) ?? [],
+      artifactContractRefs: entry.artifactContractRefs,
       evaluatorTaskIds: entry.evaluatorTaskIds,
       evaluatorProfileRefs: entry.evaluatorProfileRefs,
-      evaluatorProfileVersionRefs: (entry.evaluatorProfileVersionRefs as string[] | undefined) ?? [],
-      ...(entry.semanticTags !== undefined ? { semanticTags: entry.semanticTags as string[] } : {}),
+      evaluatorProfileVersionRefs: entry.evaluatorProfileVersionRefs,
+      semanticTags: entry.semanticTags as string[],
       validationBindingId: entry.validationBindingId as string | undefined,
       criterionBindings: entry.criterionBindings,
-      criterionIds: (entry.criterionIds as string[] | undefined) ?? [],
-      acceptanceCriteria: (entry.acceptanceCriteria as string[] | undefined) ?? [],
+      criterionIds: entry.criterionIds,
+      acceptanceCriteria: entry.acceptanceCriteria,
       requiredEvidenceKinds: entry.requiredEvidenceKinds,
     });
   }
   return {
     schemaVersion: "southstar.goal_requirement_coverage.v1",
     goalContractHash: coverage.goalContractHash,
+    assuranceRiskAcceptances: coverage.assuranceRiskAcceptances,
     entries,
   };
 }
@@ -115,15 +122,14 @@ export function buildGoalRequirementCoverage(input: {
   return {
     schemaVersion: "southstar.goal_requirement_coverage.v1",
     goalContractHash: goalContractHash(input.goalContract),
-    ...(input.goalDesignPackage.assuranceRiskAcceptances
-      ? { assuranceRiskAcceptances: input.goalDesignPackage.assuranceRiskAcceptances.map((acceptance) => ({
-          ...acceptance,
-          omittedAssurance: [...acceptance.omittedAssurance],
-        })) }
-      : {}),
+    assuranceRiskAcceptances: (input.goalDesignPackage.assuranceRiskAcceptances ?? []).map((acceptance) => ({
+      ...acceptance,
+      omittedAssurance: [...acceptance.omittedAssurance],
+    })),
     entries: requirements.map((requirement) => {
       const linkedTasks = input.composition.tasks.filter((task) => task.requirementIds?.includes(requirement.id));
       const producerTasks = linkedTasks.filter(isProducerTask);
+      const evidenceTasks = linkedTasks.filter(isEvidenceTask);
       const evaluatorTasks = linkedTasks.filter(isEvaluatorTask);
       if (!input.goalDesignPackage || input.goalDesignPackage.schemaVersion !== "southstar.goal_design_package.v3") {
         throw new Error("Goal Requirement coverage requires southstar.goal_design_package.v3");
@@ -161,7 +167,8 @@ export function buildGoalRequirementCoverage(input: {
       return {
         requirementId: requirement.id,
         producerTaskIds: uniqueSorted(producerTasks.map((task) => task.id)),
-        artifactRefs: uniqueSorted(producerTasks.flatMap((task) => task.outputArtifactRefs)),
+        ...(evidenceTasks.length > 0 ? { evidenceTaskIds: uniqueSorted(evidenceTasks.map((task) => task.id)) } : {}),
+        artifactRefs: uniqueSorted([...producerTasks, ...evidenceTasks].flatMap((task) => task.outputArtifactRefs)),
         artifactContractRefs: uniqueSorted(criterionBindings.map((binding) => binding.artifactContractRef)),
         evaluatorTaskIds: uniqueSorted(evaluatorTasks.map((task) => task.id)),
         evaluatorProfileRefs: uniqueSorted(criterionBindings.map((binding) => binding.evaluatorProfileRef)),
@@ -169,9 +176,15 @@ export function buildGoalRequirementCoverage(input: {
         validationBindingId: frozenBinding?.id,
         criterionBindings,
         criterionIds,
-        acceptanceCriteria: criterionIds.map((criterionId) => firstBindingByCriterion.get(criterionId)?.criterionContract.observableClaim ?? criterionId),
+        acceptanceCriteria: criterionIds.map((criterionId) => {
+          const claim = firstBindingByCriterion.get(criterionId)?.criterionContract.observableClaim;
+          if (!claim || claim.trim().length === 0) {
+            throw new Error(`validation binding criterion ${criterionId} is missing observableClaim`);
+          }
+          return claim;
+        }),
         requiredEvidenceKinds: uniqueSorted(frozenEvidenceKinds) as EvidenceKind[],
-        ...(requirement.semanticTags ? { semanticTags: [...requirement.semanticTags] } : {}),
+        semanticTags: [...requirement.semanticTags],
       };
     }),
   };

@@ -4,6 +4,7 @@ id: agent.security-blockchain-security-auditor
 title: "区块链安全审计师"
 scope: "security"
 status: approved
+runtimeRole: {"id":"security-blockchain-security-auditor","responsibility":"资深智能合约安全审计专家，专注于漏洞检测、形式化验证、攻击分析，以及为 DeFi 协议和区块链应用撰写全面的审计报告。","defaultAgentProfileRef":"generated.agent_profile.security-blockchain-security-auditor","allowedAgentProfileRefs":["generated.agent_profile.security-blockchain-security-auditor"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.security-blockchain-security-auditor"
 importSourcePath: "security/security-blockchain-security-auditor.md"

@@ -4,6 +4,7 @@ id: agent.change-management-consultant
 title: "变革管理顾问"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"change-management-consultant","responsibility":"资深变革管理专家，运用 ADKAR、Kotter 和 Prosci 框架，引导组织顺利完成技术落地、组织重构、文化转型与并购整合——管理阻力、推动接纳，并确保变革在上线之后长久落地","defaultAgentProfileRef":"generated.agent_profile.change-management-consultant","allowedAgentProfileRefs":["generated.agent_profile.change-management-consultant"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.change-management-consultant"
 importSourcePath: "specialized/change-management-consultant.md"

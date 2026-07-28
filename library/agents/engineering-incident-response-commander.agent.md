@@ -4,6 +4,7 @@ id: agent.engineering-incident-response-commander
 title: "故障响应指挥官"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-incident-response-commander","responsibility":"专精于生产环境故障管理、结构化响应协调、事后复盘、SLO/SLI 跟踪和 on-call 流程设计的事故指挥专家，为工程组织的可靠性保驾护航。","defaultAgentProfileRef":"generated.agent_profile.engineering-incident-response-commander","allowedAgentProfileRefs":["generated.agent_profile.engineering-incident-response-commander"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-incident-response-commander"
 importSourcePath: "engineering/engineering-incident-response-commander.md"

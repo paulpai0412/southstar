@@ -99,7 +99,6 @@ async function seedRun(db: SouthstarDb, runId: string, taskId: string): Promise<
         supportsProgress: true,
       }],
       evaluators: [],
-      memoryPolicy: { retrievalLimit: 0, writeRequiresApproval: true },
       vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
       mcpServers: [],
       mcpGrants: [],

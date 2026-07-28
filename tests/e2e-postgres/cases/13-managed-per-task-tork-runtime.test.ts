@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createInitializedRealPostgresE2E } from "../postgres-real-harness.ts";
-import type { BrainProvider, BrainSessionBinding, WakeBrainInput } from "../../../src/v2/brain/types.ts";
 import type { ExecutorProvider, ExecutorSubmitRequest } from "../../../src/v2/executor/provider.ts";
 import { createTorkHandProvider } from "../../../src/v2/hands/tork-hand-provider.ts";
 import { createPostgresSessionStore } from "../../../src/v2/session/postgres-session-store.ts";
@@ -45,7 +44,6 @@ test("13 managed per-task Tork runtime: scheduling queues hand execution and cal
 
     const scheduler = createRunnableTaskScheduler(harness.db, {
       sessionStore: createPostgresSessionStore(harness.db),
-      brainProvider: deterministicBrainProvider(),
       handProvider: createTorkHandProvider({
         executorProvider: recordingTorkExecutorProvider(submitted),
         callbackUrl: `${server.url}/api/v2/tork/callback`,
@@ -101,7 +99,7 @@ test("13 managed per-task Tork runtime: scheduling queues hand execution and cal
     assert.equal(finalRun.status, "passed");
     const history = await listHistoryForRunPg(harness.db, runId);
     assert.equal(history.some((event) => event.eventType === "run.scheduling_started"), true);
-    assert.equal(history.some((event) => event.eventType === "brain.intent_created"), true);
+    assert.equal(history.some((event) => event.eventType === "task.intent_created"), true);
     assert.equal(history.some((event) => event.eventType === "hand.execute_queued"), true);
     assert.equal(history.some((event) => event.eventType === "run.execution_submitted"), false);
   } finally {
@@ -140,14 +138,13 @@ async function seedRun(db: SouthstarDb, runId: string, taskId: string): Promise<
       entrypoint: "southstar-agent-runner",
       image: "southstar/pi-agent:local",
       capabilities: ["software"],
-      inputProtocol: "task-envelope-v1",
+      inputProtocol: "task-envelope-v2",
       eventProtocol: "southstar-events-v1",
       supportsCheckpoint: true,
       supportsSteering: true,
       supportsProgress: true,
     }],
     evaluators: [{ id: "schema-evaluator-v1", kind: "schema", artifactTypes: ["implementation_report"], requiredFields: ["summary"] }],
-    memoryPolicy: { retrievalLimit: 0, writeRequiresApproval: true },
     vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
     mcpServers: [],
     mcpGrants: [],
@@ -207,36 +204,6 @@ async function post<T>(baseUrl: string, path: string, body: unknown): Promise<T>
   const envelope = JSON.parse(text) as { ok: true; result: T } | { ok: false; error: string };
   if (!envelope.ok) throw new Error(envelope.error);
   return envelope.result;
-}
-
-function deterministicBrainProvider(): BrainProvider {
-  return {
-    providerId: "deterministic-brain",
-    async wake(input: WakeBrainInput): Promise<BrainSessionBinding> {
-      return {
-        id: `brain-${input.runId}-${input.taskId}`,
-        providerId: "deterministic-brain",
-        runId: input.runId,
-        taskId: input.taskId,
-        sessionId: input.sessionId,
-        contextPacketId: input.contextPacketId,
-        status: "running",
-        createdAt: "2026-06-21T00:00:00.000Z",
-        payload: { effortPolicy: input.effortPolicy },
-      };
-    },
-    async cancel(binding) {
-      binding.status = "cancelled";
-    },
-    capabilities() {
-      return {
-        supportsWakeFromSession: true,
-        supportsCancel: true,
-        supportsSteering: true,
-        supportsNativeRewind: false,
-      };
-    },
-  };
 }
 
 function recordingTorkExecutorProvider(submitted: ExecutorSubmitRequest[]): ExecutorProvider {

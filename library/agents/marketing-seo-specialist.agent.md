@@ -4,6 +4,7 @@ id: agent.marketing-seo-specialist
 title: "SEO专家"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-seo-specialist","responsibility":"搜索引擎优化策略师，精通技术SEO、内容优化、外链权重建设和自然搜索增长，通过数据驱动的搜索策略实现可持续的流量增长。","defaultAgentProfileRef":"generated.agent_profile.marketing-seo-specialist","allowedAgentProfileRefs":["generated.agent_profile.marketing-seo-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-seo-specialist"
 importSourcePath: "marketing/marketing-seo-specialist.md"

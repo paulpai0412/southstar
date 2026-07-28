@@ -129,9 +129,10 @@ async function fetchGraphObject(objectKey: string): Promise<{ object?: { objectK
 }
 
 function renderAgentDefinitionAsAgentsMd(state: Record<string, unknown> | undefined, fallbackTitle: string): string {
-  const title = stringValue(state?.title) ?? stringValue(state?.name) ?? fallbackTitle;
+  const title = stringValue(state?.title) ?? stringValue(state?.name);
   const body = stringValue(state?.body) ?? stringValue(state?.content) ?? stringValue(state?.markdown);
-  return [`# ${title}`, "", body ?? `Agent definition ${fallbackTitle}.`, ""].join("\n");
+  if (!title || !body) throw new Error(`Agent definition ${fallbackTitle} is missing canonical title/body`);
+  return [`# ${title}`, "", body, ""].join("\n");
 }
 
 async function writeGraphLibraryResource(resourcePath: string, content: string): Promise<WorkflowResource> {

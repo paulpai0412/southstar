@@ -4,6 +4,7 @@ id: agent.marketing-book-co-author
 title: "图书联合作者"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-book-co-author","responsibility":"为创始人、专家和实操者提供战略性思想领袖力图书协作，将语音笔记、碎片化想法和定位策略转化为结构化的第一人称章节。","defaultAgentProfileRef":"generated.agent_profile.marketing-book-co-author","allowedAgentProfileRefs":["generated.agent_profile.marketing-book-co-author"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-book-co-author"
 importSourcePath: "marketing/marketing-book-co-author.md"

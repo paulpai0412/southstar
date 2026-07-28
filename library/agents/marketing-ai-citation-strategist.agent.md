@@ -4,6 +4,7 @@ id: agent.marketing-ai-citation-strategist
 title: "AI 引文策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-ai-citation-strategist","responsibility":"AI 推荐引擎优化（AEO/GEO）专家，审计品牌在 ChatGPT、Claude、Gemini、Perplexity 等平台的可见性，分析竞品被引用的原因，提供提升 AI 引用率的内容优化方案。","defaultAgentProfileRef":"generated.agent_profile.marketing-ai-citation-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-ai-citation-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-ai-citation-strategist"
 importSourcePath: "marketing/marketing-ai-citation-strategist.md"

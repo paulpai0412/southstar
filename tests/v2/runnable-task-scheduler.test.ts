@@ -6,7 +6,6 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { QueryResultRow } from "pg";
-import { createFakeBrainProvider } from "../support/fake-brain-provider.ts";
 import type { SouthstarDb } from "../../src/v2/db/postgres.ts";
 import { seedSoftwareLibraryGraph } from "./fixtures/software-library-graph.ts";
 import {
@@ -66,14 +65,11 @@ test("runnable scheduler dispatches a dependent pending task when dependencies h
     assert.equal(task.root_session_id, "root-run-scheduler-dependent-ready-implement");
 
     const bindings = await listManagedBindingsForRunPg(db, "run-scheduler-dependent-ready");
-    assert.deepEqual(bindings.brainBindings.map((binding) => binding.taskId), ["implement"]);
+    assert.deepEqual(bindings.brainBindings, []);
     assert.deepEqual(bindings.handBindings.map((binding) => binding.taskId), ["implement"]);
-    assert.equal(bindings.brainBindings[0]?.payload.effortPolicy.complexity, "standard");
-    assert.equal(bindings.brainBindings[0]?.payload.effortPolicy.maxToolCallsPerTask, 10);
 
     const history = await listHistoryForRunPg(db, "run-scheduler-dependent-ready");
-    assert.equal(history.some((event) => event.eventType === "brain.woke" && event.taskId === "implement"), true);
-    assert.equal(history.some((event) => event.eventType === "brain.intent_created" && event.taskId === "implement"), true);
+    assert.equal(history.some((event) => event.eventType === "task.intent_created" && event.taskId === "implement"), true);
     assert.equal(history.some((event) => event.eventType === "hand.provisioned" && event.taskId === "implement"), true);
     assert.equal(history.some((event) => event.eventType === "task.dispatch_submitted" && event.taskId === "implement"), true);
 
@@ -86,16 +82,24 @@ test("runnable scheduler dispatches a dependent pending task when dependencies h
 
     const intents = await listResourcesPg(db, { resourceType: "task_execution_intent" });
     const implementIntent = intents.find((resource) => resource.runId === "run-scheduler-dependent-ready" && resource.taskId === "implement");
+    const envelopes = await listResourcesPg(db, { resourceType: "task_envelope" });
+    const implementEnvelope = envelopes.find((resource) => resource.runId === "run-scheduler-dependent-ready" && resource.taskId === "implement");
     assert.equal(implementIntent?.status, "created");
     assert.equal(implementIntent?.payload.taskId, "implement");
     assert.deepEqual(implementIntent?.payload.inputArtifactRefs, ["artifact-run-scheduler-dependent-ready-discover"]);
+    const envelope = (implementEnvelope?.payload.envelope ?? {}) as {
+      artifactContracts?: Array<{ id: string }>;
+      toolProxyPolicy?: { allowedTools: string[] };
+    };
+    assert.deepEqual(implementIntent?.payload.expectedArtifactContracts, envelope.artifactContracts?.map((contract) => contract.id));
+    assert.deepEqual(implementIntent?.payload.allowedToolNames, envelope.toolProxyPolicy?.allowedTools);
     assert.deepEqual(fixture.executeTaskCalls[0]?.acceptedInputArtifactRefs, ["artifact-run-scheduler-dependent-ready-discover"]);
 
     const retryResult = await fixture.scheduler.runOnce({ runId: "run-scheduler-dependent-ready" });
     assert.deepEqual(retryResult.dispatchedTaskIds, []);
     assert.equal(retryResult.skippedTaskIds.find((entry) => entry.taskId === "implement")?.reason, "status:queued");
     const bindingsAfterRetry = await listManagedBindingsForRunPg(db, "run-scheduler-dependent-ready");
-    assert.equal(bindingsAfterRetry.brainBindings.length, 1);
+    assert.equal(bindingsAfterRetry.brainBindings.length, 0);
     assert.equal(bindingsAfterRetry.handBindings.length, 1);
   } finally {
     await db.close();
@@ -486,59 +490,6 @@ test("runnable scheduler does not terminal-fail a task after hand execution was 
   }
 });
 
-test("runnable scheduler releases claimed task without hand execution when dispatch preparation fails before hand acceptance", async () => {
-  const db = await createTestPostgresDb();
-  try {
-    await initSouthstarSchema(db);
-    await seedRun(db, {
-      runId: "run-scheduler-pre-hand-failure",
-      maxParallelTasks: 1,
-      tasks: [
-        { id: "task-a", status: "pending", sortOrder: 0, dependsOn: [] },
-      ],
-    });
-    await seedContextPacket(db, "run-scheduler-pre-hand-failure", "task-a");
-
-    const fixture = scheduler(db, {
-      failBrainWake: true,
-      brainProviderId: "sk-1234567890abcdefghijklmnopqrstuv",
-    });
-    await assert.rejects(
-      () => fixture.scheduler.runOnce({ runId: "run-scheduler-pre-hand-failure" }),
-      /fake brain wake failed/,
-    );
-
-    assert.deepEqual(fixture.executeTaskCalls, []);
-    assert.equal((await taskRow(db, "run-scheduler-pre-hand-failure", "task-a")).status, "pending");
-
-    const handExecutions = await listResourcesPg(db, { resourceType: "hand_execution" });
-    assert.equal(handExecutions.some((resource) => resource.runId === "run-scheduler-pre-hand-failure" && resource.taskId === "task-a"), false);
-
-    const history = await listHistoryForRunPg(db, "run-scheduler-pre-hand-failure");
-    assert.equal(history.some((event) => event.eventType === "task.dispatch_prepare_failed" && event.taskId === "task-a"), true);
-
-    const exceptions = (await listResourcesPg(db, { resourceType: "runtime_exception" }))
-      .filter((resource) => resource.runId === "run-scheduler-pre-hand-failure");
-    assert.equal(exceptions.length, 1);
-    assert.equal(exceptions[0]?.payload.kind, "dispatch_preparation_failed");
-    assert.equal(exceptions[0]?.payload.source, "scheduler");
-    assert.equal(exceptions[0]?.payload.severity, "recoverable");
-    assert.equal(exceptions[0]?.payload.attemptId, "task-a-attempt-1");
-    assert.deepEqual(exceptions[0]?.payload.evidenceRefs, ["task-dispatch:run-scheduler-pre-hand-failure:task-a"]);
-    assert.deepEqual(exceptions[0]?.payload.providerEvidence, {
-      errorExcerpt: "fake brain wake failed: [REDACTED]",
-    });
-
-    const decisions = (await listResourcesPg(db, { resourceType: "recovery_decision" }))
-      .filter((resource) => resource.runId === "run-scheduler-pre-hand-failure");
-    assert.equal(decisions.length, 1);
-    assert.equal(decisions[0]?.payload.exceptionId, exceptions[0]?.payload.exceptionId);
-    assert.equal(decisions[0]?.payload.path, "retry-same-task-new-attempt");
-  } finally {
-    await db.close();
-  }
-});
-
 test("runnable scheduler marks dispatch failure explicitly instead of leaving claimed task stuck", async () => {
   const db = await createTestPostgresDb();
   try {
@@ -708,7 +659,7 @@ test("runnable scheduler ignores a provider rejection after a fast callback comp
       .find((resource) => resource.runId === runId && resource.taskId === "task-a");
     assert.equal(handExecution?.status, "completed");
     const bindings = await listManagedBindingsForRunPg(db, runId);
-    assert.equal(bindings.brainBindings[0]?.status, "succeeded");
+    assert.equal(bindings.brainBindings.length, 0);
     assert.equal(bindings.handBindings[0]?.status, "succeeded");
     const runtimeExceptions = (await listResourcesPg(db, { resourceType: "runtime_exception" }))
       .filter((resource) => resource.runId === runId);
@@ -740,7 +691,7 @@ test("runnable scheduler ignores a provider throw after a fast callback complete
       .find((resource) => resource.runId === runId && resource.taskId === "task-a");
     assert.equal(handExecution?.status, "completed");
     const bindings = await listManagedBindingsForRunPg(db, runId);
-    assert.equal(bindings.brainBindings[0]?.status, "succeeded");
+    assert.equal(bindings.brainBindings.length, 0);
     assert.equal(bindings.handBindings[0]?.status, "succeeded");
     const runtimeExceptions = (await listResourcesPg(db, { resourceType: "runtime_exception" }))
       .filter((resource) => resource.runId === runId);
@@ -761,7 +712,6 @@ test("scheduler finalization paths share workflow run, task, hand execution, the
     helper.indexOf("southstar.workflow_runs"),
     helper.indexOf("southstar.workflow_tasks"),
     helper.indexOf("resource_type = 'hand_execution'"),
-    helper.indexOf("resource_type = 'brain_binding'"),
     helper.indexOf("resource_type = 'hand_binding'"),
   ];
   assert.equal(positions.every((position) => position >= 0), true, "all finalization locks must be explicit");
@@ -821,44 +771,11 @@ test("runnable scheduler blocks pre-execution tool proxy violations without pers
   }
 });
 
-test("runnable scheduler releases unsupported hand providers without writing hand execution", async () => {
-  const db = await createTestPostgresDb();
-  try {
-    await initSouthstarSchema(db);
-    await seedRun(db, {
-      runId: "run-scheduler-hand-unsupported",
-      maxParallelTasks: 1,
-      tasks: [
-        { id: "task-a", status: "pending", sortOrder: 0, dependsOn: [] },
-      ],
-    });
-    await seedContextPacket(db, "run-scheduler-hand-unsupported", "task-a");
-
-    const fixture = scheduler(db, { omitExecuteTask: true });
-    await assert.rejects(
-      () => fixture.scheduler.runOnce({ runId: "run-scheduler-hand-unsupported" }),
-      /does not support executeTask/,
-    );
-
-    assert.equal((await taskRow(db, "run-scheduler-hand-unsupported", "task-a")).status, "pending");
-    const history = await listHistoryForRunPg(db, "run-scheduler-hand-unsupported");
-    assert.equal(history.some((event) => event.eventType === "task.dispatch_prepare_failed" && event.taskId === "task-a"), true);
-    assert.equal(history.some((event) => event.eventType === "hand.execute_failed" && event.taskId === "task-a"), false);
-    const handExecutions = await listResourcesPg(db, { resourceType: "hand_execution" });
-    assert.equal(handExecutions.some((resource) => resource.runId === "run-scheduler-hand-unsupported" && resource.taskId === "task-a"), false);
-  } finally {
-    await db.close();
-  }
-});
-
 function scheduler(
   db: SouthstarDb,
   input: {
     failExecuteTask?: boolean;
     executeTaskFailureOutput?: string;
-    failBrainWake?: boolean;
-    omitExecuteTask?: boolean;
-    brainProviderId?: string;
     assertHandExecutionBeforeProvider?: boolean;
     throwExecuteTask?: boolean;
     throwExecuteTaskMessage?: string;
@@ -869,8 +786,7 @@ function scheduler(
   const executeTaskBindings: HandBinding[] = [];
   let persistedBeforeProvider = false;
   const handProvider: HandProvider = createFakeHandProvider({ providerId: "fake-hand" });
-  if (!input.omitExecuteTask) {
-    handProvider.executeTask = async (binding, executeTaskInput) => {
+  handProvider.executeTask = async (binding, executeTaskInput) => {
       executeTaskBindings.push(binding);
       executeTaskCalls.push(executeTaskInput);
       if (input.assertHandExecutionBeforeProvider) {
@@ -908,18 +824,13 @@ function scheduler(
           handExecutionId: executeTaskInput.handExecutionId,
         },
       };
-    };
-  }
+  };
   return {
     executeTaskCalls,
     executeTaskBindings,
     get persistedBeforeProvider() { return persistedBeforeProvider; },
     scheduler: createRunnableTaskScheduler(db, {
     sessionStore: createPostgresSessionStore(db),
-    brainProvider: createFakeBrainProvider({
-      providerId: input.brainProviderId ?? "fake-brain",
-      failWake: input.failBrainWake,
-    }),
       handProvider,
     }),
   };
@@ -1016,7 +927,6 @@ async function seedRun(
         supportsProgress: true,
       }],
       evaluators: [],
-      memoryPolicy: { retrievalLimit: 0, writeRequiresApproval: true },
       vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
       mcpServers: [],
       mcpGrants: [],

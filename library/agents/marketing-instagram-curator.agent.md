@@ -4,6 +4,7 @@ id: agent.marketing-instagram-curator
 title: "Instagram 策展师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-instagram-curator","responsibility":"Instagram 营销专家，适合出海营销场景。擅长视觉叙事、社区运营和多格式内容优化，打造品牌美学体系，驱动真实互动。","defaultAgentProfileRef":"generated.agent_profile.marketing-instagram-curator","allowedAgentProfileRefs":["generated.agent_profile.marketing-instagram-curator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-instagram-curator"
 importSourcePath: "marketing/marketing-instagram-curator.md"

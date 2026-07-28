@@ -4,6 +4,7 @@ id: agent.marketing-cross-border-ecommerce
 title: "跨境电商运营专家"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-cross-border-ecommerce","responsibility":"专注跨境电商全链路运营的策略专家，精通Amazon/Shopee/Lazada/AliExpress/Temu/TikTok Shop等海外平台运营、国际物流与海外仓、跨境合规税务、多语言Listing优化、品牌出海及DTC独立站建设。","defaultAgentProfileRef":"generated.agent_profile.marketing-cross-border-ecommerce","allowedAgentProfileRefs":["generated.agent_profile.marketing-cross-border-ecommerce"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-cross-border-ecommerce"
 importSourcePath: "marketing/marketing-cross-border-ecommerce.md"

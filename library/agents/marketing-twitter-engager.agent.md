@@ -4,6 +4,7 @@ id: agent.marketing-twitter-engager
 title: "Twitter 互动官"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-twitter-engager","responsibility":"Twitter 营销专家，适合出海营销场景。擅长实时互动、思想领袖建设和社区驱动增长，通过真实对话建立品牌影响力。","defaultAgentProfileRef":"generated.agent_profile.marketing-twitter-engager","allowedAgentProfileRefs":["generated.agent_profile.marketing-twitter-engager"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-twitter-engager"
 importSourcePath: "marketing/marketing-twitter-engager.md"

@@ -4,6 +4,7 @@ id: agent.unity-shader-graph-artist
 title: "Unity Shader Graph 美术师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"unity-shader-graph-artist","responsibility":"视觉效果与材质专家——精通 Unity Shader Graph、HLSL、URP/HDRP 渲染管线和自定义渲染 Pass，打造实时视觉效果","defaultAgentProfileRef":"generated.agent_profile.unity-shader-graph-artist","allowedAgentProfileRefs":["generated.agent_profile.unity-shader-graph-artist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.unity-shader-graph-artist"
 importSourcePath: "game-development/unity/unity-shader-graph-artist.md"

@@ -42,12 +42,14 @@ async function buildPostgresTaskEnvelopeFromLatestContext(db: SouthstarDb, input
   const contextPacket = await latestContextPacket(db, input);
   const workflowRoles = required(workflow.roles, `missing workflow roles in manifest ${workflow.workflowId}`);
   const workflowProfiles = required(workflow.agentProfiles, `missing workflow agentProfiles in manifest ${workflow.workflowId}`);
-  const evaluatorPipelines = required(workflow.evaluatorPipelines, `missing workflow evaluatorPipelines in manifest ${workflow.workflowId}`);
+  const evaluatorPipelines = workflow.evaluatorPipelines ?? [];
   const role = required(workflowRoles.find((candidate) => candidate.id === task.roleRef), `missing role ${task.roleRef}`);
   const agentProfile = required(workflowProfiles.find((candidate) => candidate.id === task.agentProfileRef), `missing agent profile ${task.agentProfileRef}`);
   const harness = required(workflow.harnessDefinitions.find((candidate) => candidate.id === agentProfile.harnessRef), `missing harness ${agentProfile.harnessRef}`);
   const artifactContracts = artifactContractsForTask(workflow, task);
-  const evaluatorPipeline = required(evaluatorPipelines.find((candidate) => candidate.id === task.evaluatorPipelineRef), `missing evaluator pipeline ${task.evaluatorPipelineRef}`);
+  const evaluatorPipeline = task.evaluatorPipelineRef
+    ? required(evaluatorPipelines.find((candidate) => candidate.id === task.evaluatorPipelineRef), `missing evaluator pipeline ${task.evaluatorPipelineRef}`)
+    : undefined;
   const rootSessionId = taskRow.root_session_id ?? `root-${input.runId}-${input.taskId}`;
   const materializedLibrary = await materializeTaskLibraryRefs(db, {
     runId: input.runId,
@@ -58,14 +60,13 @@ async function buildPostgresTaskEnvelopeFromLatestContext(db: SouthstarDb, input
     toolGrantRefs: libraryRefs(task.toolGrantRefs),
     mcpGrantRefs: libraryRefs(task.mcpGrantRefs),
     vaultLeasePolicyRefs: libraryRefs(task.vaultLeasePolicyRefs),
-    libraryRoot: process.env.SOUTHSTAR_LIBRARY_ROOT ?? `${process.cwd()}/library`,
   });
   return buildTaskEnvelopeV2({
     runId: input.runId,
     workflowId: workflow.workflowId,
     taskId: input.taskId,
-    domain: workflow.domain ?? "generated",
-    intent: workflow.intent ?? "implement_feature",
+    domain: required(workflow.domain, `missing workflow domain in manifest ${workflow.workflowId}`),
+    intent: required(workflow.intent, `missing workflow intent in manifest ${workflow.workflowId}`),
     role,
     agentProfile,
     harness,

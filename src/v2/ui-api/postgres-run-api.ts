@@ -23,7 +23,6 @@ import {
   goalContractHash,
   requirementSpecFromGoalContract,
   storedGoalContract,
-  type GoalContractInterpreter,
   type GoalContractVocabularyGapV1,
   type GoalContractV1,
 } from "../orchestration/goal-contract.ts";
@@ -38,6 +37,7 @@ import {
   validateGoalRequirementDraft,
   type GoalRequirementDraftV1,
 } from "../orchestration/goal-requirement-draft.ts";
+import { transitionGoalDesignPhaseTx } from "../orchestration/goal-design-draft-service.ts";
 import { captureRunLibrarySnapshotPg } from "../orchestration/run-library-snapshot.ts";
 import {
   appendHistoryEventPg,
@@ -111,6 +111,11 @@ export type PostgresPlannerDraftResult = {
   goalDesignPackage?: GoalDesignPackage;
   blockers: string[];
   validationIssues: PlannerDraftValidationIssue[];
+  validationFailure?: {
+    code: string;
+    message: string;
+    failedAt: string;
+  };
   taskSummaries: PlannerDraftTaskSummary[];
   vocabularyGaps?: GoalContractVocabularyGapV1[];
   libraryImportDraftId?: string;
@@ -147,6 +152,10 @@ export type PostgresPlannerDraftOrchestrationView = Omit<PostgresPlannerDraftRes
   orchestrationSnapshot?: unknown;
   plannerTrace?: unknown;
   repairAttempts?: unknown;
+  compositionDraftId?: string;
+  compositionStatus?: string;
+  compositionValidationIssues?: PlannerDraftValidationIssue[];
+  compositionTaskSummaries?: PlannerDraftTaskSummary[];
 };
 
 export type PostgresRunResult = {
@@ -180,7 +189,6 @@ export type PlannerDraftRequestContract = {
   orchestrationMode?: "llm-constrained";
   composerMode?: WorkflowComposerMode;
   cwd?: string;
-  compositionPlan?: WorkflowCompositionPlan;
   libraryHints?: PlannerDraftLibraryHints;
 };
 
@@ -200,18 +208,16 @@ export type PlannerDraftProgressListener = (event: PlannerDraftProgressEvent) =>
 export type PlannerDraftPersistence = (resource: Parameters<typeof upsertRuntimeResourcePg>[1]) => Promise<void>;
 
 export type CreatePostgresPlannerDraftInput = PlannerDraftRequestContract & {
-  goalInterpreter: GoalContractInterpreter;
+  goalContract: GoalContractV1;
   goalDesignPackage: GoalDesignPackage;
   composer?: WorkflowComposer;
   onProgress?: PlannerDraftProgressListener;
-  onGoalContractDelta?: (text: string) => void;
   onLlmDelta?: (text: string) => void;
   persistDraft?: PlannerDraftPersistence;
   runtimeBindingCapabilities?: RuntimeBindingCapabilities;
 };
 
 type InterpretedPlannerDraftInput = CreatePostgresPlannerDraftInput & {
-  goalContract: GoalContractV1;
   goalContractHash: string;
 };
 
@@ -234,36 +240,25 @@ export async function createPostgresPlannerDraft(db: SouthstarDb, input: CreateP
     goalRequirementDraftHash: sourcePlannerRequest.goalRequirementDraftHash ?? packageValue.requirementDraftHash,
   };
   input.onProgress?.({ stage: "request.normalized", message: "Planner draft request normalized." });
-  const libraryVocabulary = await loadGoalContractLibraryVocabularyPg(db);
-  const goalContract = await input.goalInterpreter.interpret({
-    goalPrompt: plannerRequest.goalPrompt,
-    cwd: plannerRequest.cwd ?? process.cwd(),
-    libraryVocabulary,
-    onDelta: input.onGoalContractDelta,
-  });
+  const goalContract = input.goalContract;
   const contractHash = goalContractHash(goalContract);
-  input.onProgress?.({ stage: "goal_contract.interpreted", message: "Goal Contract interpreted." });
+  input.onProgress?.({ stage: "goal_contract.confirmed", message: "Confirmed Goal Contract loaded." });
   if (packageValue.goalContractHash !== contractHash) {
     throw new CanonicalDiagnosticError(
       CANONICAL_DIAGNOSTIC_CODES.goalDesignPackageInvalid,
-      "Goal Design package does not match the interpreted Goal Contract",
+      "Goal Design package does not match the confirmed Goal Contract",
     );
   }
   const draftInput: InterpretedPlannerDraftInput = {
     ...plannerRequest,
-    goalInterpreter: input.goalInterpreter,
-    goalDesignPackage: packageValue,
     goalContract,
+    goalDesignPackage: packageValue,
     goalContractHash: contractHash,
     composer: input.composer,
     onProgress: input.onProgress,
-    onGoalContractDelta: input.onGoalContractDelta,
     onLlmDelta: input.onLlmDelta,
     persistDraft,
   };
-  if (plannerRequest.compositionPlan) {
-    return createPlannerDraftFromComposition(db, draftInput, plannerRequest.compositionPlan);
-  }
   return createLibraryConstrainedPlannerDraft(db, draftInput);
 }
 
@@ -300,7 +295,7 @@ async function assertGoalRequirementSourceLineage(
   }
   if (
     source.status === "stale"
-    || !["validation_ready", "slice_review", "ready_to_compose", "composing", "dag_validated"].includes(sourcePhase ?? "")
+    || !["validation_ready", "slice_review", "ready_to_compose", "composing", "dag_composed", "dag_validated"].includes(sourcePhase ?? "")
     || sourceDraftIssues.length > 0
     || !sourceDraftHash
     || sourceDraftHash !== sourceDraft?.draftHash
@@ -436,7 +431,7 @@ export async function validatePostgresPlannerDraft(
     };
   }
   const workflow = asWorkflowManifest(payload.workflow);
-  const canonicalPayload = { ...payload, goalContract: contract, goalContractHash: contractHash };
+  const canonicalPayload: Record<string, unknown> = { ...payload, goalContract: contract, goalContractHash: contractHash };
   const workflowId = stringValue(summary.workflowId) ?? workflow.workflowId ?? "";
   const goalPrompt = stringValue(summary.goalPrompt) ?? workflow.goalPrompt ?? "";
   const refreshed = await refreshPlannerDraftCompilation(db, {
@@ -457,37 +452,53 @@ export async function validatePostgresPlannerDraft(
     workflow: refreshed.workflow,
     coverage: refreshed.goalRequirementCoverage,
   });
+  const plannerRequest = asRecord(canonicalPayload.plannerRequest);
+  const sourceGoalDesignDraftId = stringValue(canonicalPayload.goalRequirementDraftId)
+    ?? stringValue(plannerRequest.goalRequirementDraftId);
+  const goalDesignPackageHash = stringValue(canonicalPayload.goalDesignPackageHash);
 
-  await upsertRuntimeResourcePg(db, {
-    id: draft.id,
-    resourceType: "planner_draft",
-    resourceKey: input.draftId,
-    ...(draft.runId ? { runId: draft.runId } : {}),
-    ...(draft.taskId ? { taskId: draft.taskId } : {}),
-    ...(draft.sessionId ? { sessionId: draft.sessionId } : {}),
-    scope: draft.scope,
-    status,
-    ...(draft.title ? { title: draft.title } : {}),
-    payload: {
-      ...canonicalPayload,
-      workflow: refreshed.workflow,
-      validationIssues: issues,
-      orchestrationSnapshot,
-      goalRequirementCoverage: refreshed.goalRequirementCoverage,
-      goalRequirementCoverageHash: lineage.goalRequirementCoverageHash,
-      workflowManifestHash: lineage.workflowManifestHash,
-    },
-    summary: {
-      ...summary,
+  await db.tx(async (tx) => {
+    await upsertRuntimeResourcePg(tx, {
+      id: draft.id,
+      resourceType: "planner_draft",
+      resourceKey: input.draftId,
+      ...(draft.runId ? { runId: draft.runId } : {}),
+      ...(draft.taskId ? { taskId: draft.taskId } : {}),
+      ...(draft.sessionId ? { sessionId: draft.sessionId } : {}),
+      scope: draft.scope,
       status,
-      validationIssues: issues,
-      taskSummaries,
-      workflowId,
-      goalPrompt,
-      ...goalContractSummary(contract, contractHash),
-    },
-    metrics: draft.metrics,
-    ...(draft.expiresAt ? { expiresAt: draft.expiresAt } : {}),
+      ...(draft.title ? { title: draft.title } : {}),
+      payload: {
+        ...canonicalPayload,
+        workflow: refreshed.workflow,
+        validationIssues: issues,
+        orchestrationSnapshot,
+        goalRequirementCoverage: refreshed.goalRequirementCoverage,
+        goalRequirementCoverageHash: lineage.goalRequirementCoverageHash,
+        workflowManifestHash: lineage.workflowManifestHash,
+      },
+      summary: {
+        ...summary,
+        status,
+        validationIssues: issues,
+        taskSummaries,
+        workflowId,
+        goalPrompt,
+        ...goalContractSummary(contract, contractHash),
+      },
+      metrics: draft.metrics,
+      ...(draft.expiresAt ? { expiresAt: draft.expiresAt } : {}),
+    });
+    if (status === PLANNER_DRAFT_STATUS_VALIDATED && sourceGoalDesignDraftId && goalDesignPackageHash) {
+      await transitionGoalDesignPhaseTx(tx, {
+        draftId: sourceGoalDesignDraftId,
+        expectedPackageHash: goalDesignPackageHash,
+        allowedFrom: ["dag_composed"],
+        to: "dag_validated",
+        reason: "planner_draft_validated",
+        details: { validatedDraftId: input.draftId },
+      });
+    }
   });
 
   return {
@@ -512,7 +523,6 @@ function plannerRequestSnapshot(input: PlannerDraftRequestContract): PlannerDraf
     ...(input.orchestrationMode !== undefined ? { orchestrationMode: input.orchestrationMode } : {}),
     ...(input.composerMode !== undefined ? { composerMode: input.composerMode } : {}),
     ...(input.cwd !== undefined ? { cwd: input.cwd } : {}),
-    ...(input.compositionPlan !== undefined ? { compositionPlan: structuredClone(input.compositionPlan) } : {}),
   };
   if (input.libraryHints) {
     snapshot.libraryHints = plannerLibraryHintsSnapshot(input.libraryHints);
@@ -602,116 +612,6 @@ function stringRecordValue(value: unknown): Record<string, string> | undefined {
   if (Object.keys(record).length === 0) return undefined;
   const strings = Object.entries(record).filter((entry): entry is [string, string] => typeof entry[1] === "string");
   return Object.fromEntries(strings);
-}
-
-async function createPlannerDraftFromComposition(
-  db: SouthstarDb,
-  input: InterpretedPlannerDraftInput,
-  composition: WorkflowCompositionPlan,
-): Promise<PostgresPlannerDraftResult> {
-  const runtimeBindingCapabilities = input.runtimeBindingCapabilities ?? runtimeBindingCapabilitiesFromEnv();
-  const draftRunId = `draft-composition-${hash(`${JSON.stringify(composition)}:${input.goalContractHash}`).slice(0, 12)}`;
-  const requirementSpec = requirementSpecFromGoalContract(input.goalContract);
-  input.onProgress?.({ stage: "candidate.resolving", message: "Resolving workflow library candidates." });
-  const candidatePacket = await resolveWorkflowCandidates(db, {
-    requirementSpec,
-    scope: input.goalContract.domain,
-    templatePolicy: input.goalDesignPackage?.templatePolicy,
-  });
-  input.onProgress?.({ stage: "candidate.resolved", message: "Workflow library candidates resolved." });
-  input.onProgress?.({ stage: "composition.compiling", message: "Compiling existing workflow composition." });
-  const compiled = await compileWorkflowComposition(db, {
-    runId: draftRunId,
-    goalPrompt: input.goalPrompt,
-    goalContract: input.goalContract,
-    candidatePacket,
-    composition,
-    goalDesignPackage: input.goalDesignPackage,
-    scope: input.goalContract.domain,
-    manifestDomain: input.goalContract.domain,
-    runtimeBindingCapabilities,
-  });
-  input.onProgress?.({ stage: "composition.compiled", message: "Existing workflow composition compiled." });
-
-  const workflowId = compiled.workflow.workflowId;
-  const draftId = `draft-${workflowId}`;
-  const validationIssues = toPlannerDraftValidationIssues(compiled.orchestrationSnapshot.validation.issues);
-  const taskSummaries = summarizeWorkflowTasks(compiled.workflow);
-  const status = validationIssues.length === 0 ? "validated" : "invalid";
-  const lineage = buildPlannerDraftLineage({
-    goalContract: input.goalContract,
-    workflow: compiled.workflow,
-    coverage: compiled.goalRequirementCoverage,
-  });
-  const bundle: PlanBundle & {
-    orchestrationSnapshot: CompiledWorkflowComposition["orchestrationSnapshot"];
-    goalRequirementCoverage: CompiledWorkflowComposition["goalRequirementCoverage"];
-    plannerRequest: PlannerDraftRequestContract;
-    goalContract: GoalContractV1;
-    goalContractHash: string;
-  } = {
-    workflow: compiled.workflow,
-    workflowManifestHash: lineage.workflowManifestHash,
-    goalRequirementCoverage: compiled.goalRequirementCoverage,
-    goalRequirementCoverageHash: lineage.goalRequirementCoverageHash,
-    goalContract: input.goalContract,
-    goalContractHash: lineage.goalContractHash,
-    ...(input.goalRequirementDraftId ? { goalRequirementDraftId: input.goalRequirementDraftId } : {}),
-    ...(input.goalRequirementDraftHash ? { goalRequirementDraftHash: input.goalRequirementDraftHash } : {}),
-    ...(input.goalDesignPackage
-      ? {
-          goalDesignPackage: input.goalDesignPackage,
-          goalDesignPackageHash: input.goalDesignPackage.packageHash,
-        }
-      : {}),
-    plannerTrace: {
-      model: "southstar-existing-composition-compiler",
-      promptHash: hash(input.goalPrompt),
-      generatedAt: new Date().toISOString(),
-      analyzerType: "goal-contract-v1",
-      composerMode: "existing-composition",
-      validatorAttempts: 1,
-      repairAttempts: 0,
-      finalValidationOk: status === "validated",
-      candidatePacketHash: compiled.orchestrationSnapshot.candidatePacketHash,
-      compositionHash: hash(JSON.stringify(composition)),
-    },
-    orchestrationSnapshot: compiled.orchestrationSnapshot,
-    plannerRequest: plannerRequestSnapshot(input),
-  };
-
-  await persistPlannerDraft(db, {
-    id: draftId,
-    resourceType: "planner_draft",
-    resourceKey: draftId,
-    scope: "planner",
-    status,
-    title: compiled.workflow.title,
-    payload: bundle,
-    summary: {
-      goalPrompt: input.goalPrompt,
-      workflowId,
-      planner: "existing-composition-compiler",
-      status,
-      validationIssues,
-      taskSummaries,
-      plannerRequest: plannerRequestSnapshot(input),
-      ...goalContractSummary(input.goalContract, input.goalContractHash),
-    },
-  }, input.persistDraft);
-  input.onProgress?.({ stage: "draft.persisted", ok: status === "validated", issueCount: validationIssues.length, message: "Planner draft persisted from existing DAG." });
-  return {
-    draftId,
-    goalPrompt: input.goalPrompt,
-    workflowId,
-    status,
-    goalContractHash: input.goalContractHash,
-    ...(input.goalRequirementDraftId ? { goalRequirementDraftId: input.goalRequirementDraftId } : {}),
-    ...(input.goalRequirementDraftHash ? { goalRequirementDraftHash: input.goalRequirementDraftHash } : {}),
-    blockers: [...input.goalContract.blockingInputs],
-    validationIssues,
-    taskSummaries,
-  };
 }
 
 async function createLibraryConstrainedPlannerDraft(
@@ -852,7 +752,7 @@ async function createLibraryConstrainedPlannerDraft(
   if (!composition) {
     throw new Error("composition repair loop returned ok validation without composition");
   }
-  const templateSelectionBlock = templateFallbackDecision({
+  const templateSelectionBlock = templateSelectionDecision({
     draftId,
     goalDesignPackage: input.goalDesignPackage,
     attempts: repairResult.attempts,
@@ -934,6 +834,7 @@ async function createLibraryConstrainedPlannerDraft(
     coverage: compiled.goalRequirementCoverage,
   });
   const bundle: PlanBundle & {
+    candidatePacket: CandidatePacket;
     orchestrationSnapshot: CompiledWorkflowComposition["orchestrationSnapshot"];
     goalRequirementCoverage: CompiledWorkflowComposition["goalRequirementCoverage"];
     repairAttempts: typeof repairResult.attempts;
@@ -943,6 +844,7 @@ async function createLibraryConstrainedPlannerDraft(
   } = {
     workflow: compiled.workflow,
     workflowManifestHash: lineage.workflowManifestHash,
+    candidatePacket,
     goalRequirementCoverage: compiled.goalRequirementCoverage,
     goalRequirementCoverageHash: lineage.goalRequirementCoverageHash,
     goalContract: input.goalContract,
@@ -1019,7 +921,7 @@ export type TemplateSelectionBlock = {
   finalSelectedWorkflowTemplateRef: string | null;
 };
 
-export function templateFallbackDecision(input: {
+export function templateSelectionDecision(input: {
   draftId: string;
   goalDesignPackage?: GoalDesignPackage;
   attempts: Array<{
@@ -1073,7 +975,7 @@ async function persistTemplateSelectionBlock(db: SouthstarDb, input: TemplateSel
   });
 }
 
-export async function createPostgresRunFromDraft(db: SouthstarDb, input: { draftId: string }): Promise<PostgresRunResult> {
+export async function createPostgresRunFromDraft(db: SouthstarDb, input: { draftId: string; libraryRoot?: string }): Promise<PostgresRunResult> {
   const draft = await getResourceByKeyPg(db, "planner_draft", input.draftId);
   if (!draft) throw new Error(`planner draft not found: ${input.draftId}`);
   const goalDesignPackage = await loadCanonicalGoalDesignPackagePg(db, input.draftId);
@@ -1166,7 +1068,7 @@ export async function createPostgresRunFromDraft(db: SouthstarDb, input: { draft
       goalContractHash: contractHash,
       manifestHash,
       libraryObjectVersionRefs,
-      libraryRoot: process.env.SOUTHSTAR_LIBRARY_ROOT ?? `${process.cwd()}/library`,
+      ...(input.libraryRoot ? { libraryRoot: input.libraryRoot } : {}),
     });
     await tx.query(
       `update southstar.workflow_runs
@@ -1231,11 +1133,31 @@ export async function getPostgresPlannerDraftOrchestration(
 
   const payload = asRecord(draft.payload);
   const summary = asRecord(draft.summary);
+  const compositionDraftId = stringValue(summary.composedDraftId) ?? stringValue(payload.composedDraftId);
+  const compositionDraft = compositionDraftId
+    ? await getResourceByKeyPg(db, "planner_draft", compositionDraftId)
+    : undefined;
+  const compositionPayload = compositionDraft ? asRecord(compositionDraft.payload) : undefined;
+  const compositionSummary = compositionDraft ? asRecord(compositionDraft.summary) : undefined;
+  const compositionValidationIssues = compositionDraft
+    ? parseValidationIssues(compositionSummary?.validationIssues ?? compositionPayload?.validationIssues)
+    : [];
+  const compositionWorkflow = asRecord(compositionPayload?.workflow);
+  const compositionTaskSummaries = compositionDraft
+    ? enrichTaskSummariesWithWorkflow(
+      parseTaskSummaries(compositionSummary?.taskSummaries).length > 0
+        ? parseTaskSummaries(compositionSummary?.taskSummaries)
+        : summarizeWorkflowTasksFromPayload(compositionWorkflow.tasks, compositionWorkflow.agentProfiles),
+      compositionWorkflow.tasks,
+      compositionWorkflow.agentProfiles,
+    )
+    : [];
   const workflow = asRecord(payload.workflow);
   const plannerRequest = asRecord(payload.plannerRequest);
   const workflowId = stringValue(summary.workflowId) ?? stringValue(workflow.workflowId) ?? "";
   const goalPrompt = stringValue(summary.goalPrompt) ?? stringValue(workflow.goalPrompt) ?? "";
   const validationIssues = parseValidationIssues(summary.validationIssues ?? payload.validationIssues);
+  const validationFailure = parseValidationFailure(payload.validationFailure ?? summary.validationFailure);
   const confirmable = typeof payload.confirmable === "boolean"
     ? payload.confirmable
     : typeof summary.confirmable === "boolean"
@@ -1307,6 +1229,7 @@ export async function getPostgresPlannerDraftOrchestration(
       code: packageDiagnostic.code,
       message: packageDiagnostic.message,
     }] : [])],
+    ...(validationFailure ? { validationFailure } : {}),
     taskSummaries: taskSummariesWithBindings,
     ...(vocabularyGaps.length > 0 ? { vocabularyGaps } : {}),
     ...(stringValue(payload.libraryImportDraftId) ? { libraryImportDraftId: stringValue(payload.libraryImportDraftId) } : {}),
@@ -1314,10 +1237,32 @@ export async function getPostgresPlannerDraftOrchestration(
     ...(payload.orchestrationSnapshot !== undefined ? { orchestrationSnapshot: payload.orchestrationSnapshot } : {}),
     ...(payload.plannerTrace !== undefined ? { plannerTrace: payload.plannerTrace } : {}),
     ...(payload.repairAttempts !== undefined ? { repairAttempts: payload.repairAttempts } : {}),
+    ...(compositionDraftId ? { compositionDraftId } : {}),
+    ...(compositionDraft ? { compositionStatus: compositionDraft.status } : {}),
+    ...(compositionValidationIssues.length > 0 ? { compositionValidationIssues } : {}),
+    ...(compositionTaskSummaries.length > 0 ? { compositionTaskSummaries } : {}),
   };
 }
 
-async function markPlannerDraftNeedsValidation(db: SouthstarDb, draftId: string): Promise<PostgresPlannerDraftResult> {
+export async function getPostgresPlannerDraftOrchestrationForSession(
+  db: SouthstarDb,
+  input: { sessionId: string },
+): Promise<PostgresPlannerDraftOrchestrationView | null> {
+  const source = await db.maybeOne<{ resource_key: string }>(
+    `select resource_key
+       from southstar.runtime_resources
+      where resource_type = 'planner_draft'
+        and session_id = $1
+        and coalesce(payload_json->>'composedDraftId', summary_json->>'composedDraftId') is not null
+      order by updated_at desc, resource_key desc
+      limit 1`,
+    [input.sessionId],
+  );
+  if (!source) return null;
+  return getPostgresPlannerDraftOrchestration(db, { draftId: source.resource_key });
+}
+
+export async function markPlannerDraftNeedsValidation(db: SouthstarDb, draftId: string): Promise<PostgresPlannerDraftResult> {
   const draft = await getResourceByKeyPg(db, "planner_draft", draftId);
   if (!draft) throw new Error(`planner draft not found: ${draftId}`);
   const payload = asRecord(draft.payload);
@@ -1407,11 +1352,19 @@ async function refreshPlannerDraftCompilation(
     };
   }
   if (!candidatePacket || !composition) {
+    const missing = [
+      ...(!candidatePacket ? ["candidatePacket"] : []),
+      ...(!composition ? ["orchestrationSnapshot.selectedCompositionPlan"] : []),
+    ];
     return {
       workflow: input.workflow,
       orchestrationSnapshot: currentSnapshot,
       goalRequirementCoverage: currentCoverage,
-      issues: [],
+      issues: [{
+        path: missing.join(","),
+        code: "composition_needs_regeneration",
+        message: `persisted workflow composition needs regeneration: missing ${missing.join(", ")}`,
+      }],
     };
   }
 
@@ -1455,7 +1408,7 @@ function applyWorkflowTaskSelectionsToComposition(
   workflow: SouthstarWorkflowManifest,
 ): WorkflowCompositionPlan {
   const workflowTasksById = new Map(workflow.tasks.map((task) => [task.id, task]));
-  return {
+  const selected = {
     ...composition,
     tasks: composition.tasks.map((task) => {
       const workflowTask = workflowTasksById.get(task.id);
@@ -1468,6 +1421,37 @@ function applyWorkflowTaskSelectionsToComposition(
         toolGrantRefs: [...(workflowTask.toolGrantRefs ?? task.toolGrantRefs)],
         mcpGrantRefs: [...(workflowTask.mcpGrantRefs ?? task.mcpGrantRefs)],
         vaultLeasePolicyRefs: [...(workflowTask.vaultLeasePolicyRefs ?? task.vaultLeasePolicyRefs)],
+      };
+    }),
+  };
+  const overridesByProfileRef = new Map<string, PlannerDraftTaskProfileOverride>();
+  for (const task of workflow.tasks) {
+    const override = (task as WorkflowTaskWithProfileOverride).profileOverride;
+    if (!override || Object.keys(override).length === 0 || !task.agentProfileRef) continue;
+    overridesByProfileRef.set(task.agentProfileRef, cloneProfileOverride(override));
+  }
+  return {
+    ...selected,
+    generatedComponentProposals: selected.generatedComponentProposals.map((proposal) => {
+      if (proposal.kind !== "agent_profile" || !proposal.agentProfile) return proposal;
+      const override = overridesByProfileRef.get(proposal.id);
+      if (!override) return proposal;
+      return {
+        ...proposal,
+        agentProfile: {
+          ...proposal.agentProfile,
+          ...(override.harnessRef !== undefined ? { harnessRef: override.harnessRef } : {}),
+          ...(override.provider !== undefined ? { provider: override.provider } : {}),
+          ...(override.model !== undefined ? { model: override.model } : {}),
+          ...(override.thinkingLevel !== undefined ? { thinkingLevel: override.thinkingLevel } : {}),
+          ...(override.instruction !== undefined ? { instruction: override.instruction } : {}),
+          ...(override.skillRefs !== undefined ? { skillRefs: [...override.skillRefs] } : {}),
+          ...(override.mcpGrantRefs !== undefined ? { mcpGrantRefs: [...override.mcpGrantRefs] } : {}),
+          ...(override.vaultLeasePolicyRefs !== undefined ? { vaultLeasePolicyRefs: [...override.vaultLeasePolicyRefs] } : {}),
+          ...(override.toolGrantRefs !== undefined
+            ? { toolPolicy: { ...proposal.agentProfile.toolPolicy, allowedTools: [...override.toolGrantRefs] } }
+            : {}),
+        },
       };
     }),
   };
@@ -1758,6 +1742,14 @@ function parseValidationIssues(value: unknown): PlannerDraftValidationIssue[] {
     });
   }
   return issues;
+}
+
+function parseValidationFailure(value: unknown): PostgresPlannerDraftResult["validationFailure"] {
+  if (!isRecord(value)
+    || typeof value.code !== "string"
+    || typeof value.message !== "string"
+    || typeof value.failedAt !== "string") return undefined;
+  return { code: value.code, message: value.message, failedAt: value.failedAt };
 }
 
 function parseTaskSummaries(value: unknown): PlannerDraftTaskSummary[] {

@@ -66,7 +66,10 @@ export function useWorkflowLifecycle(dag: WorkflowDag, cwd?: string | null) {
   const createDraftFromDag = async (): Promise<PlannerDraftResult> => {
     let createdDraft: PlannerDraftResult | undefined;
     await createPlannerDraftStream({
-      request: buildPlannerDraftRequest(dag, cwd),
+      request: {
+        ...buildPlannerDraftRequest(dag, cwd),
+        idempotencyKey: crypto.randomUUID(),
+      },
       onStage(stage) {
         const message = stage.message ?? stage.stage;
         if (message) {
@@ -120,7 +123,7 @@ export function useWorkflowLifecycle(dag: WorkflowDag, cwd?: string | null) {
 
   const runDraft = async () => {
     const draftId = state.draft?.draftId ?? dag.draftId;
-    const canRunDraft = state.canRun || Boolean(dag.draftId && (dag.draftStatus === "validated" || dag.readiness === "ready"));
+    const canRunDraft = state.canRun || Boolean(dag.draftId && dag.draftStatus === "validated");
     if (!draftId || !canRunDraft) {
       return;
     }

@@ -4,6 +4,7 @@ id: agent.engineering-wechat-mini-program-developer
 title: "微信小程序开发者"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-wechat-mini-program-developer","responsibility":"专注微信小程序全栈开发的工程专家，精通 WXML/WXSS/WXS、微信原生API、微信支付集成、订阅消息、云开发，擅长在微信生态内构建高性能、体验流畅的小程序应用。","defaultAgentProfileRef":"generated.agent_profile.engineering-wechat-mini-program-developer","allowedAgentProfileRefs":["generated.agent_profile.engineering-wechat-mini-program-developer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-wechat-mini-program-developer"
 importSourcePath: "engineering/engineering-wechat-mini-program-developer.md"

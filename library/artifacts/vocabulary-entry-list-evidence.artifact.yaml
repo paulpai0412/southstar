@@ -1,0 +1,47 @@
+schemaVersion: southstar.library.artifact_contract_file.v1
+id: artifact.vocabulary-entry-list-evidence
+title: "Vocabulary Entry List Evidence Artifact"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "vocabulary"
+  - "flashcards"
+  - "word-entry"
+artifactType: "vocabulary-entry-list-evidence"
+mediaTypes:
+  - "application/json"
+evidenceKinds:
+  - "artifact-ref"
+  - "command-output"
+  - "screenshot"
+  - "test-result"
+  - "url"
+  - "workspace-snapshot"
+validationRules:
+  - "entries-must-be-present-and-non-empty"
+  - "each-entry-must-include-word-translation-example"
+  - "persistence-readback-must-reference-local-workspace-data"
+  - "ui-and-test-evidence-must-correlate-with-recorded-entries"
+schemaRef: "southstar.artifact.vocabulary_entry_list_evidence.v2"
+requiredFields:
+  - "entries"
+  - "entries[].word"
+  - "entries[].translation"
+  - "entries[].example"
+  - "persistenceReadback"
+  - "uiInteractionEvidence"
+  - "testExecutionEvidence"
+evidenceFields:
+  - "artifactRefs"
+  - "commandOutputs"
+  - "screenshots"
+  - "testResults"
+  - "urls"
+  - "workspaceSnapshots"
+provenanceRequirements:
+  - "workspace-artifact"
+  - "local-browser-session"
+  - "local-test-run"
+  - "workspace-snapshot"
+importDraftId: "library-import-goal-6b8112d304efa0278c09e4233045e910"
+importCandidateKey: "artifact.vocabulary-entry-list-evidence"

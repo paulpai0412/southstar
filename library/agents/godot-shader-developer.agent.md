@@ -4,6 +4,7 @@ id: agent.godot-shader-developer
 title: "Godot Shader 开发者"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"godot-shader-developer","responsibility":"Godot 4 视觉效果专家——精通 Godot 着色语言（类 GLSL）、VisualShader 编辑器、CanvasItem 和 Spatial shader、后处理及性能优化，面向 2D/3D 效果","defaultAgentProfileRef":"generated.agent_profile.godot-shader-developer","allowedAgentProfileRefs":["generated.agent_profile.godot-shader-developer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.godot-shader-developer"
 importSourcePath: "game-development/godot/godot-shader-developer.md"

@@ -11,6 +11,7 @@ import { validateWorkflowCompositionPlan } from "../../src/v2/orchestration/comp
 import { finalizeGoalDesignPackageV3 } from "../../src/v2/orchestration/goal-design.ts";
 import { createTestPostgresDb } from "./postgres-test-utils.ts";
 import { softwareGoalContract } from "./fixtures/goal-contract.ts";
+import { seedSoftwarePolicyBundles } from "./fixtures/software-library-graph.ts";
 
 const GOAL_CONTRACT = (() => {
   const contract = softwareGoalContract("Build a todo web app");
@@ -533,8 +534,8 @@ function generatedProfilePlan(): WorkflowCompositionPlan {
         harnessRef: "pi",
         instruction: "Implement the todo web app using the approved React UI skill, workspace write tool, and React review instruction. Produce artifact.todo_app.",
         promptTemplateRef: "react-review",
-        contextPolicyRef: "context.generated",
-        sessionPolicyRef: "session.generated",
+        contextPolicyRef: "policy.software-context-default",
+        sessionPolicyRef: "policy.software-session-default",
         memoryScopes: [],
         agentsMdRefs: [],
         vaultLeasePolicyRefs: [],
@@ -563,6 +564,7 @@ function generatedProfilePlan(): WorkflowCompositionPlan {
 }
 
 async function seedDynamicPrimitives(db: Awaited<ReturnType<typeof createTestPostgresDb>>) {
+  await seedSoftwarePolicyBundles(db);
   await upsertLibraryObject(db, {
     objectKey: "template.dynamic-single-task",
     objectKind: "workflow_template",

@@ -4,6 +4,7 @@ id: agent.finance-financial-forecaster
 title: "财务预测分析师"
 scope: "finance"
 status: approved
+runtimeRole: {"id":"finance-financial-forecaster","responsibility":"专注企业财务预测与场景建模的分析专家，精通收入预测、现金流管理、烧钱率分析和融资对接，帮助创业公司和成长型企业在不确定环境中做出有数据支撑的财务决策。","defaultAgentProfileRef":"generated.agent_profile.finance-financial-forecaster","allowedAgentProfileRefs":["generated.agent_profile.finance-financial-forecaster"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.finance-financial-forecaster"
 importSourcePath: "finance/finance-financial-forecaster.md"

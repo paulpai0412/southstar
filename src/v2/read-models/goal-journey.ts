@@ -176,8 +176,8 @@ function linksForRows(
       ...(resource.run_id ? { runId: resource.run_id } : {}),
     });
     if (group && kind === "library" && !group.librarySessionId) {
-      const librarySessionId = stringValue(payload.piSessionId)
-        ?? stringValue(payload.ontologyPiSessionId)
+      const librarySessionId = stringValue(payload.actionSessionId)
+        ?? stringValue(payload.sessionId)
         ?? resource.session_id
         ?? sessionId;
       if (librarySessionId) {
@@ -234,7 +234,7 @@ function resourceStage(resource: JourneyResourceRow): GoalJourneyStage {
   const phase = stringValue(payload.goalDesignPhase);
   if (phase === "library_review" || resource.status === "needs_library_input") return "library";
   if (phase === "requirements_review" || phase === "requirements_confirmed" || resource.status === "requirements_review" || resource.status === "needs_input") return "requirements";
-  if (phase === "dag_validated" || phase === "ready_to_compose" || phase === "composing" || resource.status === "validated" || resource.status === "ready_for_review") return "workflow";
+  if (phase === "dag_validated" || phase === "dag_composed" || phase === "ready_to_compose" || phase === "composing" || resource.status === "validated" || resource.status === "ready_for_review") return "workflow";
   return "requirements";
 }
 

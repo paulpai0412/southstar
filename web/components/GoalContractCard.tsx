@@ -71,8 +71,9 @@ export function GoalContractCard({
             return (
               <div key={entry.requirementId} style={{ display: "grid", gap: 3 }} data-testid={`goal-requirement-chain-${entry.requirementId}`}>
                 <strong>{requirement?.statement ?? entry.requirementId}</strong>
-                <span>{entry.semanticTags && entry.semanticTags.length > 0 ? `Semantic tags: ${entry.semanticTags.join(" · ")}` : "Semantic tags: not recorded (legacy contract)"}</span>
-                <span>Producer: {entry.producerTaskIds.join(", ") || "not bound"}</span>
+                <span>{entry.semanticTags && entry.semanticTags.length > 0 ? `Semantic tags: ${entry.semanticTags.join(" · ")}` : "Semantic tags: missing; contract requires review"}</span>
+                <span>Outcome producer: {entry.producerTaskIds.join(", ") || "not bound"}</span>
+                <span>Evidence collector: {(entry.evidenceTaskIds ?? []).join(", ") || "none"}</span>
                 <span>Artifact contract: {(entry.artifactContractRefs ?? []).join(", ") || "not bound"}</span>
                 <span>Artifact output: {entry.artifactRefs.join(", ") || "not emitted"}</span>
                 <span>Evaluator: {entry.evaluatorProfileRefs.join(", ") || "not bound"} · task {entry.evaluatorTaskIds.join(", ") || "not scheduled"}</span>

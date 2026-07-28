@@ -8,7 +8,7 @@ import { materializeVaultRuntime } from "../executor/vault-materialization.ts";
 import type { SouthstarWorkflowManifest, WorkflowTaskDefinition } from "../manifests/types.ts";
 import { validateWorkflowManifest } from "../manifests/validate.ts";
 import { assertWorkspaceMountAllowed } from "../workspace/workspace-mount-policy.ts";
-import type { ExecuteTaskInput, HandBinding, HandCall, HandProvider, HandResult, HandSnapshotRef, ProvisionHandInput } from "./types.ts";
+import type { ExecuteTaskInput, HandBinding, HandProvider, HandResult, ProvisionHandInput } from "./types.ts";
 
 export function createTorkHandProvider(input: {
   executorProvider: ExecutorProvider;
@@ -33,61 +33,6 @@ export function createTorkHandProvider(input: {
           ...(provisionInput.recoveryKey ? { recoveryKey: provisionInput.recoveryKey } : {}),
         },
       };
-    },
-    async execute(binding: HandBinding, call: HandCall): Promise<HandResult> {
-      const workflow = call.input.workflow as SouthstarWorkflowManifest | undefined;
-      if (!workflow) {
-        binding.status = "failed";
-        binding.payload = { ...binding.payload, lastError: "missing workflow input for Tork hand execution" };
-        return { ok: false, output: "missing workflow input for Tork hand execution", metadata: { callName: call.name } };
-      }
-      const validation = validateWorkflowManifest(workflow);
-      if (!validation.ok) {
-        binding.status = "failed";
-        binding.payload = {
-          ...binding.payload,
-          lastError: "invalid workflow input for Tork hand execution",
-          validationIssues: validation.issues,
-        };
-        return {
-          ok: false,
-          output: `invalid workflow input for Tork hand execution: ${validation.issues.map((issue) => issue.path).join(", ")}`,
-          metadata: { callName: call.name, validationIssues: validation.issues },
-        };
-      }
-      try {
-        const submitted = await input.executorProvider.submit({
-          runId: binding.runId,
-          workflow,
-          callbackUrl: input.callbackUrl,
-          heartbeatUrl: input.heartbeatUrl,
-          ...(input.liveEventUrl ? { liveEventUrl: input.liveEventUrl } : {}),
-          envelopeBasePath: typeof call.input.envelopeBasePath === "string" ? call.input.envelopeBasePath : "/southstar-runs",
-          attemptId: requiredAttemptId(call.input.attemptId),
-        });
-        binding.status = "running";
-        binding.payload = {
-          ...binding.payload,
-          executorType: submitted.executorType,
-          executorStatus: submitted.status,
-          externalJobId: submitted.externalJobId,
-          projectionFingerprint: submitted.projectionFingerprint,
-          providerPayload: submitted.providerPayload,
-        };
-        return {
-          ok: true,
-          output: submitted.externalJobId,
-          metadata: {
-            executorType: submitted.executorType,
-            projectionFingerprint: submitted.projectionFingerprint,
-          },
-        };
-      } catch (error) {
-        binding.status = "failed";
-        const message = error instanceof Error ? error.message : String(error);
-        binding.payload = { ...binding.payload, lastError: message };
-        return { ok: false, output: `Tork hand execution failed: ${message}`, metadata: { callName: call.name, error: message } };
-      }
     },
     async executeTask(binding: HandBinding, taskInput: ExecuteTaskInput): Promise<HandResult> {
       const workflow = taskInput.workflow as SouthstarWorkflowManifest | undefined;
@@ -212,29 +157,6 @@ export function createTorkHandProvider(input: {
           metadata: { handExecutionId: taskInput.handExecutionId, error: message },
         };
       }
-    },
-    async snapshot(binding: HandBinding): Promise<HandSnapshotRef> {
-      return {
-        id: `hand-snapshot-${randomUUID()}`,
-        handBindingId: binding.id,
-        createdAt: new Date().toISOString(),
-        metadata: { providerId: "tork", note: "Tork snapshots are logical binding snapshots in this adapter." },
-      };
-    },
-    async destroy(binding: HandBinding): Promise<void> {
-      const externalJobId = typeof binding.payload.externalJobId === "string" ? binding.payload.externalJobId : undefined;
-      if (externalJobId && input.executorProvider.cancel) {
-        await input.executorProvider.cancel({ externalJobId, runId: binding.runId, reason: "hand binding destroyed" });
-      }
-      binding.status = "destroyed";
-    },
-    capabilities() {
-      return {
-        supportsSnapshot: true,
-        supportsDestroy: true,
-        supportsReprovision: true,
-        keepsCredentialsOutOfSandbox: true,
-      };
     },
   };
 }

@@ -25,6 +25,7 @@ requiredFields:
   - "answerSubmission"
   - "resultView"
   - "evidence"
+evidenceFields: []
 provenanceRequirements:
   - "derived-from-browser-interaction"
   - "captures-session-start-and-submit-states"

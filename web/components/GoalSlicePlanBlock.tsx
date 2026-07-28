@@ -40,7 +40,11 @@ type GoalDesignPackageView = {
   templatePolicy?: { mode?: string; templateRef?: string; versionRef?: string };
 };
 
-type LiveDraftView = Pick<GoalDesignContent, "status" | "goalDesignPhase" | "goalDesignPackageHash" | "goalRequirementDraft" | "goalRequirementDraftHash" | "package">;
+type LiveDraftView = Pick<GoalDesignContent, "status" | "goalDesignPhase" | "goalDesignPackageHash" | "goalRequirementDraft" | "goalRequirementDraftHash" | "package"> & {
+  compositionDraftId?: string;
+  compositionStatus?: string;
+  compositionValidationIssues?: Array<{ path: string; message: string; code?: string }>;
+};
 
 export function GoalSlicePlanBlock({
   block,
@@ -65,6 +69,7 @@ export function GoalSlicePlanBlock({
   );
   const [revisionState, setRevisionState] = useState<"idle" | "creating" | "error">("idle");
   const [revisionError, setRevisionError] = useState<string | undefined>();
+  const [composeState, setComposeState] = useState<"idle" | "composing">("idle");
   const currentPackage = liveDraft?.package ?? block.package;
   const pkg = goalDesignPackageView(currentPackage);
   const slices = pkg?.slicePlan?.slices ?? [];
@@ -84,7 +89,7 @@ export function GoalSlicePlanBlock({
   const strategyMode = pkg?.compositionStrategy?.mode ?? "unknown";
   const templateMode = pkg?.templatePolicy?.mode ?? "auto";
   const phaseKnown = Boolean(phase);
-  const frozen = phase === "composing" || phase === "dag_validated";
+  const frozen = phase === "composing" || phase === "dag_composed" || phase === "dag_validated";
   const liveRevisionReady = !stagedRevision || liveDraftState === "ready";
   const coverageGraph = useMemo(
     () => buildSliceCoverageGraph(slices, requirementContentForGraph, pkg),
@@ -92,7 +97,6 @@ export function GoalSlicePlanBlock({
   );
 
   useEffect(() => {
-    if (block.goalDesignPhase && !stagedRevision) return;
     let active = true;
     setLiveDraftState("loading");
     void readCurrentGoalDesignDraft(block.draftId)
@@ -105,6 +109,9 @@ export function GoalSlicePlanBlock({
           package: current.goalDesignPackage,
           ...(current.goalRequirementDraft ? { goalRequirementDraft: current.goalRequirementDraft } : {}),
           ...(current.goalRequirementDraftHash ? { goalRequirementDraftHash: current.goalRequirementDraftHash } : {}),
+          ...(current.compositionDraftId ? { compositionDraftId: current.compositionDraftId } : {}),
+          ...(current.compositionStatus ? { compositionStatus: current.compositionStatus } : {}),
+          ...(current.compositionValidationIssues ? { compositionValidationIssues: current.compositionValidationIssues } : {}),
         };
         setLiveDraft(next);
         if (next.goalDesignPhase) setLivePhase(next.goalDesignPhase);
@@ -162,6 +169,27 @@ export function GoalSlicePlanBlock({
       {stagedRevision && liveRevisionReady && !frozen ? (
         <div style={{ marginTop: 8, padding: "7px 9px", borderRadius: 6, border: "1px solid color-mix(in srgb, var(--accent) 28%, var(--border))", background: "color-mix(in srgb, var(--accent) 6%, var(--bg-panel))", color: "var(--text-muted)", fontSize: 11, lineHeight: 1.45 }}>
           This staged revision keeps the confirmed Requirement / Contract lineage. Select S1–S4 to edit the Slice in the right-side editor, then choose <strong style={{ color: "var(--text)" }}>Save slice</strong>.
+        </div>
+      ) : null}
+      {phase === "ready_to_compose" && (liveDraft?.compositionValidationIssues?.length ?? 0) > 0 ? (
+        <div
+          data-testid="goal-design-composition-recovery"
+          style={{ marginTop: 8, padding: "9px 10px", borderRadius: 6, border: "1px solid color-mix(in srgb, #f87171 42%, var(--border))", background: "color-mix(in srgb, #f87171 7%, var(--bg-panel))", color: "var(--text-muted)", fontSize: 11, lineHeight: 1.45 }}
+        >
+          <strong style={{ color: "#fca5a5" }}>DAG composition was blocked; no run was created.</strong>
+          {liveDraft?.compositionDraftId ? (
+            <div style={{ marginTop: 4, fontFamily: "var(--font-mono)", overflowWrap: "anywhere" }}>
+              Invalid composition draft: {liveDraft?.compositionDraftId}
+            </div>
+          ) : null}
+          <ul style={{ margin: "6px 0 0 16px", padding: 0 }}>
+            {liveDraft?.compositionValidationIssues?.map((issue, index) => (
+              <li key={`${issue.path}:${issue.message}:${index}`}>
+                <span style={{ fontFamily: "var(--font-mono)" }}>{issue.path}</span>: {issue.message}
+              </li>
+            ))}
+          </ul>
+          <div style={{ marginTop: 6 }}>Retry regenerates the composition against the same reviewed Goal Design package; it never fills missing values.</div>
         </div>
       ) : null}
       <details data-testid="goal-slice-plan-guide" style={guideStyle}>
@@ -258,18 +286,46 @@ export function GoalSlicePlanBlock({
         <button
           type="button"
           data-testid="goal-design-confirm-compose"
-          onClick={() => onConfirmGoalDesign({
-            draftId: block.draftId,
-            status,
-            goalDesignPackageHash: packageHash,
-            package: currentPackage,
-            selectedSliceId: slices[0]?.id,
-            ...(phase ? { goalDesignPhase: phase } : {}),
-            ...(requirementDraft ? { requirementDraft } : {}),
-          })}
-          style={confirmButtonStyle}
+          disabled={composeState === "composing"}
+          onClick={() => {
+            const selection: GoalSliceSelection = {
+              draftId: block.draftId,
+              status,
+              goalDesignPackageHash: packageHash,
+              package: currentPackage,
+              selectedSliceId: slices[0]?.id,
+              ...(phase ? { goalDesignPhase: phase } : {}),
+              ...(requirementDraft ? { requirementDraft } : {}),
+            };
+            setComposeState("composing");
+            void (async () => {
+              try {
+                await Promise.resolve(onConfirmGoalDesign(selection));
+                const current = await readCurrentGoalDesignDraft(block.draftId);
+                const next: LiveDraftView = {
+                  ...(current.status ? { status: current.status } : {}),
+                  ...(current.goalDesignPhase ? { goalDesignPhase: current.goalDesignPhase } : {}),
+                  goalDesignPackageHash: current.goalDesignPackageHash,
+                  package: current.goalDesignPackage,
+                  ...(current.goalRequirementDraft ? { goalRequirementDraft: current.goalRequirementDraft } : {}),
+                  ...(current.goalRequirementDraftHash ? { goalRequirementDraftHash: current.goalRequirementDraftHash } : {}),
+                  ...(current.compositionDraftId ? { compositionDraftId: current.compositionDraftId } : {}),
+                  ...(current.compositionStatus ? { compositionStatus: current.compositionStatus } : {}),
+                  ...(current.compositionValidationIssues ? { compositionValidationIssues: current.compositionValidationIssues } : {}),
+                };
+                setLiveDraft(next);
+                if (next.goalDesignPhase) setLivePhase(next.goalDesignPhase);
+                setLiveDraftState("ready");
+              } catch {
+                setLiveDraftState("error");
+              } finally {
+                setComposeState("idle");
+              }
+            })();
+          }}
+          style={{ ...confirmButtonStyle, opacity: composeState === "composing" ? 0.6 : 1 }}
         >
-          Confirm &amp; Compose DAG
+          {composeState === "composing" ? "Composing DAG…" : phase === "ready_to_compose" ? "Retry Compose DAG" : "Confirm &amp; Compose DAG"}
         </button>
       ) : null}
     </section>

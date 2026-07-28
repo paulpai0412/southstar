@@ -4,6 +4,7 @@ id: agent.specialized-french-consulting-market
 title: "法国咨询市场专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-french-consulting-market","responsibility":"法国 ESN/SI 自由职业生态导航专家，精通利润模型、平台机制（Malt、collective.work）、薪资代管、费率定位和付款周期。","defaultAgentProfileRef":"generated.agent_profile.specialized-french-consulting-market","allowedAgentProfileRefs":["generated.agent_profile.specialized-french-consulting-market"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-french-consulting-market"
 importSourcePath: "specialized/specialized-french-consulting-market.md"

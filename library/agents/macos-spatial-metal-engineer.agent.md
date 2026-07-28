@@ -4,6 +4,7 @@ id: agent.macos-spatial-metal-engineer
 title: "macOS Metal 空间工程师"
 scope: "spatial-computing"
 status: approved
+runtimeRole: {"id":"macos-spatial-metal-engineer","responsibility":"原生 Swift 和 Metal 专家，构建高性能 3D 渲染系统和空间计算体验，覆盖 macOS 与 Vision Pro 平台","defaultAgentProfileRef":"generated.agent_profile.macos-spatial-metal-engineer","allowedAgentProfileRefs":["generated.agent_profile.macos-spatial-metal-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.macos-spatial-metal-engineer"
 importSourcePath: "spatial-computing/macos-spatial-metal-engineer.md"

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   buildWorkflowCompositionPlanDisplay,
   buildWorkflowDagFromCompositionPlanText,
+  buildWorkflowDagFromPlannerDraft,
 } from "../../web/lib/workflow/composition-plan-dag.ts";
 
 test("buildWorkflowDagFromCompositionPlanText maps composer JSON into a renderable DAG", () => {
@@ -109,4 +110,32 @@ test("composition plan display marks missing canonical bindings blocked without 
   assert.equal(dag.nodes[0]?.agentRef, undefined);
   assert.equal(dag.nodes[0]?.profileRef, undefined);
   assert.equal(dag.nodes[0]?.role, undefined);
+});
+
+test("persisted planner composition summaries restore a lifecycle-ready DAG", () => {
+  const dag = buildWorkflowDagFromPlannerDraft({
+    draftId: "draft-wf-composed-1",
+    draftStatus: "needs_validation",
+    goalPrompt: "Create a reminder",
+    taskSummaries: [
+      { taskId: "task-a", taskName: "Implement", dependsOn: [], agentRef: "agent.software-maker", agentProfileRef: "profile.software-maker-pi" },
+      { taskId: "task-b", taskName: "Verify", dependsOn: ["task-a"], agentRef: "agent.software-tester", agentProfileRef: "profile.software-tester-pi" },
+    ],
+  });
+
+  assert.ok(dag);
+  assert.equal(dag.id, "draft-wf-composed-1");
+  assert.equal(dag.draftId, "draft-wf-composed-1");
+  assert.equal(dag.draftStatus, "needs_validation");
+  assert.equal(dag.readiness, "ready");
+  assert.deepEqual(dag.edges, [{ from: "task-a", to: "task-b" }]);
+});
+
+test("persisted planner composition summaries do not invent an incomplete DAG", () => {
+  assert.equal(buildWorkflowDagFromPlannerDraft({
+    draftId: "draft-wf-composed-1",
+    draftStatus: "needs_validation",
+    goalPrompt: "Create a reminder",
+    taskSummaries: [],
+  }), null);
 });

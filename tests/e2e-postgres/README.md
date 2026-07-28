@@ -8,7 +8,7 @@ This directory is the canonical real E2E surface for the new Southstar v2 Postgr
 - Do **not** reintroduce legacy SQLite E2E or local API harnesses.
 - Do **not** add UI/browser flows here. Future UI flows will be redesigned separately.
 - No fake/mock/smoke/test-only shortcuts in real cases.
-- Case 31's local fake payment adapter is goal input and a delivered test fixture, not a composer/provider/interpreter shortcut.
+- Case 31's local payment ledger is part of the acceptance workspace; it is not a composer, provider, or interpreter shortcut.
 - Deterministic in-process providers are allowed only when the asserted behavior is Southstar's durable Postgres state, not external Tork/Pi provider behavior.
 - Cases must fail closed when required real infra is missing.
 - Prefer lifecycle evidence from Postgres tables/read-models over console output.
@@ -38,7 +38,6 @@ npm run test:e2e:postgres:06   # executor binding drift/lost reconcile
 npm run test:e2e:postgres:07   # evolution learning signals/cards/deltas/wiki
 npm run test:e2e:postgres:08   # evolution sandbox baseline/candidate through Tork/Pi
 npm run test:e2e:postgres:09   # regression monitor rollback/alert policy
-npm run test:e2e:postgres:10   # managed brain crash wake
 npm run test:e2e:postgres:11   # managed hand reprovision
 npm run test:e2e:postgres:13   # per-task Tork hand runtime scheduling
 npm run test:e2e:postgres:14   # stale queued Tork hand execution recovery
@@ -53,16 +52,12 @@ npm run test:e2e:postgres:22   # recovery decision apply reprovision
 npm run test:e2e:postgres:23   # operator-approved recovery apply
 npm run test:e2e:postgres:24   # provider unreachable apply failure
 npm run test:e2e:postgres:25   # normal managed context/session/memory propagation
-npm run test:e2e:postgres:26   # abnormal managed context/session/memory recovery
 npm run test:e2e:postgres:27   # runtime API completeness across operator surfaces
 npm run test:e2e:postgres:28   # llm-constrained workflow from planner draft to completed run
 npm run test:e2e:postgres:29   # llm dynamic workflow materialization + envelope library refs
-npm run test:e2e:postgres:30   # runtime verifier failure appends LLM-generated repair nodes
 npm run test:e2e:postgres:31   # one prompt membership goal contract through isolated Tork
 npm run test:e2e:postgres:32   # one prompt article goal with offline screenshot evidence
 ```
-
-`npm run test:e2e:postgres` intentionally runs only the static manifest/boundary checks. It does not run all real cases.
 
 ## Target case matrix
 
@@ -78,7 +73,6 @@ npm run test:e2e:postgres:32   # one prompt article goal with offline screenshot
 | 07 evolution learning | implemented | Runtime-linked signals synthesize cards, deltas, and wiki backlinks with read-model evidence | `learning_nodes`, `learning_edges`, delta resource, evolution control center counts |
 | 08 evolution sandbox | implemented | Baseline/candidate sandbox jobs execute through Tork/Pi and evaluate decision | sandbox run contexts, callback history, decision resource |
 | 09 regression rollback | implemented | Regression monitor auto-rolls back low-risk asset and raises high-risk approval alert | rolled_back/active asset statuses, rollback lineage edges, acknowledged alert |
-| 10 managed brain wake | implemented | Session log failure evidence wakes a replacement managed brain | brain binding resource, recovery decision |
 | 11 managed hand reprovision | implemented | Hand failure evidence provisions a replacement managed hand | hand binding resource, recovery decision |
 | 13 per-task Tork runtime | implemented | Runnable task scheduling queues a per-task hand execution and callback gates completion | hand execution, task intent, accepted artifact, completed run |
 | 14 Tork queue timeout recovery | implemented | Stale queued hand execution is observed and classified for requeue | `tork_queue_timeout`, `requeue-hand-execution`, history |
@@ -93,11 +87,9 @@ npm run test:e2e:postgres:32   # one prompt article goal with offline screenshot
 | 23 operator-approved recovery apply | implemented | Operator approval gates an operator-required recovery decision before apply | skipped pre-approval apply, approval resource/history, blocked task/execution after approval |
 | 24 provider unreachable apply failure | implemented | Provider cancel failure is retained as redacted action evidence while the task is released | redacted provider action, pending task, lost hand, succeeded recovery execution |
 | 25 normal context/session/memory flow | implemented | Downstream task receives prior artifact and run-local memory through managed context | context packet refs, task envelope, completed hands/tasks, accepted artifacts |
-| 26 abnormal context/session/memory recovery | implemented | Consumer Tork/Pi runner validation failure points to the producer artifact, records lineage repair context, resets the session, and rebuilds retry context from checkpoint, producer artifact, and run-local memory | producer hand, failed consumer hand, rejected artifact, `failedArtifactRefs`, `artifact_repair_marker`, `runtime.fault_injected`, session reset, checkpoint refs, memory refs, retry envelope, resolved exception |
 | 27 runtime API completeness | implemented | Operator API covers lifecycle, stream, execution, session, and memory surfaces | run actions, pause command, run summary, execution projection, hand executions, session/run events, SSE stream, memory approval, runtime health/tick |
 | 28 llm-constrained workflow end-to-end | implemented | Planner draft uses llm-constrained orchestration, materializes reviewer tasks, and completes task callbacks through real Tork/Pi scheduling | planner draft snapshot, reviewer profiles, task order, per-task callback evidence, run.completed |
 | 29 llm dynamic workflow materialization | implemented | Planner draft/run from llm-constrained default llm path verifies pre-callback task envelope materialized refs, skills, and tool-proxy policy, then reaches passed without persisted plaintext secret markers | planner trace composerMode llm, reviewer profiles present, per-task `task_envelope` materialized refs before callback, run passed, persisted-surface `plaintextSecret` negative check |
-| 30 runtime dynamic repair node generation | implemented | Failed validation callback invokes the LLM workflow composer, appends bounded repair/reverify tasks, reconnects pending downstream tasks, and persists generated agent profiles into the live manifest | failed verifier hand, `workflow_dynamic_repair_revision`, new task rows, generated agent profiles, downstream dependency change, `workflow.dynamic_repair_revision_applied` |
 | 31 one-prompt goal contract software delivery | implemented | One user prompt is interpreted into a software Goal Contract, composed into a compound DAG, and completed through a dedicated Tork instance without orchestration shortcuts | production interpreter contract/coverage hashes, isolated Tork jobs, accepted dependency artifacts, passed requirement evaluators, satisfied goal outcome |
 | 32 one-prompt goal contract article delivery | implemented | One user prompt is interpreted into a design/article Goal Contract and produces a self-contained offline article through a dedicated Tork instance | accepted HTML and screenshot artifacts, network-disabled browser proof, frozen Library version/content hash after head mutation, satisfied goal outcome |
 
@@ -105,7 +97,7 @@ npm run test:e2e:postgres:32   # one prompt article goal with offline screenshot
 
 1. Add `tests/e2e-postgres/cases/NN-description.test.ts`.
 2. Add a package script `test:e2e:postgres:NN`.
-3. Update this README and `postgres-real-matrix-static.test.ts`.
+3. Update this README and the numbered case script list in `package.json`.
 4. Keep the case independent: create its own Postgres database and clean it up.
 5. Assert real lifecycle/read-model evidence, not just successful HTTP responses.
 
@@ -118,16 +110,6 @@ npm run test:e2e:postgres:29
 ```
 
 Case 29 validates llm-constrained planner draft + run creation (`composerMode: llm` by default), reviewer-profile task materialization, task envelope materialized library refs/skills/tool-proxy policy presence before each callback completion, run terminal `passed`, and no persisted `plaintextSecret`.
-
-## Case 30
-
-Dynamic runtime repair node generation coverage command:
-
-```bash
-npm run test:e2e:postgres:30
-```
-
-Case 30 validates that a failed validation callback keeps the run active, calls the runtime LLM workflow composer, appends new repair/reverify tasks to the persisted run, reconnects pending downstream tasks to the generated reverify task, and verifies the appended tasks use validated generated agent profiles from the LLM composition output.
 
 ## Case 31
 

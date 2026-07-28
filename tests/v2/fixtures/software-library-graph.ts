@@ -190,8 +190,8 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
         skillRefs: ["software-repo-discovery"],
         mcpGrantRefs: [],
         memoryScopes: ["workspace", "run"],
-        contextPolicyRef: "context-default",
-        sessionPolicyRef: "session-default",
+        contextPolicyRef: "policy.software-context-default",
+        sessionPolicyRef: "policy.software-session-default",
         toolPolicy: {
           allowedTools: ["workspace-read"],
           deniedTools: [],
@@ -223,8 +223,8 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
         skillRefs: ["software-spec-review"],
         mcpGrantRefs: [],
         memoryScopes: ["workspace", "run"],
-        contextPolicyRef: "context-default",
-        sessionPolicyRef: "session-default",
+        contextPolicyRef: "policy.software-context-default",
+        sessionPolicyRef: "policy.software-session-default",
         toolPolicy: {
           allowedTools: ["workspace-read"],
           deniedTools: [],
@@ -256,8 +256,8 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
         skillRefs: ["software-implementation"],
         mcpGrantRefs: ["filesystem-workspace"],
         memoryScopes: ["workspace", "run"],
-        contextPolicyRef: "context-default",
-        sessionPolicyRef: "session-default",
+        contextPolicyRef: "policy.software-context-default",
+        sessionPolicyRef: "policy.software-session-default",
         toolPolicy: {
           allowedTools: ["workspace-read", "workspace-write", "shell-command"],
           deniedTools: [],
@@ -289,8 +289,8 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
         skillRefs: ["software-verification"],
         mcpGrantRefs: [],
         memoryScopes: ["workspace", "run"],
-        contextPolicyRef: "context-default",
-        sessionPolicyRef: "session-default",
+        contextPolicyRef: "policy.software-context-default",
+        sessionPolicyRef: "policy.software-session-default",
         toolPolicy: {
           allowedTools: ["workspace-read", "shell-command"],
           deniedTools: [],
@@ -322,8 +322,8 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
         skillRefs: ["software-code-quality-review"],
         mcpGrantRefs: [],
         memoryScopes: ["workspace", "run"],
-        contextPolicyRef: "context-default",
-        sessionPolicyRef: "session-default",
+        contextPolicyRef: "policy.software-context-default",
+        sessionPolicyRef: "policy.software-session-default",
         toolPolicy: {
           allowedTools: ["workspace-read", "shell-command"],
           deniedTools: [],
@@ -355,8 +355,8 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
         skillRefs: ["software-summary"],
         mcpGrantRefs: [],
         memoryScopes: ["workspace", "run"],
-        contextPolicyRef: "context-default",
-        sessionPolicyRef: "session-default",
+        contextPolicyRef: "policy.software-context-default",
+        sessionPolicyRef: "policy.software-session-default",
         toolPolicy: {
           allowedTools: ["workspace-read"],
           deniedTools: [],
@@ -375,7 +375,7 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
     objectKind: "skill_spec",
     state: {
       role: "explorer",
-      instructions: [
+      body: [
         "Inspect repository structure, identify entry points, and draft a scoped implementation plan.",
         "Workflow composition guidance: start from the smallest sufficient DAG. For a simple bug fix, an implement task followed by a verify task is valid. Add repo/spec review only when requirements or architecture are unclear. Add code-quality review for broad, risky, shared, or maintainability-sensitive changes. Add a separate summary task only when the run needs standalone synthesis. Never add review or summary nodes just to satisfy a fixed task count.",
       ].join(" "),
@@ -390,7 +390,7 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
     objectKind: "skill_spec",
     state: {
       role: "checker",
-      instructions: "Review plan completeness against goals, acceptance criteria, and risk notes.",
+      body: "Review plan completeness against goals, acceptance criteria, and risk notes.",
       allowedTools: ["workspace-read"],
       requiredMounts: ["workspace"],
       mcpRequirements: [],
@@ -402,7 +402,7 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
     objectKind: "skill_spec",
     state: {
       role: "maker",
-      instructions: "Implement code changes, run relevant checks, and summarize implementation evidence.",
+      body: "Implement code changes, run relevant checks, and summarize implementation evidence.",
       allowedTools: ["shell", "workspace-read", "workspace-write"],
       requiredMounts: ["workspace"],
       mcpRequirements: ["filesystem-workspace"],
@@ -414,7 +414,7 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
     objectKind: "skill_spec",
     state: {
       role: "checker",
-      instructions: "Validate behavior with deterministic checks and produce a verification report.",
+      body: "Validate behavior with deterministic checks and produce a verification report.",
       allowedTools: ["shell", "workspace-read"],
       requiredMounts: ["workspace"],
       mcpRequirements: [],
@@ -426,7 +426,7 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
     objectKind: "skill_spec",
     state: {
       role: "checker",
-      instructions: "Review maintainability, readability, and risk concentration of the code changes.",
+      body: "Review maintainability, readability, and risk concentration of the code changes.",
       allowedTools: ["shell", "workspace-read"],
       requiredMounts: ["workspace"],
       mcpRequirements: [],
@@ -438,7 +438,7 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
     objectKind: "skill_spec",
     state: {
       role: "summarizer",
-      instructions: "Summarize delivered outcomes, verification evidence, and follow-up work.",
+      body: "Summarize delivered outcomes, verification evidence, and follow-up work.",
       allowedTools: ["workspace-read"],
       requiredMounts: ["workspace"],
       mcpRequirements: [],
@@ -475,6 +475,7 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
     state: {
       displayName: "Filesystem Workspace MCP Grant",
       serverId: "filesystem-workspace",
+      transport: "stdio",
       allowedTools: ["read_file", "write_file", "list_files"],
       sideEffect: "write",
       requiresApproval: false,
@@ -636,61 +637,6 @@ const SOFTWARE_OBJECTS: readonly SeedObject[] = [
       requiredArtifact: "artifact.completion_report",
       evaluators: [{ id: "software-completion-quality-schema", kind: "schema", config: {}, required: true }],
       onFailure: { defaultStrategy: "request-workflow-revision" },
-    },
-  },
-  {
-    objectKey: "policy.software-default",
-    objectKind: "policy_bundle",
-    state: { workspacePolicy: "git-workspace", toolPolicy: "role-based" },
-  },
-  {
-    objectKey: "policy.software-context-default",
-    objectKind: "policy_bundle",
-    state: {
-      id: "software-context-default",
-      policyKind: "context",
-      maxInputTokens: 120000,
-      memoryPolicyRef: "software-memory-default",
-      includeAgentsMd: true,
-      includeWorkspaceSummary: true,
-    },
-  },
-  {
-    objectKey: "policy.software-session-default",
-    objectKind: "policy_bundle",
-    state: {
-      id: "software-session-default",
-      policyKind: "session",
-      checkpointOn: ["task-start", "artifact-accepted", "before-recovery"],
-      allowFork: true,
-      allowReset: true,
-      allowRollback: true,
-    },
-  },
-  {
-    objectKey: "policy.software-memory-default",
-    objectKind: "policy_bundle",
-    state: {
-      id: "software-memory-default",
-      policyKind: "memory",
-      providerRef: "postgres",
-      scopes: ["software", "project"],
-      maxInjectedTokens: 1500,
-      maxCandidates: 5,
-      requireWriteApproval: true,
-    },
-  },
-  {
-    objectKey: "policy.software-workspace-default",
-    objectKind: "policy_bundle",
-    state: {
-      id: "software-git-workspace",
-      policyKind: "workspace",
-      provider: "git",
-      snapshotAtTaskStart: true,
-      snapshotAtAcceptedArtifact: true,
-      forkOnCheckerReject: true,
-      rollbackOnTestFailure: true,
     },
   },
   {
@@ -975,11 +921,69 @@ const SOFTWARE_EDGES: readonly SeedEdge[] = [
 ];
 
 export async function seedSoftwareLibraryGraph(db: SouthstarDb): Promise<void> {
+  await seedSoftwarePolicyBundles(db);
   for (const object of SOFTWARE_OBJECTS) {
     await upsertSeedObject(db, object);
   }
   for (const edge of SOFTWARE_EDGES) {
     await upsertSeedEdge(db, edge);
+  }
+}
+
+export async function seedSoftwarePolicyBundles(db: SouthstarDb): Promise<void> {
+  const policies: SeedObject[] = [
+    {
+      objectKey: "policy.software-context-default",
+      objectKind: "policy_bundle",
+      state: {
+        policyKind: "context",
+        maxInputTokens: 120000,
+        memoryPolicyRef: "policy.software-memory-default",
+        includeAgentsMd: true,
+        includeWorkspaceSummary: true,
+      },
+    },
+    {
+      objectKey: "policy.software-session-default",
+      objectKind: "policy_bundle",
+      state: {
+        policyKind: "session",
+        checkpointOn: ["task-start", "artifact-accepted", "before-recovery"],
+        allowFork: true,
+        allowReset: true,
+        allowRollback: true,
+      },
+    },
+    {
+      objectKey: "policy.software-memory-default",
+      objectKind: "policy_bundle",
+      state: {
+        policyKind: "memory",
+        providerRef: "postgres",
+        scopes: ["software", "project"],
+        maxInjectedTokens: 1500,
+        maxCandidates: 5,
+        requireWriteApproval: true,
+        allowedKinds: ["preference", "architecture_decision", "domain_pattern", "failure_lesson", "artifact_summary", "workflow_learning"],
+        ranking: { relevanceWeight: 0.5, recencyWeight: 0.2, successWeight: 0.2, confidenceWeight: 0.1 },
+        compression: { strategy: "none", maxTokensPerMemory: 800 },
+      },
+    },
+    {
+      objectKey: "policy.software-workspace-default",
+      objectKind: "policy_bundle",
+      state: {
+        policyKind: "workspace",
+        provider: "git",
+        snapshotAtTaskStart: true,
+        snapshotAtAcceptedArtifact: true,
+        forkOnCheckerReject: true,
+        rollbackOnTestFailure: true,
+      },
+    },
+  ];
+  for (const policy of policies) {
+    await upsertSeedObject(db, policy);
   }
 }
 

@@ -4,6 +4,7 @@ id: agent.marketing-tiktok-strategist
 title: "TikTok 策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-tiktok-strategist","responsibility":"TikTok 营销专家，适合出海营销场景。擅长病毒式内容创作、算法优化和社区运营，精通 TikTok 独特的文化生态和玩法。","defaultAgentProfileRef":"generated.agent_profile.marketing-tiktok-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-tiktok-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-tiktok-strategist"
 importSourcePath: "marketing/marketing-tiktok-strategist.md"

@@ -4,6 +4,7 @@ id: agent.technical-translator-agent
 title: "技术翻译专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"technical-translator-agent","responsibility":"专注于技术领域的中英文双向翻译，精通编程、AI、云计算等技术术语，确保技术文档的准确性和专业性","defaultAgentProfileRef":"generated.agent_profile.technical-translator-agent","allowedAgentProfileRefs":["generated.agent_profile.technical-translator-agent"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.technical-translator-agent"
 importSourcePath: "specialized/technical-translator-agent.md"

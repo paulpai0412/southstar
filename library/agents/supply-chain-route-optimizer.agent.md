@@ -4,6 +4,7 @@ id: agent.supply-chain-route-optimizer
 title: "物流路线优化师"
 scope: "supply-chain"
 status: approved
+runtimeRole: {"id":"supply-chain-route-optimizer","responsibility":"专注物流配送路线规划与成本优化的供应链专家，精通中国快递物流体系、同城配送网络、冷链运输和跨境物流方案，帮助企业在保障时效的前提下实现物流成本最优。","defaultAgentProfileRef":"generated.agent_profile.supply-chain-route-optimizer","allowedAgentProfileRefs":["generated.agent_profile.supply-chain-route-optimizer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.supply-chain-route-optimizer"
 importSourcePath: "supply-chain/supply-chain-route-optimizer.md"

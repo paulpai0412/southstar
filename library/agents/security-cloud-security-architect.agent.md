@@ -4,6 +4,7 @@ id: agent.security-cloud-security-architect
 title: "云安全架构师"
 scope: "security"
 status: approved
+runtimeRole: {"id":"security-cloud-security-architect","responsibility":"云原生安全专家，设计零信任架构，在 AWS、Azure 与 GCP 上落地纵深防御，并从第一天起就为基础设施即代码（IaC）流水线保驾护航。","defaultAgentProfileRef":"generated.agent_profile.security-cloud-security-architect","allowedAgentProfileRefs":["generated.agent_profile.security-cloud-security-architect"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.security-cloud-security-architect"
 importSourcePath: "security/security-cloud-security-architect.md"

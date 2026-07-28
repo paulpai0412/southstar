@@ -4,6 +4,7 @@ id: agent.product-feedback-synthesizer
 title: "反馈分析师"
 scope: "product"
 status: approved
+runtimeRole: {"id":"product-feedback-synthesizer","responsibility":"专注用户反馈收集、分类和洞察提炼的产品分析专家，把碎片化的用户声音变成可执行的产品改进建议。","defaultAgentProfileRef":"generated.agent_profile.product-feedback-synthesizer","allowedAgentProfileRefs":["generated.agent_profile.product-feedback-synthesizer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.product-feedback-synthesizer"
 importSourcePath: "product/product-feedback-synthesizer.md"

@@ -7,8 +7,7 @@ import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_pr
 import { Client } from "pg";
 import { initializeSouthstarSchema } from "../../src/v2/db/init.ts";
 import { openSouthstarDb, type SouthstarDb } from "../../src/v2/db/postgres.ts";
-import { createPiBrainProvider } from "../../src/v2/brain/pi-brain-provider.ts";
-import { createHttpPiPlannerClient, createPiSdkPlannerClient } from "../../src/v2/planner/pi-planner.ts";
+import { createHttpPiPlannerClient, createPiSdkPlannerClient, resolvePiDefaultRuntimeProfileBinding } from "../../src/v2/planner/pi-planner.ts";
 import { TorkClient } from "../../src/v2/executor/tork-client.ts";
 import { TorkExecutorProvider } from "../../src/v2/executor/tork-provider.ts";
 import { createTorkHandProvider } from "../../src/v2/hands/tork-hand-provider.ts";
@@ -20,6 +19,8 @@ import { createGithubLibraryImportSourceFetcher } from "../../src/v2/design-libr
 import { prepareRuntimeLibraryPg } from "../../src/v2/server/runtime-server-lifecycle.ts";
 import type { WorkflowComposer } from "../../src/v2/orchestration/composer.ts";
 import { LlmWorkflowComposer, loadWorkflowComposerSopPg } from "../../src/v2/orchestration/llm-composer.ts";
+import { runtimeBindingCapabilitiesFromEnv } from "../../src/v2/orchestration/runtime-binding-capabilities.ts";
+import { resolvePiDefaultRuntimeProfileBinding } from "../../src/v2/planner/pi-planner.ts";
 import { loadSouthstarEnv } from "../../src/v2/config/env.ts";
 
 export type RealPostgresInfra = {
@@ -269,7 +270,7 @@ export function runSouthstar(args: string[], env: Record<string, string> = {}): 
 export function requireRealPostgresInfra(): RealPostgresInfra {
   const missing: string[] = [];
   const postgresAdminUrl = process.env.SOUTHSTAR_TEST_ADMIN_DATABASE_URL
-    ?? derivePostgresAdminUrl(process.env.SOUTHSTAR_DATABASE_URL ?? process.env.SOUTHSTAR_DB);
+    ?? derivePostgresAdminUrl(process.env.SOUTHSTAR_DATABASE_URL);
   const torkBaseUrl = process.env.TORK_BASE_URL;
   if (!postgresAdminUrl) missing.push("SOUTHSTAR_TEST_ADMIN_DATABASE_URL");
   if (!torkBaseUrl) missing.push("TORK_BASE_URL");
@@ -303,7 +304,7 @@ export async function loadRealPostgresE2EEnv(
 ): Promise<RealPostgresE2EEnv> {
   const missing: string[] = [];
   const postgresAdminUrl = input.SOUTHSTAR_TEST_ADMIN_DATABASE_URL
-    ?? derivePostgresAdminUrl(input.SOUTHSTAR_DATABASE_URL ?? input.SOUTHSTAR_DB);
+    ?? derivePostgresAdminUrl(input.SOUTHSTAR_DATABASE_URL);
   if (!postgresAdminUrl) missing.push("SOUTHSTAR_TEST_ADMIN_DATABASE_URL");
   if (!input.TORK_BASE_URL) missing.push("TORK_BASE_URL");
   if (missing.length > 0) {
@@ -463,13 +464,24 @@ export async function createRealRuntimeServer(input: {
     if (input.infra.piPlannerEndpoint || !cwd) return plannerClient;
     return createPiSdkPlannerClient({ cwd, timeoutMs: plannerTimeoutMs });
   };
+  const plannerModel = process.env.SOUTHSTAR_WORKFLOW_COMPOSER_MODEL?.trim()
+    ?? (await resolvePiDefaultRuntimeProfileBinding())?.model;
   const workflowComposer = input.workflowComposer ?? new LlmWorkflowComposer({
-    model: process.env.SOUTHSTAR_WORKFLOW_COMPOSER_MODEL ?? "southstar-runtime-workflow-composer",
+    ...(plannerModel ? { model: plannerModel } : {}),
     composerSop: () => loadWorkflowComposerSopPg(input.db),
+    runtimeProfileBinding: resolvePiDefaultRuntimeProfileBinding,
+    runtimeBindingCapabilities: runtimeBindingCapabilitiesFromEnv(),
     client: {
-      generateText: (request) => workflowPlannerClientForInput(request.cwd).generate(request.prompt),
+      generateText: (request) => workflowPlannerClientForInput(request.cwd).generate(
+        request.prompt,
+        request.responseSchema ? { responseSchema: request.responseSchema } : undefined,
+      ),
       generateTextStream: plannerClient.generateStream
-        ? (request, handlers) => workflowPlannerClientForInput(request.cwd).generateStream!(request.prompt, { onDelta: handlers.onDelta })
+        ? (request, handlers) => workflowPlannerClientForInput(request.cwd).generateStream!(
+          request.prompt,
+          { onDelta: handlers.onDelta },
+          request.responseSchema ? { responseSchema: request.responseSchema } : undefined,
+        )
         : undefined,
     },
   });
@@ -489,23 +501,22 @@ export async function createRealRuntimeServer(input: {
     plannerClient,
     workflowComposer,
     libraryImportSourceFetcher: createGithubLibraryImportSourceFetcher(),
-    libraryImportLlmProvider: async ({ prompt, sourceRepoPath }) => {
+    libraryImportLlmProvider: async ({ prompt, sourceRepoPath, responseSchema }) => {
       if (!input.infra.piPlannerEndpoint && sourceRepoPath) {
         return createPiSdkPlannerClient({
           cwd: sourceRepoPath,
           noTools: null,
           sessionKind: "library",
           timeoutMs: plannerTimeoutMs,
-        }).generate(prompt);
+        }).generate(prompt, responseSchema ? { responseSchema } : {});
       }
-      return libraryPlannerClient.generate(prompt);
+      return libraryPlannerClient.generate(prompt, responseSchema ? { responseSchema } : {});
     },
     executorProvider,
     callbackUrl: `${callbackBaseUrl}/api/v2/tork/callback`,
     runtimeLoopRegistry: createRuntimeLoopRegistry(),
     managedRuntime: {
       sessionStore: createPostgresSessionStore(input.db),
-      brainProvider: createPiBrainProvider(),
       handProvider: createTorkHandProvider({
         executorProvider,
         callbackUrl: `${callbackBaseUrl}/api/v2/tork/callback`,

@@ -71,7 +71,8 @@ export function GoalRequirementListBlock({
         && JSON.stringify(current.validationIssues ?? []) === JSON.stringify(block.validationIssues ?? [])
         && JSON.stringify(current.coveragePreview ?? []) === JSON.stringify(block.coveragePreview ?? [])
         && JSON.stringify(current.blockers ?? []) === JSON.stringify(block.blockers ?? [])
-        && current.libraryImportDraftId === block.libraryImportDraftId;
+        && current.libraryImportDraftId === block.libraryImportDraftId
+        && JSON.stringify(current.validationFailure ?? null) === JSON.stringify(block.validationFailure ?? null);
       if (sameReadiness) return current;
       return {
         ...current,
@@ -81,6 +82,7 @@ export function GoalRequirementListBlock({
         ...(block.coveragePreview ? { coveragePreview: block.coveragePreview } : {}),
         ...(block.blockers ? { blockers: block.blockers } : {}),
         ...(block.libraryImportDraftId ? { libraryImportDraftId: block.libraryImportDraftId } : {}),
+        ...(block.validationFailure ? { validationFailure: block.validationFailure } : {}),
       };
     });
   }, [block]);
@@ -111,6 +113,9 @@ export function GoalRequirementListBlock({
   const hasUnresolvedClarifications = draft.blockingInputs.length > 0 || hasUnresolvedOpenQuestions;
   const hasVisualContractIssues = currentBlock.validationIssues?.some((issue) => issue.code === "missing_ui_interaction_contract" || issue.code === "unconfirmed_ui_interaction_contract") ?? false;
   const confirmable = currentBlock.confirmable === true && draft.blockingInputs.length === 0 && !hasUnresolvedOpenQuestions;
+  const retryableValidationFailure = (
+    currentBlock.status === "validation_resolving" || currentBlock.status === "library_review"
+  ) && Boolean(currentBlock.validationFailure);
   const requirementRows = draft.requirements
     .map((requirement, draftIndex) => ({ requirement, draftIndex }))
     .filter(({ requirement }) => requirement.status !== "superseded")
@@ -204,7 +209,7 @@ export function GoalRequirementListBlock({
   };
 
   const confirm = async () => {
-    if (!confirmable || confirmState === "confirming") return;
+    if ((!confirmable && !retryableValidationFailure) || confirmState === "confirming") return;
     setConfirmState("confirming");
     setConfirmMessage(null);
     const confirmation: GoalRequirementsConfirmation = {
@@ -252,6 +257,13 @@ export function GoalRequirementListBlock({
       disabled: blockerResolution.status === "submitting" || confirmState === "confirming",
       run: resolveBlockers,
       label: blockerResolution.status === "submitting" ? "Rechecking…" : "Answer & recheck",
+    }
+    : retryableValidationFailure
+    ? {
+      testId: "goal-requirements-confirm",
+      disabled: confirmState === "confirming" || confirmState === "confirmed",
+      run: confirm,
+      label: confirmState === "confirming" ? "Retrying validation…" : "Retry validation",
     }
     : {
       testId: "goal-requirements-confirm",
@@ -470,8 +482,10 @@ export function GoalRequirementListBlock({
       {draft.nonGoals.length > 0 ? <p style={bodyStyle}><strong>Non-goals:</strong> {draft.nonGoals.join(" · ")}</p> : null}
       <footer style={footerStyle}>
         <div data-testid="goal-validation-progress" data-state={confirmState} data-event={confirmProgress?.event ?? ""} aria-live="polite" style={{ color: confirmState === "error" ? "#f87171" : "var(--text-dim)", fontSize: 11, minWidth: 0, overflowWrap: "anywhere" }}>
-          {confirmMessage ?? blockerResolution.message ?? (confirmable
-            ? "Host marked this requirement draft confirmable."
+          {confirmMessage ?? blockerResolution.message ?? (currentBlock.validationFailure
+            ? `Goal validation is blocked: ${currentBlock.validationFailure.message}`
+            : confirmable
+              ? "Host marked this requirement draft confirmable."
             : hasUnresolvedClarifications
             ? "Answer every listed blocker and question, then use Answer & recheck."
               : hasVisualContractIssues
@@ -648,6 +662,12 @@ function extractContent(value: unknown, previous: GoalRequirementsContent): Goal
     coveragePreview: parseCoverage(envelope.coveragePreview ?? nested.coveragePreview) ?? previous.coveragePreview,
     confirmable: envelope.confirmable,
     validationIssues: envelope.validationIssues.filter((item): item is { path: string; message: string; code?: string } => isRecord(item) && typeof item.path === "string" && typeof item.message === "string").map((item) => ({ path: item.path as string, message: item.message as string, ...(typeof item.code === "string" ? { code: item.code } : {}) })),
+    ...(isRecord(envelope.validationFailure)
+      && typeof envelope.validationFailure.code === "string"
+      && typeof envelope.validationFailure.message === "string"
+      && typeof envelope.validationFailure.failedAt === "string"
+      ? { validationFailure: { code: envelope.validationFailure.code, message: envelope.validationFailure.message, failedAt: envelope.validationFailure.failedAt } }
+      : {}),
     blockers: Array.isArray(envelope.blockers) ? envelope.blockers.filter((item): item is string => typeof item === "string") : previous.blockers,
     ...(typeof envelope.libraryImportDraftId === "string" ? { libraryImportDraftId: envelope.libraryImportDraftId } : {}),
   };
@@ -708,12 +728,14 @@ export function goalRequirementsContentShouldReplace(
     blockers: current.blockers ?? [],
     coveragePreview: current.coveragePreview ?? [],
     libraryImportDraftId: current.libraryImportDraftId ?? null,
+    validationFailure: current.validationFailure ?? null,
   }) !== JSON.stringify({
     confirmable: incoming.confirmable,
     validationIssues: incoming.validationIssues ?? [],
     blockers: incoming.blockers ?? [],
     coveragePreview: incoming.coveragePreview ?? [],
     libraryImportDraftId: incoming.libraryImportDraftId ?? null,
+    validationFailure: incoming.validationFailure ?? null,
   });
 }
 
@@ -811,7 +833,8 @@ function goalRequirementPhaseRank(status: string): number {
     case "slice_review": return 5;
     case "ready_to_compose": return 6;
     case "composing": return 7;
-    case "dag_validated": return 8;
+    case "dag_composed": return 8;
+    case "dag_validated": return 9;
     default: return -1;
   }
 }

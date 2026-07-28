@@ -8,7 +8,7 @@ import { appendHistoryEventPg, createWorkflowRunPg, createWorkflowTaskPg, upsert
 import { createPostgresPlannerDraft, createPostgresRunFromDraft } from "../../src/v2/ui-api/postgres-run-api.ts";
 import { DeterministicFixtureComposer, seedDeterministicWorkflowGraph } from "./fixtures/deterministic-workflow-composer.ts";
 import { createTestPostgresDb } from "./postgres-test-utils.ts";
-import { fixedGoalInterpreter, softwareGoalContract } from "./fixtures/goal-contract.ts";
+import { softwareGoalContract } from "./fixtures/goal-contract.ts";
 import { canonicalGoalDesignPackageFixture } from "./fixtures/goal-design.ts";
 
 test("operator task debug route returns task detail, descending task history, resources, artifact refs, and actions", async () => {
@@ -247,8 +247,8 @@ test("run creation preserves planner draft cwd and operator overview exposes cwd
     const goalContract = softwareGoalContract("implement calc sum with cwd");
     const draft = await createPostgresPlannerDraft(db, {
       goalPrompt: "implement calc sum with cwd",
+      goalContract,
       cwd: "/home/timmypai/apps/customer-todo-web",
-      goalInterpreter: fixedGoalInterpreter(goalContract),
       goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
       composer: new DeterministicFixtureComposer(),
     });

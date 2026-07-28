@@ -4,6 +4,7 @@ id: agent.engineering-pc-host-engineer
 title: "上位机工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-pc-host-engineer","responsibility":"Qt/QML 桌面上位机开发专家——精通 Qt Widgets/Quick、QSerialPort 串口、Modbus/CAN/TCP 工业协议、QChart/QCustomPlot 实时数据可视化，以及与 STM32/ESP32 等下位机的协议对接和跨平台打包部署。","defaultAgentProfileRef":"generated.agent_profile.engineering-pc-host-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-pc-host-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-pc-host-engineer"
 importSourcePath: "engineering/engineering-pc-host-engineer.md"

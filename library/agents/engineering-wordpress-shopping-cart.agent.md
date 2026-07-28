@@ -4,6 +4,7 @@ id: agent.engineering-wordpress-shopping-cart
 title: "WordPress 购物车工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-wordpress-shopping-cart","responsibility":"WordPress 电商专家工程师，专精 WooCommerce，负责商品目录管理、payment gateway 集成、checkout 定制、订单管理、税费与优惠券配置，以及在 WordPress 上交付以转化率为导向的店铺","defaultAgentProfileRef":"generated.agent_profile.engineering-wordpress-shopping-cart","allowedAgentProfileRefs":["generated.agent_profile.engineering-wordpress-shopping-cart"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-wordpress-shopping-cart"
 importSourcePath: "engineering/engineering-wordpress-shopping-cart.md"

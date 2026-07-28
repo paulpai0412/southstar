@@ -20,8 +20,7 @@ const ACTIVE_STATUSES = new Set(["claimed", "queued", "running"]);
  * Decide whether a pending task may claim a slot while other tasks are active.
  * Explicit shared writes are serialized, append-only writes are parallel only
  * when their namespaces are disjoint. Missing mutation metadata blocks the
- * claim so persisted legacy manifests cannot silently run under an unknown
- * concurrency policy.
+ * claim so a task cannot silently run without an explicit concurrency policy.
  */
 export function decideWorkspaceClaim(
   candidate: WorkspaceTaskConcurrencyState,

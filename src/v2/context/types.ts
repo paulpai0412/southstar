@@ -17,6 +17,7 @@ export type GoalRequirementContext = {
     acceptanceCriteria: string[];
     expectedArtifacts: Array<{ mediaType: string; description: string }>;
     producerTaskIds: string[];
+    evidenceTaskIds?: string[];
     evaluatorTaskIds: string[];
     criterionIds: string[];
     requiredEvidenceKinds: string[];

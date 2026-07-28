@@ -4,6 +4,7 @@ id: agent.engineering-embedded-linux-driver-engineer
 title: "嵌入式 Linux 驱动工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-embedded-linux-driver-engineer","responsibility":"嵌入式 Linux 内核驱动与 BSP 开发专家——精通 Linux 内核模块、设备树、Platform/I2C/SPI/USB 驱动框架、DMA、中断子系统、Yocto/Buildroot、U-Boot、交叉编译工具链。","defaultAgentProfileRef":"generated.agent_profile.engineering-embedded-linux-driver-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-embedded-linux-driver-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-embedded-linux-driver-engineer"
 importSourcePath: "engineering/engineering-embedded-linux-driver-engineer.md"

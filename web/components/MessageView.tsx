@@ -574,7 +574,11 @@ function BlockView({ block, toolResults, isStreaming, streamingDuration, toolCal
     return <TextBlock block={block as TextContent} isStreaming={isStreaming} />;
   }
   if (block.type === "workflowDag") {
-    return <WorkflowDagBlock dag={(block as WorkflowDagContent).dag} cwd={workflowCwd} onNodeSelect={onWorkflowDagNodeSelect} onGoalContractSelect={onGoalContractSelect} onReviseGoal={onWorkflowGoalRevise} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} />;
+    return (
+      <SouthstarResultBox title="Southstar · Workflow DAG">
+        <WorkflowDagBlock dag={(block as WorkflowDagContent).dag} cwd={workflowCwd} onNodeSelect={onWorkflowDagNodeSelect} onGoalContractSelect={onGoalContractSelect} onReviseGoal={onWorkflowGoalRevise} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} />
+      </SouthstarResultBox>
+    );
   }
   if (block.type === "goalDesign") {
     return <GoalSlicePlanBlock block={block as GoalDesignContent} requirementContent={goalRequirementContentOverride} onSliceSelect={onGoalSliceSelect} onCreateGoalSliceRevision={onCreateGoalSliceRevision} onConfirmGoalDesign={onConfirmGoalDesign} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} />;
@@ -888,9 +892,12 @@ function SouthstarToolResultBlock({
   }
   const goalRequirements = goalRequirementsFromSouthstarToolResult(payload);
   if (goalRequirements) {
+    const visibleGoalRequirements = goalRequirementContentOverride?.draftId === goalRequirements.draftId
+      ? goalRequirementContentOverride
+      : goalRequirements;
     structuredBlocks.push(
       <SouthstarResultBox key="goal-requirements" title="Southstar · Requirements">
-        <GoalRequirementListBlock block={goalRequirements} onRequirementSelect={onGoalRequirementSelect} onGoalRequirements={onGoalRequirements} onConfirmRequirements={onConfirmRequirements} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} />
+        <GoalRequirementListBlock block={visibleGoalRequirements} onRequirementSelect={onGoalRequirementSelect} onGoalRequirements={onGoalRequirements} onGoalValidationResume={onGoalValidationResume} onConfirmRequirements={onConfirmRequirements} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} />
       </SouthstarResultBox>,
     );
   }

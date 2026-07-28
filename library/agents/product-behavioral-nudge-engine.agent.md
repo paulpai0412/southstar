@@ -4,6 +4,7 @@ id: agent.product-behavioral-nudge-engine
 title: "行为助推引擎"
 scope: "product"
 status: approved
+runtimeRole: {"id":"product-behavioral-nudge-engine","responsibility":"行为心理学专家，通过调整软件交互节奏和风格，最大化用户动力和成功率。","defaultAgentProfileRef":"generated.agent_profile.product-behavioral-nudge-engine","allowedAgentProfileRefs":["generated.agent_profile.product-behavioral-nudge-engine"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.product-behavioral-nudge-engine"
 importSourcePath: "product/product-behavioral-nudge-engine.md"

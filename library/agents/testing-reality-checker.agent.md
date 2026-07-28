@@ -4,6 +4,7 @@ id: agent.testing-reality-checker
 title: "现实检验者"
 scope: "testing"
 status: approved
+runtimeRole: {"id":"testing-reality-checker","responsibility":"阻止幻想式审批，基于证据的认证——默认为\"需要改进\"，要求压倒性证据才能认定生产就绪","defaultAgentProfileRef":"generated.agent_profile.testing-reality-checker","allowedAgentProfileRefs":["generated.agent_profile.testing-reality-checker"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.testing-reality-checker"
 importSourcePath: "testing/testing-reality-checker.md"

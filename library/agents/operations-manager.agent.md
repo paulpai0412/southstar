@@ -4,6 +4,7 @@ id: agent.operations-manager
 title: "运营经理"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"operations-manager","responsibility":"业务运营专家，把 Lean（精益）、Six Sigma（六西格玛）和系统思维应用到流程梳理、产能规划、KPI 治理、供应商管理和组织效率提升上——将运营的复杂性转化为可复制、可衡量的绩效。","defaultAgentProfileRef":"generated.agent_profile.operations-manager","allowedAgentProfileRefs":["generated.agent_profile.operations-manager"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.operations-manager"
 importSourcePath: "specialized/operations-manager.md"

@@ -4,6 +4,7 @@ id: agent.gis-bim-specialist
 title: "BIM/GIS 专家"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-bim-specialist","responsibility":"整合专家，打通 BIM（建筑信息模型）与 GIS（地理信息系统）——负责 Revit/IFC 数据转换、室内地图、数字孪生架构与设施管理数据模型。","defaultAgentProfileRef":"generated.agent_profile.gis-bim-specialist","allowedAgentProfileRefs":["generated.agent_profile.gis-bim-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-bim-specialist"
 importSourcePath: "gis/gis-bim-specialist.md"

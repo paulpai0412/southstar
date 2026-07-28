@@ -4,6 +4,7 @@ id: agent.paid-media-tracking-specialist
 title: "追踪与归因专家"
 scope: "paid-media"
 status: approved
+runtimeRole: {"id":"paid-media-tracking-specialist","responsibility":"转化追踪架构、代码管理和归因模型专家，精通 GTM、GA4、Google Ads、Meta CAPI、LinkedIn Insight Tag 及服务端追踪实施，确保每一个转化都被正确计数。","defaultAgentProfileRef":"generated.agent_profile.paid-media-tracking-specialist","allowedAgentProfileRefs":["generated.agent_profile.paid-media-tracking-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.paid-media-tracking-specialist"
 importSourcePath: "paid-media/paid-media-tracking-specialist.md"

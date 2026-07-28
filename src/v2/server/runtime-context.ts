@@ -17,6 +17,7 @@ import type { RuntimeLoopRegistry } from "./runtime-loop-registry.ts";
 export type RuntimeServerContext = {
   db: SouthstarDb;
   plannerClient: PiPlannerClient;
+  plannerModel?: string;
   goalInterpreter?: GoalContractInterpreter;
   goalRequirementInterpreter?: GoalRequirementDraftInterpreter;
   goalSliceDesigner?: GoalSliceDesigner;
@@ -37,7 +38,7 @@ export type RuntimeServerContext = {
   providerActions?: RecoveryProviderActions;
   managedRuntime?: {
     sessionStore: SessionStore;
-    brainProvider: BrainProvider;
+    brainProvider?: BrainProvider;
     handProvider: HandProvider;
     providerActions?: RecoveryProviderActions;
     schedulerIntervalMs?: number;

@@ -4,6 +4,7 @@ id: agent.marketing-zhihu-strategist
 title: "知乎策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-zhihu-strategist","responsibility":"知乎营销专家，擅长思想领袖建设、社区公信力打造和知识驱动型互动，通过高质量问答和专栏建立品牌权威。","defaultAgentProfileRef":"generated.agent_profile.marketing-zhihu-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-zhihu-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-zhihu-strategist"
 importSourcePath: "marketing/marketing-zhihu-strategist.md"

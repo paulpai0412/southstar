@@ -144,6 +144,7 @@ export type GoalMissionReadModel = {
     entries: Array<{
       requirementId: string;
       producerTaskIds: string[];
+      evidenceTaskIds?: string[];
       artifactRefs: string[];
       artifactContractRefs?: string[];
       evaluatorTaskIds: string[];
@@ -188,7 +189,7 @@ export type WorkflowLineageReadModel = {
     dag: { id: string; mode: "draft" | "runtime"; status: string } | null;
     tasks: Array<{ id: string; requirementIds: string[]; sliceId?: string; status: string; roleRef?: string }>;
     producers: Array<{ taskId: string; artifactRefs: string[]; status: string }>;
-    artifacts: Array<{ ref: string; contractRefs: string[]; producerTaskIds: string[]; status: string }>;
+    artifacts: Array<{ ref: string; contractRefs: string[]; producerTaskIds: string[]; evidenceTaskIds?: string[]; status: string }>;
     evidence: Array<{ ref: string; checkIds: string[]; status: string }>;
     evaluators: Array<{ taskId: string; profileRefs: string[]; checkIds: string[]; status: string }>;
     completion: { status: string; passedChecks: number; blockingChecks: number; blockers: string[] };
@@ -304,6 +305,10 @@ export type PlannerDraftOrchestrationView = PlannerDraftResult & {
   orchestrationSnapshot?: unknown;
   plannerTrace?: unknown;
   repairAttempts?: unknown;
+  compositionDraftId?: string;
+  compositionStatus?: string;
+  compositionValidationIssues?: PlannerDraftValidationIssue[];
+  compositionTaskSummaries?: PlannerDraftTaskSummary[];
 };
 
 export type WorkflowRunResult = {

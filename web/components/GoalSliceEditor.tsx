@@ -150,7 +150,7 @@ export function GoalSliceEditor({
 
   const packageHash = selection.goalDesignPackageHash ?? pkg.packageHash;
   const phase = livePhase ?? selection.goalDesignPhase;
-  const frozen = phase === "composing" || phase === "dag_validated";
+  const frozen = phase === "composing" || phase === "dag_composed" || phase === "dag_validated";
   const canSave = Boolean(phase) && !frozen && Boolean(packageHash) && state.status !== "saving";
 
   const save = async () => {
@@ -162,7 +162,7 @@ export function GoalSliceEditor({
     try {
       const current = await readCurrentGoalDesignDraft(selection.draftId);
       if (!current.goalDesignPhase) throw new Error("Current Goal Design phase is unavailable.");
-      if (current.goalDesignPhase === "composing" || current.goalDesignPhase === "dag_validated") {
+      if (current.goalDesignPhase === "composing" || current.goalDesignPhase === "dag_composed" || current.goalDesignPhase === "dag_validated") {
         throw new Error("goal_design_frozen: the current Goal Design is no longer editable");
       }
       const response = await fetch(`/api/workflow/planner-drafts/${encodeURIComponent(selection.draftId)}/goal-design/slices/${encodeURIComponent(selection.selectedSliceId)}`, {

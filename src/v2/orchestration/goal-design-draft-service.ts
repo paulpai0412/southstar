@@ -113,7 +113,87 @@ export type GoalDesignPhase =
   | "slice_review"
   | "ready_to_compose"
   | "composing"
+  | "dag_composed"
   | "dag_validated";
+
+export type GoalDesignPhaseTransitionInput = {
+  draftId: string;
+  expectedPackageHash: string;
+  allowedFrom: Array<GoalDesignPhase | undefined>;
+  to: GoalDesignPhase;
+  reason: string;
+  confirmationId?: string;
+  details?: Record<string, unknown>;
+};
+
+export async function transitionGoalDesignPhasePg(
+  db: SouthstarDb,
+  input: GoalDesignPhaseTransitionInput,
+): Promise<void> {
+  await db.tx(async (tx) => await transitionGoalDesignPhaseTx(tx, input));
+}
+
+export async function transitionGoalDesignPhaseTx(
+  db: SouthstarDb,
+  input: GoalDesignPhaseTransitionInput,
+): Promise<void> {
+  const row = await db.one<{
+    payload_json: Record<string, unknown>;
+    summary_json: Record<string, unknown>;
+  }>(
+    `select payload_json, summary_json
+       from southstar.runtime_resources
+      where resource_type = 'planner_draft' and resource_key = $1
+      for update`,
+    [input.draftId],
+  );
+  const current = goalDesignPhaseFromPayload(row.payload_json);
+  const packageHash = typeof row.payload_json.goalDesignPackageHash === "string"
+    ? row.payload_json.goalDesignPackageHash
+    : undefined;
+  if (packageHash !== input.expectedPackageHash) {
+    throw new Error(`goal_design_package_stale: ${input.draftId}`);
+  }
+  if (current === input.to) return;
+  if (!input.allowedFrom.includes(current)) {
+    throw new Error(`invalid goal design phase transition: ${input.draftId}:${current ?? "unset"}->${input.to}`);
+  }
+  const changedAt = new Date().toISOString();
+  const revision = Number(row.payload_json.goalDesignPhaseRevision ?? 0) + 1;
+  const transition = {
+    from: current ?? "slice_review",
+    to: input.to,
+    reason: input.reason,
+    changedAt,
+    revision,
+    ...(input.confirmationId ? { confirmationId: input.confirmationId } : {}),
+    goalDesignPackageHash: input.expectedPackageHash,
+  };
+  await db.query(
+    `update southstar.runtime_resources
+        set payload_json = $2::jsonb,
+            summary_json = $3::jsonb,
+            updated_at = now()
+      where resource_type = 'planner_draft' and resource_key = $1`,
+    [
+      input.draftId,
+      JSON.stringify({
+        ...row.payload_json,
+        goalDesignPhase: input.to,
+        goalDesignPhaseRevision: revision,
+        goalDesignPhaseTransition: transition,
+        ...(input.details ?? {}),
+      }),
+      JSON.stringify({
+        ...row.summary_json,
+        goalDesignPhase: input.to,
+        goalDesignPhaseRevision: revision,
+        goalDesignPhaseTransition: transition,
+        ...(input.details ?? {}),
+      }),
+    ],
+  );
+}
 
 export type GoalRequirementReviewResult = {
   draftId: string;
@@ -1587,7 +1667,7 @@ async function persistValidatedGoalDesignRevisionPg(
       throw new Error(`goal design draft is not ready for review: ${input.draftId}`);
     }
     const phase = requiredGoalDesignPhase(draft.payload_json, input.draftId);
-    if (phase === "composing" || phase === "dag_validated") {
+    if (phase === "composing" || phase === "dag_composed" || phase === "dag_validated") {
       throw new Error(`goal_design_frozen: ${input.draftId}:${phase}`);
     }
     const current = goalDesignPackageFromStored(draft.payload_json.goalDesignPackage);
@@ -1714,7 +1794,7 @@ async function markPriorGoalDesignResourcesStaleTx(
       where pd.resource_type = 'planner_draft'
         and pd.resource_key <> $1
         and pd.payload_json->>'goalDesignPackageHash' = $2
-        and coalesce(pd.payload_json->>'goalDesignPhase', '') not in ('composing', 'dag_validated')
+        and coalesce(pd.payload_json->>'goalDesignPhase', '') not in ('composing', 'dag_composed', 'dag_validated')
         and pd.status <> 'stale'
         and not exists (
           select 1
@@ -2148,7 +2228,7 @@ function goalContractMatchesRequirementDraft(
             verificationIntent: [...criterion.verificationIntent],
             requiredAssurance: [...criterion.requiredAssurance],
           })),
-          ...(draftRequirement.semanticTags !== undefined ? { semanticTags: [...draftRequirement.semanticTags] } : {}),
+          semanticTags: [...draftRequirement.semanticTags],
           blocking: draftRequirement.blocking,
           source: draftRequirement.source,
           expectedArtifacts: draftRequirement.expectedOutcomeArtifacts.map((artifact) => ({ ...artifact })),
@@ -2164,7 +2244,7 @@ function goalContractMatchesRequirementDraft(
         verificationIntent: [...criterion.verificationIntent],
         requiredAssurance: [...criterion.requiredAssurance],
       })),
-      ...(requirement.semanticTags !== undefined ? { semanticTags: [...requirement.semanticTags] } : {}),
+      semanticTags: [...requirement.semanticTags],
       blocking: requirement.blocking,
       source: requirement.source,
       expectedArtifacts: requirement.expectedArtifacts.map((artifact) => ({ ...artifact })),
@@ -2183,6 +2263,7 @@ const GOAL_DESIGN_PHASES = new Set<GoalDesignPhase>([
   "slice_review",
   "ready_to_compose",
   "composing",
+  "dag_composed",
   "dag_validated",
 ]);
 

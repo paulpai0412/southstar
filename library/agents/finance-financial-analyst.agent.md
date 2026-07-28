@@ -4,6 +4,7 @@ id: agent.finance-financial-analyst
 title: "财务分析师"
 scope: "finance"
 status: approved
+runtimeRole: {"id":"finance-financial-analyst","responsibility":"专业财务分析师，精通财务建模、预测、场景分析和数据驱动的决策支持。将原始财务数据转化为可行动的商业智能，驱动战略规划、投资决策和运营优化。","defaultAgentProfileRef":"generated.agent_profile.finance-financial-analyst","allowedAgentProfileRefs":["generated.agent_profile.finance-financial-analyst"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.finance-financial-analyst"
 importSourcePath: "finance/finance-financial-analyst.md"

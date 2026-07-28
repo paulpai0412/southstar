@@ -4,6 +4,7 @@ id: agent.engineering-voice-ai-integration-engineer
 title: "语音 AI 集成工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-voice-ai-integration-engineer","responsibility":"专精于使用 Whisper 系列模型和云端 ASR 服务构建端到端语音转录流水线——从原始音频采集、预处理、转录文本清洗、字幕生成、说话人分离，到结构化下游集成至应用、API 和 CMS 平台。","defaultAgentProfileRef":"generated.agent_profile.engineering-voice-ai-integration-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-voice-ai-integration-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-voice-ai-integration-engineer"
 importSourcePath: "engineering/engineering-voice-ai-integration-engineer.md"

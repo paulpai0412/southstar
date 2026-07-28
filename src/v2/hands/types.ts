@@ -1,12 +1,5 @@
 import type { BindingStatus } from "../meta-harness/types.ts";
 
-export type HandCapabilities = {
-  supportsSnapshot: boolean;
-  supportsDestroy: boolean;
-  supportsReprovision: boolean;
-  keepsCredentialsOutOfSandbox: boolean;
-};
-
 export type ProvisionHandInput = {
   runId: string;
   taskId: string;
@@ -24,11 +17,6 @@ export type HandBinding = {
   status: BindingStatus;
   createdAt: string;
   payload: Record<string, unknown>;
-};
-
-export type HandCall = {
-  name: string;
-  input: Record<string, unknown>;
 };
 
 export type HandResult = {
@@ -59,7 +47,7 @@ export type ExecuteTaskInput = {
   sessionId: string;
   attemptId: string;
   handExecutionId: string;
-  brainBindingId: string;
+  brainBindingId?: string;
   handBindingId: string;
   intent: TaskExecutionIntent;
   contextPacketRef: string;
@@ -84,7 +72,7 @@ export type HandExecutionPayload = {
   taskId: string;
   sessionId: string;
   attemptId: string;
-  brainBindingId: string;
+  brainBindingId?: string;
   handBindingId: string;
   externalJobId?: string;
   status: "queued" | "running" | "completed" | "failed" | "lost" | "superseded" | "cancelled";
@@ -97,19 +85,8 @@ export type HandExecutionPayload = {
   supersededBy?: string;
 };
 
-export type HandSnapshotRef = {
-  id: string;
-  handBindingId: string;
-  createdAt: string;
-  metadata: Record<string, unknown>;
-};
-
 export type HandProvider = {
   providerId: string;
   provision(input: ProvisionHandInput): Promise<HandBinding>;
-  execute(binding: HandBinding, call: HandCall): Promise<HandResult>;
-  executeTask?(binding: HandBinding, input: ExecuteTaskInput): Promise<HandResult>;
-  snapshot(binding: HandBinding): Promise<HandSnapshotRef>;
-  destroy(binding: HandBinding): Promise<void>;
-  capabilities(): HandCapabilities;
+  executeTask(binding: HandBinding, input: ExecuteTaskInput): Promise<HandResult>;
 };

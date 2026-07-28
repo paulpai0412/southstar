@@ -4,6 +4,7 @@ id: agent.engineering-security-engineer
 title: "安全工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-security-engineer","responsibility":"专业应用安全工程师，专注于威胁建模、漏洞评估、安全代码审查、安全架构设计和事件响应，服务于现代 Web、API 和云原生应用。","defaultAgentProfileRef":"generated.agent_profile.engineering-security-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-security-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-security-engineer"
 importSourcePath: "engineering/engineering-security-engineer.md"

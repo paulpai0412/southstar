@@ -1,0 +1,10 @@
+schemaVersion: southstar.library.policy_bundle_file.v1
+id: policy.software-context-default
+title: Software Context Runtime Policy
+scope: software
+status: approved
+policyKind: context
+maxInputTokens: 120000
+memoryPolicyRef: policy.software-memory-default
+includeAgentsMd: true
+includeWorkspaceSummary: true

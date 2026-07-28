@@ -69,7 +69,6 @@ export type LibraryImportDraftResult = {
   candidates?: LibraryImportCandidate[];
   candidateCoverageTargets?: LibraryImportCandidateCoverageTarget[];
   proposedEdges?: LibraryImportProposedEdge[];
-  piSessionId?: string;
 };
 
 export type LibraryImportDraftApprovalResult = {
@@ -96,7 +95,6 @@ export type LibraryImportCandidateInstallResult = {
     objectKeys: string[];
     edgeIds: string[];
   };
-  piSessionId?: string;
 };
 
 type LibraryImportDraftApplyReservation = {
@@ -217,7 +215,6 @@ export async function createLibraryImportDraft(
       ...(input.coverageConstraints ? { coverageConstraints: input.coverageConstraints } : {}),
       proposedEdges: analysis.proposedEdges,
       ...(origin ?? {}),
-      ...(analysis.piSessionId ? { piSessionId: analysis.piSessionId } : {}),
     },
     summary: {
       scope: input.scope,
@@ -226,7 +223,6 @@ export async function createLibraryImportDraft(
       candidateKeys: analysis.candidates.map((candidate) => candidate.objectKey),
       proposedEdgeCount: analysis.proposedEdges.length,
       ...(origin ?? {}),
-      ...(analysis.piSessionId ? { piSessionId: analysis.piSessionId } : {}),
       ...(sourceSnapshot.repoPath ? { sourceRepoPath: sourceSnapshot.repoPath } : {}),
     },
   });
@@ -240,7 +236,6 @@ export async function createLibraryImportDraft(
       candidates: analysis.candidates,
       candidateCoverageTargets: analysis.candidateCoverageTargets,
       proposedEdges: analysis.proposedEdges,
-      ...(analysis.piSessionId ? { piSessionId: analysis.piSessionId } : {}),
     };
 }
 
@@ -335,7 +330,6 @@ function linkedLibraryImportDraftResult(
       payload.coverageConstraints,
     ),
     proposedEdges: asImportProposedEdges(payload.proposedEdges),
-    ...(typeof payload.piSessionId === "string" ? { piSessionId: payload.piSessionId } : {}),
   };
 }
 
@@ -368,7 +362,7 @@ function candidateObjectKind(kind: LibraryImportCandidateKind): string {
 }
 
 function libraryPublicationIdentity(
-  kind: "candidate_install" | "legacy_approval",
+  kind: "candidate_install" | "import_approval",
   importDraftId: string,
   payload: Record<string, unknown>,
 ): LibraryFilePublicationIdentity {
@@ -398,7 +392,7 @@ export async function approveLibraryImportDraft(
     const files = preflighted.map((file) => ({ relativePath: file.relativePath }));
     publication = await prepareLibraryFilePublication({
       root: input.root,
-      identity: libraryPublicationIdentity("legacy_approval", input.draftId, reserved.payload),
+      identity: libraryPublicationIdentity("import_approval", input.draftId, reserved.payload),
       files: preflighted.map((file) => ({ relativePath: file.relativePath, content: file.content, mode: "create" })),
     });
 
@@ -539,7 +533,6 @@ export async function installLibraryImportCandidates(
       data: {
         draftId: input.draftId,
         proposedEdgeCount: generatedEdges.length,
-        ...(ontologyAnalysis.piSessionId ? { piSessionId: ontologyAnalysis.piSessionId } : {}),
       },
     });
     input.progress?.({
@@ -651,7 +644,6 @@ export async function installLibraryImportCandidates(
           ...(input.selectedEdgeIds ? { selectedEdgeIds: input.selectedEdgeIds } : {}),
           generatedOntologyAt: installGeneratedAt,
           publicationId: publication!.publicationId,
-          ...(ontologyAnalysis.piSessionId ? { piSessionId: ontologyAnalysis.piSessionId } : {}),
           installedObjectKeys: installedObjects.map((object) => object.objectKey),
           installedObjects: installedObjects.map((object) => ({
             objectKey: object.objectKey,
@@ -685,7 +677,6 @@ export async function installLibraryImportCandidates(
               status: "installed",
               proposedEdges,
               install,
-              ...(ontologyAnalysis.piSessionId ? { ontologyPiSessionId: ontologyAnalysis.piSessionId } : {}),
             }),
             JSON.stringify({
               ...draft.summary,
@@ -693,7 +684,6 @@ export async function installLibraryImportCandidates(
               installedBy: install.actor,
               installedObjectKeys: install.installedObjectKeys,
               installedEdgeCount: installedEdges.length,
-              ...(ontologyAnalysis.piSessionId ? { ontologyPiSessionId: ontologyAnalysis.piSessionId } : {}),
             }),
           ],
         );
@@ -711,7 +701,6 @@ export async function installLibraryImportCandidates(
             objectKeys: installedObjects.map((object) => object.objectKey),
             edgeIds: installedEdges.map((edge) => edge.id),
           },
-          ...(ontologyAnalysis.piSessionId ? { piSessionId: ontologyAnalysis.piSessionId } : {}),
         };
       } catch (error) {
         await publication!.rollbackPublished();
@@ -1090,7 +1079,7 @@ function renderLibraryImportCandidate(
             ...yamlArray("validationRules", candidate.validationRules),
             `schemaRef: ${yamlScalar(candidate.schemaRef ?? "")}`,
             ...yamlArray("requiredFields", candidate.requiredFields),
-            ...(candidate.evidenceFields ? yamlArray("evidenceFields", candidate.evidenceFields) : []),
+            ...yamlArray("evidenceFields", candidate.evidenceFields),
             ...yamlArray("provenanceRequirements", candidate.provenanceRequirements),
           ]
           : candidate.kind === "evaluator"
@@ -1152,6 +1141,7 @@ function renderLibraryImportCandidate(
       `scope: ${scope}`,
       "status: approved",
       ...(candidate.description ? [`description: ${yamlScalar(candidate.description)}`] : []),
+      ...(candidate.kind === "agent" ? [`runtimeRole: ${JSON.stringify(candidate.runtimeRole)}`] : []),
       provenance,
       "---",
       "",

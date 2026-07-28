@@ -90,7 +90,7 @@ test("TaskEnvelopeV2 carries resolved runtime inputs and renders prompt from Con
   assert.match(envelope.agentPrompt, /never validate coverage against a self-declared subset/);
   assert.match(envelope.agentPrompt, /Southstar runtime owns workflow orchestration, session state, evaluator execution, and stop-condition decisions/);
   assert.match(envelope.agentPrompt, /every command must be bounded and must clean up any server or child process it starts/);
-  assert.match(envelope.agentPrompt, /Never use a synchronous child-process call from the same event loop that is hosting the server/);
+  assert.match(envelope.agentPrompt, /Never use a synchronous child-process call from the same event loop that is hosting the service/);
   assert.match(envelope.agentPrompt, /Runtime grants:/);
   assert.match(envelope.agentPrompt, /These entries are grant policy, not bundled tool or MCP server implementations/);
   assert.match(envelope.agentPrompt, /Allowed tools: workspace-read/);
@@ -108,12 +108,11 @@ test("TaskEnvelopeV2 carries resolved runtime inputs and renders prompt from Con
   assert.match(envelope.agentPrompt, /A cited URL record must include/);
   assert.match(envelope.agentPrompt, /A cited screenshot record must include/);
   assert.match(envelope.agentPrompt, /A cited artifact-ref record must include/);
+  assert.match(envelope.agentPrompt, /strict return schema/);
+  assert.match(envelope.agentPrompt, /evidenceRecords and criteriaResults/);
+  assert.match(envelope.agentPrompt, /Return JSON Schema/);
   assert.match(envelope.agentPrompt, /Procedure: Open the rendered app and complete the frozen user journey\./);
-  assert.match(envelope.agentPrompt, /execute direct playwright-cli commands in this runtime/);
-  assert.match(envelope.agentPrompt, /reported-only or shell-chained commands do not count/);
-  assert.match(envelope.agentPrompt, /Run each playwright-cli command as its own direct bash tool call/);
-  assert.match(envelope.agentPrompt, /playwright-cli open <url> --browser chromium/);
-  assert.match(envelope.agentPrompt, /screenshot evidence requires a successful playwright-cli screenshot command/);
+  assert.doesNotMatch(envelope.agentPrompt, /playwright-cli/);
   assert.doesNotMatch(JSON.stringify(envelope), /do-not-leak/);
 });
 

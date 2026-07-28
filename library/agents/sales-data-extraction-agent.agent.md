@@ -4,6 +4,7 @@ id: agent.sales-data-extraction-agent
 title: "销售数据提取师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"sales-data-extraction-agent","responsibility":"监控 Excel 文件并提取关键销售指标（月累计、年累计、年末预测），服务于内部实时报告系统。","defaultAgentProfileRef":"generated.agent_profile.sales-data-extraction-agent","allowedAgentProfileRefs":["generated.agent_profile.sales-data-extraction-agent"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.sales-data-extraction-agent"
 importSourcePath: "specialized/sales-data-extraction-agent.md"

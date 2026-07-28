@@ -91,9 +91,10 @@ export function goalValidationProposalValidatorFromLibraryLlm(input: {
       // derives a bounded recommendation from the proposal's explicit
       // coverage targets and validates the same executable artifact/evaluator
       // contract synchronously below.
-      ranker: (rankInput) => rankGoalValidationCandidatesFromProposal({
+      ranker: (rankInput) => rankGoalValidationCandidatesFromValidatedOverlay({
         rankInput,
         coverageTargets: candidateCoverageTargets,
+        priorBindings: input.resolution.bindings,
       }),
     }, withProposal);
     if (goalValidationResolutionReady(resolution)) return;
@@ -107,6 +108,12 @@ export function goalValidationProposalValidatorFromLibraryLlm(input: {
           : "";
         return `${gap.requirementId}/${gap.kind}: ${gap.message}.${context}`;
       });
+    if (issues.length === 0) {
+      issues.push(...resolution.previews
+        .filter((preview) => preview.blocking && !["ready", "manual"].includes(preview.status))
+        .map((preview) => `${preview.requirementId}/coverage: status=${preview.status}`));
+    }
+    if (issues.length === 0) issues.push("validation resolution failed its readiness invariants");
     throw new Error(`Proposed Library candidates do not close the confirmed blocking validation gaps: ${issues.join(" | ")}`);
   };
 }
@@ -175,6 +182,7 @@ function proposalCandidateObject(candidate: LibraryImportCandidate): LibraryObje
       validationRules: candidate.validationRules,
       schemaRef: candidate.schemaRef,
       requiredFields: candidate.requiredFields,
+      evidenceFields: candidate.evidenceFields,
       provenanceRequirements: candidate.provenanceRequirements,
     }
     : {
@@ -319,7 +327,7 @@ async function rankGoalValidationCandidatesWithLlm(
     documents: [],
     requestPrompt: `Resolve validation for confirmed requirement ${input.contractRequirement.id}`,
   });
-  const value = unwrapLlmStructuredOutput(raw);
+  const value = parseGoalValidationStructuredOutput(raw);
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Goal validation ranker must return one JSON object");
   const record = value as Record<string, unknown>;
   assertExactKeys(record, new Set(["recommendations"]), "Goal validation ranker result");
@@ -385,6 +393,45 @@ export function rankGoalValidationCandidatesFromProposal(input: {
   return recommendations;
 }
 
+/**
+ * Resolve a virtual Library proposal without re-ranking criteria that were
+ * already validated before the import. Coverage targets identify the atomic
+ * Criteria the proposal is responsible for; all other Criteria must use their
+ * persisted binding. A proposal cannot claim closure for an untargeted
+ * Criterion, and an absent prior binding remains a blocking gap.
+ */
+export function rankGoalValidationCandidatesFromValidatedOverlay(input: {
+  rankInput: GoalValidationCandidateRankerInputV1;
+  coverageTargets: LibraryImportCandidateCoverageTarget[];
+  priorBindings: GoalValidationResolutionV2["bindings"];
+}): GoalValidationCandidateRecommendationV1[] {
+  const requirementId = input.rankInput.contractRequirement.id;
+  const criterionId = input.rankInput.contractRequirement.acceptanceCriteria[0]?.id;
+  if (!criterionId) return [];
+  const proposalTargetsCriterion = input.coverageTargets.some((target) => (
+    target.requirementId === requirementId && target.criterionIds.includes(criterionId)
+  ));
+  if (proposalTargetsCriterion) {
+    return rankGoalValidationCandidatesFromProposal({
+      rankInput: input.rankInput,
+      coverageTargets: input.coverageTargets,
+    });
+  }
+  const binding = input.priorBindings.find((candidate) => candidate.requirementId === requirementId);
+  const criterionBinding = binding?.criterionBindings.find((candidate) => candidate.criterionContract.id === criterionId);
+  if (!criterionBinding) return [];
+  return [{
+    artifactRef: criterionBinding.artifactContractRef,
+    evaluatorRef: criterionBinding.evaluatorProfileRef,
+    verificationMode: criterionBinding.verificationMode,
+    procedureRef: criterionBinding.procedureRef,
+    expectedEvidenceKinds: criterionBinding.expectedEvidenceKinds,
+    artifactVersionRef: criterionBinding.artifactContractVersionRef,
+    evaluatorVersionRef: criterionBinding.evaluatorProfileVersionRef,
+    reason: "Previously validated binding retained during Library proposal validation.",
+  }];
+}
+
 function asStringArray(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
@@ -429,16 +476,13 @@ function normalizeGoalValidationRecommendation(value: unknown, index: number): G
   };
 }
 
-function unwrapLlmStructuredOutput(raw: unknown): unknown {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return typeof raw === "string" ? JSON.parse(raw) : raw;
+function parseGoalValidationStructuredOutput(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`Goal validation ranker returned invalid JSON: ${message}`);
   }
-  const record = raw as Record<string, unknown>;
-  if (typeof record.text === "string") return JSON.parse(record.text);
-  if (typeof record.output === "string") return JSON.parse(record.output);
-  if (record.planBundle !== undefined) return typeof record.planBundle === "string" ? JSON.parse(record.planBundle) : record.planBundle;
-  const { sessionId: _sessionId, session_id: _sessionIdSnake, piSessionId: _piSessionId, pi_session_id: _piSessionIdSnake, ...output } = record;
-  return output;
 }
 
 function assertExactKeys(record: Record<string, unknown>, allowed: Set<string>, label: string): void {

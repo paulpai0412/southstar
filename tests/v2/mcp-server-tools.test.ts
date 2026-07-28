@@ -116,6 +116,8 @@ test("MCP registry tools unwrap runtime client envelopes", async () => {
     draftId: "draft-goal-a",
     expectedPackageHash: "pkg-a",
   });
+  assert.equal((confirmedDesign.structuredContent as { runId?: string }).runId, undefined);
+  assert.equal((confirmedDesign.structuredContent as { draftStatus?: string }).draftStatus, "needs_validation");
   assert.deepEqual((confirmedDesign.structuredContent as { orchestration?: unknown }).orchestration, { draftId: "draft-composed-a" });
 
   await registry.callTool("southstar.workflow.get_template", { templateRef: "template.software" });
@@ -133,7 +135,7 @@ test("MCP registry tools unwrap runtime client envelopes", async () => {
   await registry.callTool("southstar.system.wake", { runId: "run-a", taskId: "task-a" });
   await registry.callTool("southstar.library.get_graph", { scope: "software", objectKey: "agent.frontend", depth: 1 });
   await registry.callTool("southstar.library.import_from_source", {
-    source: { kind: "github", url: "https://github.com/example/skills" },
+      source: { kind: "github", repoUrl: "https://github.com/example/skills" },
     scope: "software",
     requestPrompt: "import skills",
   });
@@ -217,7 +219,7 @@ test("MCP registry tools unwrap runtime client envelopes", async () => {
     { method: "tickRuntimeLoop", body: { loopId: "runnable-task-scheduler" } },
     { method: "wakeRuntime", body: { runId: "run-a", taskId: "task-a" } },
     { method: "getLibraryGraph", body: { scope: "software", objectKey: "agent.frontend", depth: 1 } },
-    { method: "createLibraryImportDraft", body: { source: { kind: "github", url: "https://github.com/example/skills" }, scope: "software", requestPrompt: "import skills" } },
+    { method: "createLibraryImportDraft", body: { source: { kind: "github", repoUrl: "https://github.com/example/skills" }, scope: "software", requestPrompt: "import skills" } },
     { method: "getLibraryImportDraft", body: "draft-lib" },
     { method: "installLibraryImportCandidates", body: { draftId: "draft-lib", selectedCandidateIds: ["candidate-a"], actor: "pi-agent", reason: "install candidates" } },
     { method: "setLibraryObjectLifecycle", body: { objectKey: "agent.frontend", action: "approve", actor: "pi-agent", reason: "approve" } },
@@ -313,6 +315,8 @@ test("goal design confirmation stream reports planner progress and returns DAG o
     (response?.result as { structuredContent?: { orchestration?: unknown } }).structuredContent?.orchestration,
     { draftId: "draft-composed-a" },
   );
+  assert.equal((response?.result as { structuredContent?: { result?: { runId?: string; draftStatus?: string } } }).structuredContent?.result?.runId, undefined);
+  assert.equal((response?.result as { structuredContent?: { result?: { runId?: string; draftStatus?: string } } }).structuredContent?.result?.draftStatus, "needs_validation");
   assert.deepEqual(
     (response?.result as { structuredContent?: { result?: { orchestration?: unknown } } }).structuredContent?.result?.orchestration,
     { draftId: "draft-composed-a" },
@@ -412,12 +416,12 @@ function fakeClient(calls: Array<{ method: string; body?: unknown }> = []) {
     }, body),
     confirmGoalDesign: async (body: unknown) => record("confirmGoalDesign", {
       draftId: "draft-composed-a",
-      runId: "run-goal-a",
+      draftStatus: "needs_validation",
     }, body),
     confirmGoalDesignStream: async (body: unknown, onEvent: (event: unknown) => void) => {
       calls.push({ method: "confirmGoalDesignStream", body });
       onEvent({ event: "planner.stage", data: { stage: "composer.started", message: "Workflow composition started." } });
-      return { result: { draftId: "draft-composed-a", runId: "run-goal-a" } };
+      return { result: { draftId: "draft-composed-a", draftStatus: "needs_validation" } };
     },
     revisePlannerDraftStream: async (body: unknown, onEvent: (event: unknown) => void) => {
       calls.push({ method: "revisePlannerDraftStream", body });

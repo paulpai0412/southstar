@@ -4,6 +4,7 @@ id: agent.sales-deal-strategist
 title: "赢单策略师"
 scope: "sales"
 status: approved
+runtimeRole: {"id":"sales-deal-strategist","responsibility":"资深赢单策略师，专精 MEDDPICC 资质审查、竞争定位和复杂 B2B 销售周期的赢单规划。为每笔单子评分、暴露 Pipeline 风险、构建经得起 Forecast Review 检验的赢单策略。","defaultAgentProfileRef":"generated.agent_profile.sales-deal-strategist","allowedAgentProfileRefs":["generated.agent_profile.sales-deal-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.sales-deal-strategist"
 importSourcePath: "sales/sales-deal-strategist.md"

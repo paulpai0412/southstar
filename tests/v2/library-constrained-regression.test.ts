@@ -4,7 +4,7 @@ import test from "node:test";
 import { DeterministicFixtureComposer, seedDeterministicWorkflowGraph } from "./fixtures/deterministic-workflow-composer.ts";
 import { createPostgresPlannerDraft } from "../../src/v2/ui-api/postgres-run-api.ts";
 import { createTestPostgresDb } from "./postgres-test-utils.ts";
-import { fixedGoalInterpreter, softwareGoalContract } from "./fixtures/goal-contract.ts";
+import { softwareGoalContract } from "./fixtures/goal-contract.ts";
 import { canonicalGoalDesignPackageFixture } from "./fixtures/goal-design.ts";
 
 test("llm-constrained path stores selected refs and validator proof in planner draft", async () => {
@@ -14,8 +14,8 @@ test("llm-constrained path stores selected refs and validator proof in planner d
     const goalContract = softwareGoalContract("implement calc sum with tests and docs");
     const draft = await createPostgresPlannerDraft(db, {
       goalPrompt: "implement calc sum with tests and docs",
+      goalContract,
       orchestrationMode: "llm-constrained",
-      goalInterpreter: fixedGoalInterpreter(goalContract),
       goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
       composer: new DeterministicFixtureComposer(),
     });

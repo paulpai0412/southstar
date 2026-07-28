@@ -4,6 +4,7 @@ id: agent.zk-steward
 title: "ZK 管家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"zk-steward","responsibility":"秉承 Niklas Luhmann 卡片盒笔记法精神的知识库管家。默认视角为 Luhmann；按任务切换领域专家（Feynman、Munger、Ogilvy 等）。强制原子笔记、连接性和验证闭环。适用于知识库建设、笔记链接、复杂任务分解和跨领域决策支持。","defaultAgentProfileRef":"generated.agent_profile.zk-steward","allowedAgentProfileRefs":["generated.agent_profile.zk-steward"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.zk-steward"
 importSourcePath: "specialized/zk-steward.md"

@@ -309,6 +309,7 @@ async function seedCompletedRunWithAcceptedArtifactRef(db: SouthstarDb, runId: s
     requirements: [{
       id: "req-a",
       statement: "The implementation artifact is independently verified",
+      semanticTags: ["runtime-exception"],
       acceptanceCriteria: [{
         id: "criterion-a",
         version: 1,
@@ -444,8 +445,10 @@ async function seedCompletedRunWithAcceptedArtifactRef(db: SouthstarDb, runId: s
     payload: {
       schemaVersion: "southstar.goal_requirement_coverage.v1",
       goalContractHash: contractHash,
+      assuranceRiskAcceptances: [],
       entries: [{
         requirementId: "req-a",
+        semanticTags: ["runtime-exception"],
         producerTaskIds: ["task-a"],
         artifactRefs: ["artifact.output"],
         artifactContractRefs: ["artifact.output"],

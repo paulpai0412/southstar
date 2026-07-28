@@ -93,13 +93,6 @@ function shortenCwd(cwd: string, homeDir?: string): string {
   return "…/" + parts.slice(-2).join(sep);
 }
 
-function isNorthstarRuntimeSession(session: SessionInfo): boolean {
-  const firstMessage = session.firstMessage.trim();
-  return session.cwd.includes("/.northstar/runtime/") ||
-    firstMessage.startsWith("You are executing a Northstar software-development") ||
-    firstMessage.startsWith("請啟動 northstar skill watch");
-}
-
 interface SessionTreeNode {
   session: SessionInfo;
   children: SessionTreeNode[];
@@ -490,7 +483,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
     }
 
     if (selectedCwd === null) {
-      const cwds = getRecentCwds(allSessions.filter((session) => !isNorthstarRuntimeSession(session)));
+      const cwds = getRecentCwds(allSessions);
       if (cwds.length > 0) setSelectedCwd(cwds[0]);
     }
   }, [allSessions, selectedCwd, initialSessionId, onSelectSession, onInitialRestoreDone]);
@@ -560,7 +553,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
     onNewSession?.(tempId, selectedCwd);
   }, [selectedCwd, onNewSession]);
 
-  const visibleSessions = allSessions.filter((session) => !isNorthstarRuntimeSession(session));
+  const visibleSessions = allSessions;
   const recentCwds = (() => {
     const cwds = getRecentCwds(visibleSessions);
     return selectedCwd && !cwds.includes(selectedCwd) ? [selectedCwd, ...cwds] : cwds;

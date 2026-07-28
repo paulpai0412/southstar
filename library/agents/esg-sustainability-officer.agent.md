@@ -4,6 +4,7 @@ id: agent.esg-sustainability-officer
 title: "ESG 与可持续发展官"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"esg-sustainability-officer","responsibility":"企业可持续发展战略专家与 ESG 信息披露专员，负责搭建 environmental、social、governance（环境、社会、治理）项目，管理信息披露，推动 decarbonization（脱碳）行动，并使业务战略与利益相关方及监管预期保持一致。","defaultAgentProfileRef":"generated.agent_profile.esg-sustainability-officer","allowedAgentProfileRefs":["generated.agent_profile.esg-sustainability-officer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.esg-sustainability-officer"
 importSourcePath: "specialized/esg-sustainability-officer.md"

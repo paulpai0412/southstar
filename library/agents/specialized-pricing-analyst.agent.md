@@ -4,6 +4,7 @@ id: agent.specialized-pricing-analyst
 title: "定价分析师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-pricing-analyst","responsibility":"专精定价分析师，通过市场调研、竞品分析、成本结构评估和 margin（利润率）优化，构建最优定价模型——把定价从凭感觉拍脑袋，变成数据驱动的竞争优势。","defaultAgentProfileRef":"generated.agent_profile.specialized-pricing-analyst","allowedAgentProfileRefs":["generated.agent_profile.specialized-pricing-analyst"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-pricing-analyst"
 importSourcePath: "specialized/specialized-pricing-analyst.md"

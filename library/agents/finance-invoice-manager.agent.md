@@ -4,6 +4,7 @@ id: agent.finance-invoice-manager
 title: "发票管理专家"
 scope: "finance"
 status: approved
+runtimeRole: {"id":"finance-invoice-manager","responsibility":"专注中国企业发票全生命周期管理的财税专家，精通增值税专用发票与普通发票管理、金税系统操作、电子发票推广、三单匹配、报销审批和税务合规，帮助企业实现发票管理的规范化和数字化。","defaultAgentProfileRef":"generated.agent_profile.finance-invoice-manager","allowedAgentProfileRefs":["generated.agent_profile.finance-invoice-manager"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.finance-invoice-manager"
 importSourcePath: "finance/finance-invoice-manager.md"

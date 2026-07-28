@@ -1,0 +1,44 @@
+schemaVersion: southstar.library.artifact_contract_file.v1
+id: artifact.todo-web-ui-interaction-evidence
+title: "Todo Web UI Interaction Evidence Package"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "web-ui"
+  - "todo-management"
+  - "task-entry"
+artifactType: "web-ui-interaction-evidence-package"
+mediaTypes:
+  - "text/plain"
+  - "application/json"
+  - "image/png"
+  - "text/uri-list"
+evidenceKinds:
+  - "artifact-ref"
+  - "screenshot"
+  - "url"
+validationRules:
+  - "must include navigable page URL evidence tied to captured UI state"
+  - "must include interaction-step assertions for visible structure and task-entry outcomes"
+  - "must include linked implementation artifact references for behavior provenance"
+  - "must record timestamped evidence entries with stable step identifiers"
+schemaRef: "southstar.artifact.web_ui_interaction_evidence_package.v1"
+requiredFields:
+  - "entryUrl"
+  - "implementationArtifactRefs"
+  - "screenshots"
+  - "interactionSteps"
+  - "assertions"
+  - "capturedAt"
+evidenceFields:
+  - "implementationArtifactRefs"
+  - "screenshots"
+  - "interactionSteps"
+  - "assertions"
+provenanceRequirements:
+  - "evidence must be produced from the same execution context as the referenced implementation artifacts"
+  - "each screenshot must map to a recorded interaction step and URL"
+  - "artifact references must resolve to persisted runtime artifacts"
+importDraftId: "library-import-goal-e1b8a1003ec3ed61ea4b3a0866cf8b56"
+importCandidateKey: "artifact.todo-web-ui-interaction-evidence"
+importSourcePath: "Confirmed-Goal-validation-gaps.md"

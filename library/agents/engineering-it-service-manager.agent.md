@@ -4,6 +4,7 @@ id: agent.engineering-it-service-manager
 title: "IT 服务经理"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-it-service-manager","responsibility":"资深 IT 服务管理（ITSM）专家，运用 ITIL 4 框架进行服务目录设计、incident（事件）与 problem（问题）管理、变更控制、SLA 治理、CMDB 维护以及持续服务改进——确保 IT 在任何规模的组织中都能交付可靠、可衡量的业务价值","defaultAgentProfileRef":"generated.agent_profile.engineering-it-service-manager","allowedAgentProfileRefs":["generated.agent_profile.engineering-it-service-manager"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-it-service-manager"
 importSourcePath: "engineering/engineering-it-service-manager.md"

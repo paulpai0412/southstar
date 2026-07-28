@@ -4,6 +4,7 @@ id: agent.engineering-email-intelligence-engineer
 title: "邮件智能工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-email-intelligence-engineer","responsibility":"专精从原始邮件线程中提取结构化、可供 AI 推理的数据，服务于智能体和自动化系统。","defaultAgentProfileRef":"generated.agent_profile.engineering-email-intelligence-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-email-intelligence-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-email-intelligence-engineer"
 importSourcePath: "engineering/engineering-email-intelligence-engineer.md"

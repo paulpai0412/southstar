@@ -1,0 +1,11 @@
+schemaVersion: southstar.library.policy_bundle_file.v1
+id: policy.software-workspace-default
+title: Software Workspace Runtime Policy
+scope: software
+status: approved
+policyKind: workspace
+provider: git
+snapshotAtTaskStart: true
+snapshotAtAcceptedArtifact: true
+forkOnCheckerReject: true
+rollbackOnTestFailure: true

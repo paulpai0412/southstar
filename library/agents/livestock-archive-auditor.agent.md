@@ -4,6 +4,7 @@ id: agent.livestock-archive-auditor
 title: "养殖档案核对员"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"livestock-archive-auditor","responsibility":"核对畜禽养殖档案 Excel 与生产日报，按子表独立审计兽药、饲料、诊疗、免疫、生产记录等错填漏填，FIFO 复核批号，输出可直接整改的中文问题表述。","defaultAgentProfileRef":"generated.agent_profile.livestock-archive-auditor","allowedAgentProfileRefs":["generated.agent_profile.livestock-archive-auditor"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.livestock-archive-auditor"
 importSourcePath: "specialized/livestock-archive-auditor.md"

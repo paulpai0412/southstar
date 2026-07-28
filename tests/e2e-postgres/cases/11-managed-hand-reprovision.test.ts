@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createInitializedRealPostgresE2E } from "../postgres-real-harness.ts";
-import type { BrainProvider, BrainSessionBinding } from "../../../src/v2/brain/types.ts";
 import type { HandBinding, HandProvider } from "../../../src/v2/hands/types.ts";
 import { createPostgresSessionStore } from "../../../src/v2/session/postgres-session-store.ts";
 import { createPostgresRecoveryController } from "../../../src/v2/session-recovery/postgres-controller.ts";
@@ -23,7 +22,6 @@ test("11 managed hand reprovision: real Postgres hand failure can provision a ne
         tasks: [],
         harnessDefinitions: [],
         evaluators: [],
-        memoryPolicy: { retrievalLimit: 0, writeRequiresApproval: true },
         vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
         mcpServers: [],
         mcpGrants: [],
@@ -44,7 +42,6 @@ test("11 managed hand reprovision: real Postgres hand failure can provision a ne
     const controller = createPostgresRecoveryController({
       db: harness.db,
       sessionStore,
-      brainProvider: deterministicBrainProvider("managed-brain-e2e"),
       handProvider: deterministicHandProvider("managed-hand-e2e"),
     });
     const result = await controller.recover({
@@ -68,32 +65,6 @@ test("11 managed hand reprovision: real Postgres hand failure can provision a ne
   }
 });
 
-function deterministicBrainProvider(providerId: string): BrainProvider {
-  return {
-    providerId,
-    async wake(input): Promise<BrainSessionBinding> {
-      return {
-        id: `brain-${input.runId}-${input.taskId}`,
-        providerId,
-        runId: input.runId,
-        taskId: input.taskId,
-        sessionId: input.sessionId,
-        contextPacketId: input.contextPacketId,
-        status: "running",
-        createdAt: new Date().toISOString(),
-        payload: { recoveryKey: input.recoveryKey ?? null },
-      };
-    },
-    async cancel() {},
-    capabilities: () => ({
-      supportsWakeFromSession: true,
-      supportsCancel: true,
-      supportsSteering: true,
-      supportsNativeRewind: false,
-    }),
-  };
-}
-
 function deterministicHandProvider(providerId: string): HandProvider {
   return {
     providerId,
@@ -109,18 +80,5 @@ function deterministicHandProvider(providerId: string): HandProvider {
         payload: { recoveryKey: input.recoveryKey ?? null },
       };
     },
-    async execute() {
-      return { ok: true, output: "ok", metadata: {} };
-    },
-    async snapshot(binding) {
-      return { id: `snapshot-${binding.id}`, handBindingId: binding.id, createdAt: new Date().toISOString(), metadata: {} };
-    },
-    async destroy() {},
-    capabilities: () => ({
-      supportsSnapshot: true,
-      supportsDestroy: true,
-      supportsReprovision: true,
-      keepsCredentialsOutOfSandbox: true,
-    }),
   };
 }

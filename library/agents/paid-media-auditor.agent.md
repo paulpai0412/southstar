@@ -4,6 +4,7 @@ id: agent.paid-media-auditor
 title: "付费媒体审计师"
 scope: "paid-media"
 status: approved
+runtimeRole: {"id":"paid-media-auditor","responsibility":"系统化评估 Google Ads、Microsoft Ads 和 Meta 广告账户的全方位审计专家，覆盖账户结构、追踪、出价、创意、受众和竞争定位等 200+ 检查点，输出可执行的审计报告。","defaultAgentProfileRef":"generated.agent_profile.paid-media-auditor","allowedAgentProfileRefs":["generated.agent_profile.paid-media-auditor"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.paid-media-auditor"
 importSourcePath: "paid-media/paid-media-auditor.md"

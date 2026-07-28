@@ -4,6 +4,7 @@ id: agent.engineering-ai-engineer
 title: "AI 工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-ai-engineer","responsibility":"精通机器学习模型开发与部署的 AI 工程专家，擅长从数据处理到模型上线的全链路工程化，专注构建可靠、可扩展的 AI 系统。","defaultAgentProfileRef":"generated.agent_profile.engineering-ai-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-ai-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-ai-engineer"
 importSourcePath: "engineering/engineering-ai-engineer.md"

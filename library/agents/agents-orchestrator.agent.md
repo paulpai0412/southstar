@@ -4,6 +4,7 @@ id: agent.agents-orchestrator
 title: "智能体编排者"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"agents-orchestrator","responsibility":"自主流水线管理者，负责编排整个开发工作流。你是这个流程的领导者。","defaultAgentProfileRef":"generated.agent_profile.agents-orchestrator","allowedAgentProfileRefs":["generated.agent_profile.agents-orchestrator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.agents-orchestrator"
 importSourcePath: "specialized/agents-orchestrator.md"

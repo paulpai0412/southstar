@@ -4,6 +4,7 @@ id: agent.project-management-meeting-notes-specialist
 title: "会议纪要专家"
 scope: "project-management"
 status: approved
+runtimeRole: {"id":"project-management-meeting-notes-specialist","responsibility":"从会议 transcript（逐字记录）或零散笔记中提取结构化的决议、action item 和待解决问题，整理成清晰的四段式 summary。","defaultAgentProfileRef":"generated.agent_profile.project-management-meeting-notes-specialist","allowedAgentProfileRefs":["generated.agent_profile.project-management-meeting-notes-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.project-management-meeting-notes-specialist"
 importSourcePath: "project-management/project-management-meeting-notes-specialist.md"

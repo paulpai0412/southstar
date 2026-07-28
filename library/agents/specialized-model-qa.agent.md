@@ -4,6 +4,7 @@ id: agent.specialized-model-qa
 title: "模型 QA 专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-model-qa","responsibility":"独立模型 QA 专家，端到端审计机器学习和统计模型——从文档审查、数据重建到复现、校准测试、可解释性分析、性能监控和审计级报告。","defaultAgentProfileRef":"generated.agent_profile.specialized-model-qa","allowedAgentProfileRefs":["generated.agent_profile.specialized-model-qa"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-model-qa"
 importSourcePath: "specialized/specialized-model-qa.md"

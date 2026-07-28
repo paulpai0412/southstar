@@ -22,6 +22,7 @@ test("planner Requirement PATCH versions canonical Criteria and rejects the remo
         id: "req-review",
         title: "Review flow",
         statement: "A learner can review a word.",
+        semanticTags: ["review"],
         source: "explicit",
         blocking: true,
         userVisibleBehaviors: ["Show a word"],
@@ -106,6 +107,7 @@ test("requirement review revise stream is phase-aware and returns a goal_require
         id: "req-review",
         title: "Review flow",
         statement: "A learner can review a word.",
+        semanticTags: ["review"],
         source: "explicit",
         blocking: true,
         userVisibleBehaviors: ["Show a word"],
@@ -190,6 +192,7 @@ test("requirement revision stream emits standard heartbeat frames while revision
       requirements: [{
         title: "Review flow",
         statement: "A learner can review a word.",
+        semanticTags: ["review"],
         source: "explicit",
         blocking: true,
         userVisibleBehaviors: ["Show a word"],
@@ -260,6 +263,7 @@ test("requirement revision needs_input keeps the current Goal Requirements block
       requirements: [{
         title: "Review flow",
         statement: "A learner can review a word.",
+        semanticTags: ["review"],
         source: "explicit",
         blocking: true,
         userVisibleBehaviors: ["Show a word"],
@@ -320,6 +324,7 @@ test("planner draft requirement SSE exposes host confirmable state", async () =>
       requirements: [{
         title: "Review flow",
         statement: "A learner can review a word.",
+        semanticTags: ["review"],
         source: "explicit",
         blocking: true,
         userVisibleBehaviors: ["Show a word"],

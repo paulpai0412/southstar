@@ -10,7 +10,7 @@ import { loadRunLibrarySnapshotPg } from "../../src/v2/orchestration/run-library
 import { createPostgresPlannerDraft, createPostgresRunFromDraft } from "../../src/v2/ui-api/postgres-run-api.ts";
 import { createSandboxExperiment, recordSandboxTrial, evaluateSandboxExperiment, startSandboxExecutionPg, recordSandboxEvaluatorOutputPg } from "../../src/v2/evolution/sandbox.ts";
 import { DeterministicFixtureComposer, seedDeterministicWorkflowGraph } from "./fixtures/deterministic-workflow-composer.ts";
-import { fixedGoalInterpreter, softwareGoalContract } from "./fixtures/goal-contract.ts";
+import { softwareGoalContract } from "./fixtures/goal-contract.ts";
 import { canonicalGoalDesignPackageFixture } from "./fixtures/goal-design.ts";
 
 test("sandbox experiment passes when candidate is no worse than baseline and fixes targeted replay", async () => {
@@ -105,7 +105,7 @@ test("sandbox execution materializes baseline and candidate runs with env marker
     const goalContract = softwareGoalContract("sandbox replay implementation");
     const draft = await createPostgresPlannerDraft(db, {
       goalPrompt: "sandbox replay implementation",
-      goalInterpreter: fixedGoalInterpreter(goalContract),
+      goalContract,
       goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
       composer: new DeterministicFixtureComposer(),
     });
@@ -196,7 +196,7 @@ test("sandbox execution rejects asset refs that are not materializable from the 
     const goalContract = softwareGoalContract("sandbox asset validation");
     const draft = await createPostgresPlannerDraft(db, {
       goalPrompt: "sandbox asset validation",
-      goalInterpreter: fixedGoalInterpreter(goalContract),
+      goalContract,
       goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
       composer: new DeterministicFixtureComposer(),
     });

@@ -274,7 +274,19 @@ async function seedPrimitive(db: any, objectKey: string, objectKind: any, scope 
         ? { serverId: "filesystem-workspace", allowedTools: ["read_file", "write_file"] }
         : objectKind === "instruction_template"
           ? { content: "Use React best practices.", variables: [] }
-          : {};
+          : objectKind === "agent_definition"
+            ? {
+              runtimeRole: {
+                id: objectKey.replace(/^agent\./, ""),
+                responsibility: "Execute the assigned work and report the accepted result.",
+                defaultAgentProfileRef: `generated.agent_profile.${objectKey.replace(/^agent\./, "")}`,
+                allowedAgentProfileRefs: [`generated.agent_profile.${objectKey.replace(/^agent\./, "")}`],
+                artifactInputs: [],
+                artifactOutputs: ["implementation_report"],
+                stopAuthority: "can-suggest",
+              },
+            }
+            : {};
   await upsertLibraryObject(db, {
     objectKey,
     objectKind,

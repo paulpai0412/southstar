@@ -27,7 +27,7 @@ export type GoalRequirementV1 = {
   statement: string;
   acceptanceCriteria: GoalCriterionV1[];
   /** LLM/user-confirmed outcome vocabulary; never host-hardcoded. */
-  semanticTags?: string[];
+  semanticTags: string[];
   blocking: boolean;
   source: "explicit" | "inferred";
   expectedArtifacts: GoalExpectedArtifactV1[];
@@ -164,7 +164,7 @@ const INTERPRETATION_KEYS = [
 ] as const;
 const REQUIREMENT_KEYS = ["statement", "acceptanceCriteria", "blocking", "source", "expectedArtifacts"] as const;
 const REQUIREMENT_KEYS_WITH_SEMANTIC_TAGS = [...REQUIREMENT_KEYS, "semanticTags"] as const;
-const REQUIREMENT_KEYS_WITH_ID = ["id", ...REQUIREMENT_KEYS] as const;
+const REQUIREMENT_KEYS_WITH_ID = ["id", ...REQUIREMENT_KEYS, "semanticTags"] as const;
 const CRITERION_KEYS = ["observableClaim", "blocking", "verificationIntent", "requiredAssurance"] as const;
 const CRITERION_KEYS_WITH_ID = ["id", "version", ...CRITERION_KEYS] as const;
 const ASSURANCE_CLASSES = new Set<RequirementValidationMode>([
@@ -297,7 +297,8 @@ export function storedGoalContract(value: unknown): GoalContractV1 | undefined {
       && Array.isArray(requirement.acceptanceCriteria)
       && requirement.acceptanceCriteria.length > 0
       && requirement.acceptanceCriteria.every((criterion) => validStoredCriterion(criterion))
-      && (requirement.semanticTags === undefined || isStringArray(requirement.semanticTags))
+      && isStringArray(requirement.semanticTags)
+      && requirement.semanticTags.length > 0
       && typeof requirement.blocking === "boolean"
       && (requirement.source === "explicit" || requirement.source === "inferred")
       && validStoredExpectedArtifacts(requirement.expectedArtifacts),
@@ -594,9 +595,7 @@ function validateRequirement(
   const path = `requirements.${index}`;
   const object = requiredObject(value, path);
   const hasId = options.allowRequirementIds === true && "id" in object;
-  const allowedKeys = "semanticTags" in object
-    ? (hasId ? [...REQUIREMENT_KEYS_WITH_ID, "semanticTags"] : REQUIREMENT_KEYS_WITH_SEMANTIC_TAGS)
-    : (hasId ? REQUIREMENT_KEYS_WITH_ID : REQUIREMENT_KEYS);
+  const allowedKeys = hasId ? REQUIREMENT_KEYS_WITH_ID : REQUIREMENT_KEYS_WITH_SEMANTIC_TAGS;
   exactKeys(object, allowedKeys, path);
   const acceptanceCriteria = criterionArray(
     object.acceptanceCriteria,
@@ -614,7 +613,7 @@ function validateRequirement(
     ...(hasId ? { id: requiredString(object.id, `${path}.id`) } : {}),
     statement: requiredString(object.statement, `${path}.statement`),
     acceptanceCriteria,
-    ...(object.semanticTags !== undefined ? { semanticTags: stringArray(object.semanticTags, `${path}.semanticTags`) } : {}),
+    semanticTags: requiredSemanticTags(object.semanticTags, `${path}.semanticTags`),
     blocking: object.blocking,
     source: object.source,
     expectedArtifacts: expectedArtifactsArray(object.expectedArtifacts, `${path}.expectedArtifacts`),
@@ -678,6 +677,12 @@ function requiredPositiveInteger(value: unknown, path: string): number {
 
 function stringArray(value: unknown, path: string): string[] {
   return requiredArray(value, path).map((entry, index) => requiredString(entry, `${path}.${index}`));
+}
+
+function requiredSemanticTags(value: unknown, path: string): string[] {
+  const tags = stringArray(value, path);
+  if (tags.length === 0) throw new Error(`${path} must contain at least one tag`);
+  return tags;
 }
 
 function libraryRefArray(value: unknown, path: string, prefix: string): string[] {

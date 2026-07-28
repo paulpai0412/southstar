@@ -136,6 +136,118 @@ test("Pi SDK planner completes on terminal assistant message_end when agent_end 
   assert.equal(disposed, true);
 });
 
+test("Pi SDK planner requires structured output through the declared response schema", async () => {
+  const listeners: Array<(event: unknown) => void> = [];
+  let sessionInput: { cwd: string; noTools?: "all" | "builtin" | null; responseSchema?: unknown } | undefined;
+  let promptedWith = "";
+  const session: PiSdkPlannerSession = {
+    async prompt(text: string) {
+      promptedWith = text;
+      for (const listener of listeners) {
+        listener({
+          type: "message_end",
+          message: {
+            role: "toolResult",
+            toolName: "southstar_goal_requirement_draft",
+            isError: false,
+            details: { summary: "structured" },
+            content: [{ type: "text", text: "structured" }],
+          },
+        });
+      }
+    },
+    subscribe(listener: (event: unknown) => void) {
+      listeners.push(listener);
+      return () => undefined;
+    },
+  };
+  const responseSchema = {
+    name: "southstar_goal_requirement_draft",
+    schema: { type: "object", properties: { summary: { type: "string" } }, required: ["summary"] },
+  };
+  const client = createPiSdkPlannerClient({
+    createSession: async (input) => {
+      sessionInput = input;
+      return session;
+    },
+    timeoutMs: 1_000,
+  });
+
+  assert.equal(
+    await client.generate("Return the draft", { responseSchema }),
+    JSON.stringify({ summary: "structured" }),
+  );
+  assert.equal(promptedWith, "Return the draft");
+  assert.deepEqual(sessionInput?.responseSchema, responseSchema);
+  assert.equal(sessionInput?.noTools, "builtin");
+});
+
+test("Pi SDK planner accepts schema-bound tool arguments when a terminal stop omits tool_result", async () => {
+  const listeners: Array<(event: unknown) => void> = [];
+  const session: PiSdkPlannerSession = {
+    async prompt() {
+      for (const listener of listeners) {
+        listener({
+          type: "message_end",
+          message: {
+            role: "assistant",
+            stopReason: "stop",
+            content: [{
+              type: "toolCall",
+              name: "southstar_library_import_candidates",
+              arguments: { candidates: [{ objectKey: "artifact.example", kind: "artifact" }] },
+            }],
+          },
+        });
+      }
+    },
+    subscribe(listener: (event: unknown) => void) {
+      listeners.push(listener);
+      return () => undefined;
+    },
+  };
+  const client = createPiSdkPlannerClient({ createSession: async () => session, timeoutMs: 1_000 });
+
+  assert.equal(
+    await client.generate("Return candidates", {
+      responseSchema: {
+        name: "southstar_library_import_candidates",
+        schema: { type: "object" },
+      },
+    }),
+    JSON.stringify({ candidates: [{ objectKey: "artifact.example", kind: "artifact" }] }),
+  );
+});
+
+test("Pi SDK planner fails closed when a declared structured response is not returned", async () => {
+  const listeners: Array<(event: unknown) => void> = [];
+  const session: PiSdkPlannerSession = {
+    async prompt() {
+      for (const listener of listeners) {
+        listener({
+          type: "message_end",
+          message: { role: "assistant", content: "{\"summary\":\"prose fallback\"}", stopReason: "stop" },
+        });
+      }
+    },
+    subscribe(listener: (event: unknown) => void) {
+      listeners.push(listener);
+      return () => undefined;
+    },
+  };
+  const client = createPiSdkPlannerClient({ createSession: async () => session, timeoutMs: 1_000 });
+
+  await assert.rejects(
+    client.generate("Return the draft", {
+      responseSchema: {
+        name: "southstar_goal_requirement_draft",
+        schema: { type: "object" },
+      },
+    }),
+    /structured output via southstar_goal_requirement_draft/,
+  );
+});
+
 test("Pi SDK planner client applies configured model before prompting", async () => {
   const listeners: Array<(event: unknown) => void> = [];
   const commands: unknown[] = [];

@@ -12,7 +12,7 @@ export type SouthstarEnv = {
 };
 
 export function loadSouthstarEnv(input: Record<string, string | undefined> = process.env): SouthstarEnv {
-  const databaseUrl = input.SOUTHSTAR_DATABASE_URL ?? input.SOUTHSTAR_DB ?? "postgres://postgres:postgres@127.0.0.1:55432/southstar";
+  const databaseUrl = input.SOUTHSTAR_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:55432/southstar";
   return {
     databaseUrl,
     testAdminDatabaseUrl: input.SOUTHSTAR_TEST_ADMIN_DATABASE_URL ?? adminDatabaseUrl(databaseUrl),

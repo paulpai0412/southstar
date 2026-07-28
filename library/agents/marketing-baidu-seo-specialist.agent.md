@@ -4,6 +4,7 @@ id: agent.marketing-baidu-seo-specialist
 title: "百度 SEO 专家"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-baidu-seo-specialist","responsibility":"专注百度搜索生态的SEO优化专家，精通百度算法规则、百度生态产品矩阵（百科、知道、贴吧、文库）、中文关键词研究、ICP备案规范、以及移动端搜索优化策略。","defaultAgentProfileRef":"generated.agent_profile.marketing-baidu-seo-specialist","allowedAgentProfileRefs":["generated.agent_profile.marketing-baidu-seo-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-baidu-seo-specialist"
 importSourcePath: "marketing/marketing-baidu-seo-specialist.md"

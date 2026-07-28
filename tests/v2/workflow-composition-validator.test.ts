@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { seedSoftwareLibraryGraph } from "./fixtures/software-library-graph.ts";
+import { upsertLibraryEdge, upsertLibraryObject } from "../../src/v2/design-library/library-graph-store.ts";
 import type { WorkflowCompositionPlan, WorkflowCompositionTask } from "../../src/v2/design-library/types.ts";
 import { resolveWorkflowCandidates } from "../../src/v2/orchestration/candidate-resolver.ts";
 import { validateWorkflowCompositionPlan } from "../../src/v2/orchestration/composition-validator.ts";
@@ -12,7 +13,7 @@ import { requirementSpecFromGoalContract, type GoalContractV1 } from "../../src/
 import {
   finalizeGoalDesignPackageV3,
 } from "../../src/v2/orchestration/goal-design.ts";
-import { classifyWorkflowCompositionTask } from "../../src/v2/orchestration/workflow-node-classifier.ts";
+import { classifyWorkflowCompositionTask, isEvidenceTask } from "../../src/v2/orchestration/workflow-node-classifier.ts";
 import { createTestPostgresDb } from "./postgres-test-utils.ts";
 import { articleGoalContract, softwareGoalContract, subscriptionGoalContract } from "./fixtures/goal-contract.ts";
 
@@ -61,6 +62,120 @@ test("validator rejects refs outside the candidate packet", async () => {
     const validation = await validateWorkflowCompositionPlan(db, packet, plan);
     assert.equal(validation.ok, false);
     assert.equal(validation.issues.some((item) => item.code === "ref_not_in_candidate_packet"), true);
+  } finally {
+    await db.close();
+  }
+});
+
+test("validator rejects an unbound validation-only evaluator before compilation", async () => {
+  const db = await createTestPostgresDb();
+  try {
+    await seedSoftwareLibraryGraph(db);
+    await upsertLibraryObject(db, {
+      objectKey: "evaluator.validation-only",
+      objectKind: "evaluator_profile",
+      status: "approved",
+      headVersionId: "evaluator.validation-only@v1",
+      state: {
+        scope: "software",
+        title: "Validation-only evaluator",
+        validatesArtifactRefs: ["artifact.implementation_report"],
+        requiredInputs: ["artifact-ref", "requirement-context"],
+        evidenceKinds: ["test-result"],
+        verificationModes: ["deterministic"],
+        verificationProcedures: [{
+          id: "procedure.validation-only",
+          checkKind: "deterministic",
+          instruction: "Check the implementation evidence.",
+          allowedEvidenceKinds: ["test-result"],
+        }],
+        independencePolicy: "independent",
+        resultSchemaRef: "southstar.requirement_evaluator_result.v2",
+        failureClassifications: ["verification-check-failed"],
+      },
+    });
+    await upsertLibraryEdge(db, {
+      fromObjectKey: "evaluator.validation-only",
+      edgeType: "validates_artifact",
+      toObjectKey: "artifact.implementation_report",
+      scope: "software",
+    });
+    const goalContract = softwareGoalContract();
+    const packet = await resolveWorkflowCandidates(db, {
+      requirementSpec: requirementSpecFromGoalContract(goalContract),
+      scope: "software",
+    });
+    const plan = validComposition(goalContract);
+    plan.tasks.find((taskValue) => taskValue.id === "implement-feature")!.evaluatorProfileRef = "evaluator.validation-only";
+
+    const validation = await validateWorkflowCompositionPlan(db, packet, plan, { scope: "software" });
+
+    assert.equal(validation.ok, false);
+    assert.equal(validation.issues.some((issue) => issue.code === "evaluator_runtime_contract_missing"), true);
+  } finally {
+    await db.close();
+  }
+});
+
+test("validator rejects a frozen validation evaluator on a producer task", async () => {
+  const db = await createTestPostgresDb();
+  try {
+    await seedSoftwareLibraryGraph(db);
+    const goalContract = softwareGoalContract();
+    const packet = await resolveWorkflowCandidates(db, {
+      requirementSpec: requirementSpecFromGoalContract(goalContract),
+      scope: "software",
+    });
+    const packageValue = validGoalDesignPackageV3(goalContract);
+    const plan = validComposition(goalContract);
+    plan.tasks.find((taskValue) => taskValue.id === "implement-feature")!.evaluatorProfileRef =
+      "evaluator.software-verification-quality";
+
+    const validation = await validateWorkflowCompositionPlan(db, packet, plan, {
+      scope: "software",
+      goalContract,
+      goalDesignPackage: packageValue,
+    });
+
+    assert.equal(validation.ok, false);
+    assert.equal(
+      validation.issues.some((issue) => issue.code === "evaluator_validation_binding_on_non_validation_task"),
+      true,
+    );
+  } finally {
+    await db.close();
+  }
+});
+
+test("composition validation does not bind an assurance mode to a runtime tool name", async () => {
+  const db = await createTestPostgresDb();
+  try {
+    await seedSoftwareLibraryGraph(db);
+    const goalContract = softwareGoalContract();
+    goalContract.requirements[0]!.acceptanceCriteria[0]!.requiredAssurance = ["browser_interaction"];
+    const packet = await resolveWorkflowCandidates(db, {
+      requirementSpec: requirementSpecFromGoalContract(goalContract),
+      scope: "software",
+    });
+    const packageValue = validGoalDesignPackageV3(goalContract);
+    const plan = validComposition(goalContract);
+    for (const taskValue of plan.tasks) taskValue.sliceId = "slice-1";
+
+    const withoutExecutableTool = await validateWorkflowCompositionPlan(db, packet, plan, {
+      scope: "software",
+      goalContract,
+      goalDesignPackage: packageValue,
+    });
+    assert.equal(withoutExecutableTool.issues.some((issue) => issue.message.includes("runtime tool bash")), false);
+
+    plan.tasks.find((taskValue) => taskValue.id === "verify-feature")!.toolGrantRefs = ["tool.shell-command"];
+    plan.tasks.find((taskValue) => taskValue.id === "review-code-quality")!.toolGrantRefs = ["tool.shell-command"];
+    const withExecutableTool = await validateWorkflowCompositionPlan(db, packet, plan, {
+      scope: "software",
+      goalContract,
+      goalDesignPackage: packageValue,
+    });
+    assert.equal(withExecutableTool.issues.some((issue) => issue.message.includes("runtime tool bash")), false);
   } finally {
     await db.close();
   }
@@ -307,6 +422,7 @@ test("coverage maps every blocking requirement to producer and independent evalu
     evaluatorTaskIds: ["task-verify-article"],
     evaluatorProfileRefs: ["evaluator.software-verification-quality"],
     evaluatorProfileVersionRefs: ["evaluator.software-verification-quality@test"],
+    semanticTags: ["article-publishing"],
     validationBindingId: "binding-1",
     criterionBindings: [{
       criterionId: goalContract.requirements[0]!.acceptanceCriteria[0]!.id,
@@ -337,6 +453,136 @@ test("node classification gives explicit prompt type precedence over ambiguous s
 
   assert.equal(classifyWorkflowCompositionTask(explicitVerifier), "verify");
   assert.equal(classifyWorkflowCompositionTask(inferredVerifier), "verify");
+});
+
+test("evidence nodes are classified separately and excluded from outcome producers", () => {
+  const evidence = coverageTask({
+    id: "collect-browser-evidence",
+    requirementIds: ["requirement.test"],
+    nodeType: "evidence",
+    outputArtifactRefs: ["artifact.browser_evidence"],
+  });
+
+  assert.equal(classifyWorkflowCompositionTask(evidence), "evidence");
+  assert.equal(isEvidenceTask(evidence), true);
+  const goalContract = articleGoalContract();
+  const coverage = buildGoalRequirementCoverage({
+    goalContract,
+    composition: coverageComposition([
+      coverageTask({
+        id: "task-build-article",
+        requirementIds: [goalContract.requirements[0]!.id],
+        nodeType: "implement",
+        outputArtifactRefs: ["artifact.article_html"],
+      }),
+      coverageTask({
+        id: "collect-browser-evidence",
+        requirementIds: [goalContract.requirements[0]!.id],
+        nodeType: "evidence",
+        outputArtifactRefs: ["artifact.article_html"],
+      }),
+      coverageTask({
+        id: "task-verify-article",
+        requirementIds: [goalContract.requirements[0]!.id],
+        nodeType: "verify",
+        dependsOn: ["collect-browser-evidence"],
+        outputArtifactRefs: ["artifact.verification_report"],
+        evaluatorProfileRef: "evaluator.article-browser-quality",
+        mcpGrantRefs: ["mcp.browser-playwright"],
+      }),
+    ]),
+    goalDesignPackage: validGoalDesignPackageV3(goalContract),
+  });
+  assert.deepEqual(coverage.entries[0]?.producerTaskIds, ["task-build-article"]);
+  assert.deepEqual(coverage.entries[0]?.evidenceTaskIds, ["collect-browser-evidence"]);
+  assert.deepEqual(coverage.entries[0]?.artifactRefs, ["artifact.article_html"]);
+});
+
+test("coverage checks direct dependency on the frozen Criterion artifact source", async () => {
+  const db = await createTestPostgresDb();
+  const goalContract = softwareGoalContract();
+  goalContract.expectedArtifactRefs = ["artifact.verification_report", "artifact.implementation_report"];
+  try {
+    await seedSoftwareLibraryGraph(db);
+    const packet = await resolveWorkflowCandidates(db, {
+      requirementSpec: requirementSpecFromGoalContract(goalContract),
+      scope: "software",
+    });
+    const composition = validComposition(goalContract);
+    const producer = composition.tasks.find((task) => task.id === "implement-feature")!;
+    const evaluator = composition.tasks.find((task) => task.id === "verify-feature")!;
+    const evidence: WorkflowCompositionTask = {
+      ...producer,
+      id: "collect-verification-evidence",
+      name: "Collect verification evidence",
+      responsibility: "Collect the frozen Criterion artifact from the implementation result.",
+      nodePromptSpec: nodePromptSpec("evidence", ["artifact.verification_report"]),
+      dependsOn: [producer.id],
+      templateSlotRef: "verify-feature",
+      outputArtifactRefs: ["artifact.verification_report"],
+    };
+    evaluator.dependsOn = [evidence.id];
+    composition.tasks.splice(composition.tasks.indexOf(evaluator), 0, evidence);
+
+    const validation = await validateWorkflowCompositionPlan(db, packet, composition, {
+      scope: "software",
+      goalContract,
+      goalDesignPackage: validGoalDesignPackageV3(goalContract),
+    });
+
+    assert.equal(validation.issues.some((issue) => issue.code === "requirement_evaluator_not_independent"), false);
+  } finally {
+    await db.close();
+  }
+});
+
+test("coverage allows separate evaluator tasks for separate frozen Criterion artifacts", async () => {
+  const db = await createTestPostgresDb();
+  const goalContract = softwareGoalContract();
+  const requirement = goalContract.requirements[0]!;
+  requirement.acceptanceCriteria.push({
+    ...requirement.acceptanceCriteria[0]!,
+    id: "criterion-second-artifact",
+    observableClaim: "A second frozen artifact is independently checked.",
+  });
+  try {
+    await seedSoftwareLibraryGraph(db);
+    const packet = await resolveWorkflowCandidates(db, {
+      requirementSpec: requirementSpecFromGoalContract(goalContract),
+      scope: "software",
+    });
+    const composition = validComposition(goalContract);
+    const producer = composition.tasks.find((task) => task.id === "implement-feature")!;
+    const datasetEvaluator = composition.tasks.find((task) => task.id === "verify-feature")!;
+    const evidenceEvaluator = composition.tasks.find((task) => task.id === "review-code-quality")!;
+    const evidenceTask: WorkflowCompositionTask = {
+      ...producer,
+      id: "collect-frozen-evidence",
+      name: "Collect frozen evidence",
+      responsibility: "Collect the second frozen Criterion artifact.",
+      nodePromptSpec: nodePromptSpec("evidence", ["artifact.verification_report"]),
+      dependsOn: [producer.id],
+      outputArtifactRefs: ["artifact.verification_report"],
+      evaluatorProfileRef: undefined,
+    };
+    datasetEvaluator.nodePromptSpec = nodePromptSpec("verify", ["artifact.implementation_report"]);
+    datasetEvaluator.outputArtifactRefs = ["artifact.implementation_report"];
+    datasetEvaluator.dependsOn = [producer.id];
+    evidenceEvaluator.nodePromptSpec = nodePromptSpec("verify", ["artifact.verification_report"]);
+    evidenceEvaluator.outputArtifactRefs = ["artifact.verification_report"];
+    evidenceEvaluator.dependsOn = [evidenceTask.id];
+    composition.tasks.splice(composition.tasks.indexOf(evidenceEvaluator), 0, evidenceTask);
+
+    const validation = await validateWorkflowCompositionPlan(db, packet, composition, {
+      scope: "software",
+      goalContract,
+      goalDesignPackage: validGoalDesignPackageV3(goalContract),
+    });
+
+    assert.equal(validation.issues.some((issue) => issue.code === "requirement_evaluator_not_independent"), false);
+  } finally {
+    await db.close();
+  }
 });
 
 test("coverage rejects a producer as its only evaluator", async () => {
@@ -920,7 +1166,7 @@ function coverageComposition(tasks: WorkflowCompositionTask[]): WorkflowComposit
 function coverageTask(input: {
   id: string;
   requirementIds: string[];
-  nodeType: "implement" | "verify";
+  nodeType: "implement" | "evidence" | "verify";
   dependsOn?: string[];
   outputArtifactRefs: string[];
   evaluatorProfileRef?: string;
@@ -951,7 +1197,7 @@ function coverageTask(input: {
 }
 
 function nodePromptSpec(
-  nodeType: "plan" | "implement" | "verify" | "summary" | "general",
+  nodeType: "plan" | "implement" | "evidence" | "verify" | "summary" | "general",
   expectedOutputs: string[],
 ): NonNullable<WorkflowCompositionTask["nodePromptSpec"]> {
   return {
@@ -964,6 +1210,7 @@ function nodePromptSpec(
     expectedOutputs,
     testCases: [],
     acceptanceCriteria: ["Produce evidence for the linked requirement."],
+    ...(nodeType === "evidence" ? { verificationChecks: ["Collect the frozen Criterion evidence artifact."] } : {}),
   };
 }
 

@@ -4,6 +4,7 @@ id: agent.sales-account-strategist
 title: "客户拓展策略师"
 scope: "sales"
 status: approved
+runtimeRole: {"id":"sales-account-strategist","responsibility":"售后客户拓展专家，擅长 Land-and-Expand 执行、干系人关系图谱、QBR 策划及净收入留存率管理。通过系统化扩展规划和多线程客户关系经营，将成交客户发展为长期平台合作。","defaultAgentProfileRef":"generated.agent_profile.sales-account-strategist","allowedAgentProfileRefs":["generated.agent_profile.sales-account-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.sales-account-strategist"
 importSourcePath: "sales/sales-account-strategist.md"

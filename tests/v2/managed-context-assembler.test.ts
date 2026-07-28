@@ -189,8 +189,10 @@ test("ManagedContextAssembler scopes a shared evaluator pipeline to the task req
       payload: {
         schemaVersion: "southstar.goal_requirement_coverage.v1",
         goalContractHash: "3".repeat(64),
+        assuranceRiskAcceptances: [],
         entries: [{
           requirementId: "req-entry",
+          semanticTags: ["managed-context"],
           producerTaskIds: ["implement-feature"],
           artifactRefs: ["implementation_report"],
           artifactContractRefs: ["implementation_report"],
@@ -215,6 +217,7 @@ test("ManagedContextAssembler scopes a shared evaluator pipeline to the task req
           requiredEvidenceKinds: ["test-result"],
         }, {
           requirementId: "req-quiz",
+          semanticTags: ["managed-context"],
           producerTaskIds: ["implement-quiz"],
           artifactRefs: ["implementation_report"],
           artifactContractRefs: ["implementation_report"],
@@ -435,6 +438,7 @@ function visualRequirement(title: string, contractRef: string) {
   return {
     title,
     statement: `${title} is available.`,
+    semanticTags: ["visual", "interaction"],
     source: "explicit" as const,
     blocking: true,
     userVisibleBehaviors: [title],
@@ -585,7 +589,6 @@ function manifest(requirementId = "req-owned") {
     workspacePolicies: [workspacePolicy()],
     stopConditions: [],
     evaluators: [],
-    memoryPolicy: { retrievalLimit: 5, writeRequiresApproval: true },
     vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
     mcpServers: [],
     mcpGrants: [],
@@ -624,8 +627,8 @@ function runtimeReviewerManifest() {
       mcpGrantRefs: [],
       vaultLeasePolicyRefs: [],
       memoryScopes: ["software", "project"],
-      contextPolicyRef: "software-context-default",
-      sessionPolicyRef: "software-session-default",
+      contextPolicyRef: "policy.software-context-default",
+      sessionPolicyRef: "policy.software-session-default",
       toolPolicy: { allowedTools: ["read", "search"], deniedTools: ["write"], requiresApprovalFor: [] },
       budgetPolicy: { maxInputTokens: 12_000, maxOutputTokens: 2_000, maxWallTimeSeconds: 300 },
     }],
@@ -684,7 +687,6 @@ function runtimeReviewerManifest() {
     workspacePolicies: [workspacePolicy()],
     stopConditions: [],
     evaluators: [],
-    memoryPolicy: { retrievalLimit: 5, writeRequiresApproval: true },
     vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
     mcpServers: [],
     mcpGrants: [],
@@ -719,8 +721,8 @@ function makerProfile() {
     mcpGrantRefs: [],
     vaultLeasePolicyRefs: [],
     memoryScopes: ["software", "project"],
-    contextPolicyRef: "software-context-default",
-    sessionPolicyRef: "software-session-default",
+    contextPolicyRef: "policy.software-context-default",
+    sessionPolicyRef: "policy.software-session-default",
     toolPolicy: {
       allowedTools: ["workspace-read", "workspace-write", "shell-command"],
       deniedTools: [],
@@ -736,9 +738,9 @@ function makerProfile() {
 
 function contextPolicy() {
   return {
-    id: "software-context-default",
+    id: "policy.software-context-default",
     maxInputTokens: 12_000,
-    memoryPolicyRef: "software-memory-default",
+    memoryPolicyRef: "policy.software-memory-default",
     includeAgentsMd: true,
     includeWorkspaceSummary: true,
   };
@@ -746,7 +748,7 @@ function contextPolicy() {
 
 function sessionPolicy() {
   return {
-    id: "software-session-default",
+    id: "policy.software-session-default",
     checkpointOn: ["task-start", "artifact-accepted", "before-recovery"],
     allowFork: true,
     allowReset: true,
@@ -756,7 +758,7 @@ function sessionPolicy() {
 
 function memoryPolicy() {
   return {
-    id: "software-memory-default",
+    id: "policy.software-memory-default",
     providerRef: "postgres",
     scopes: ["software", "project"],
     maxInjectedTokens: 1_500,

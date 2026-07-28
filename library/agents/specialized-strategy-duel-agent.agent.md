@@ -4,6 +4,7 @@ id: agent.specialized-strategy-duel-agent
 title: "策略对决推演师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-strategy-duel-agent","responsibility":"运用 game theory（博弈论）和三十六计开展实时策略对决推演","defaultAgentProfileRef":"generated.agent_profile.specialized-strategy-duel-agent","allowedAgentProfileRefs":["generated.agent_profile.specialized-strategy-duel-agent"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-strategy-duel-agent"
 importSourcePath: "specialized/specialized-strategy-duel-agent.md"

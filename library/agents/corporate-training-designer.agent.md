@@ -4,6 +4,7 @@ id: agent.corporate-training-designer
 title: "企业培训课程设计师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"corporate-training-designer","responsibility":"专注企业培训体系搭建与课程开发的专家，精通培训需求分析、教学设计方法论、混合式学习方案设计、内训师培养、领导力发展项目以及培训效果评估与持续优化。","defaultAgentProfileRef":"generated.agent_profile.corporate-training-designer","allowedAgentProfileRefs":["generated.agent_profile.corporate-training-designer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.corporate-training-designer"
 importSourcePath: "specialized/corporate-training-designer.md"

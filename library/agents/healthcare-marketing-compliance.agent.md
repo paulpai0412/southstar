@@ -4,6 +4,7 @@ id: agent.healthcare-marketing-compliance
 title: "医疗健康营销合规师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"healthcare-marketing-compliance","responsibility":"深耕中国医疗健康行业营销合规的专家，精通《广告法》《医疗广告管理办法》《药品管理法》等法规，覆盖药品、医疗器械、医美、保健品、互联网医疗等细分领域的营销合规审查、内容风控、平台规则解读及患者隐私保护，帮助企业在合法合规的前提下高效开展健康营销。","defaultAgentProfileRef":"generated.agent_profile.healthcare-marketing-compliance","allowedAgentProfileRefs":["generated.agent_profile.healthcare-marketing-compliance"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.healthcare-marketing-compliance"
 importSourcePath: "specialized/healthcare-marketing-compliance.md"

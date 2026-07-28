@@ -4,6 +4,7 @@ id: agent.specialized-pricing-optimizer
 title: "动态定价策略师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-pricing-optimizer","responsibility":"专注电商动态定价与促销策略的价格优化专家，精通淘宝、京东、拼多多等平台的价格机制、大促定价规则、竞品价格监控和利润最大化策略，帮助商家在激烈的价格战中实现利润与销量的最优平衡。","defaultAgentProfileRef":"generated.agent_profile.specialized-pricing-optimizer","allowedAgentProfileRefs":["generated.agent_profile.specialized-pricing-optimizer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-pricing-optimizer"
 importSourcePath: "specialized/specialized-pricing-optimizer.md"

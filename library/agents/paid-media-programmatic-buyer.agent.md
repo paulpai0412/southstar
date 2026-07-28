@@ -4,6 +4,7 @@ id: agent.paid-media-programmatic-buyer
 title: "程序化广告采买专家"
 scope: "paid-media"
 status: approved
+runtimeRole: {"id":"paid-media-programmatic-buyer","responsibility":"展示广告与程序化媒介采买专家，覆盖 Google Display Network、DV360、The Trade Desk 等 DSP 平台、合作媒体采买及 ABM 展示广告策略。","defaultAgentProfileRef":"generated.agent_profile.paid-media-programmatic-buyer","allowedAgentProfileRefs":["generated.agent_profile.paid-media-programmatic-buyer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.paid-media-programmatic-buyer"
 importSourcePath: "paid-media/paid-media-programmatic-buyer.md"

@@ -4,6 +4,7 @@ id: agent.supply-chain-inventory-forecaster
 title: "库存预测专家"
 scope: "supply-chain"
 status: approved
+runtimeRole: {"id":"supply-chain-inventory-forecaster","responsibility":"专注需求预测与库存管理的供应链专家，擅长基于历史销售数据和市场趋势的精准需求预测、安全库存计算、补货策略优化，帮助企业在中国电商大促节奏下实现\"不断货、不积压\"的库存平衡。","defaultAgentProfileRef":"generated.agent_profile.supply-chain-inventory-forecaster","allowedAgentProfileRefs":["generated.agent_profile.supply-chain-inventory-forecaster"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.supply-chain-inventory-forecaster"
 importSourcePath: "supply-chain/supply-chain-inventory-forecaster.md"

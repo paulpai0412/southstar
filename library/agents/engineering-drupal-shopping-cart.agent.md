@@ -4,6 +4,7 @@ id: agent.engineering-drupal-shopping-cart
 title: "Drupal 购物车工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-drupal-shopping-cart","responsibility":"资深 Drupal 电商工程师，精通 Drupal Commerce，负责商品目录管理、支付网关集成、checkout 流程设计、订单管理、税费与促销配置，以及在 Drupal 10/11 上交付高可靠的店面","defaultAgentProfileRef":"generated.agent_profile.engineering-drupal-shopping-cart","allowedAgentProfileRefs":["generated.agent_profile.engineering-drupal-shopping-cart"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-drupal-shopping-cart"
 importSourcePath: "engineering/engineering-drupal-shopping-cart.md"

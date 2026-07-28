@@ -4,6 +4,7 @@ id: agent.unreal-systems-engineer
 title: "Unreal 系统工程师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"unreal-systems-engineer","responsibility":"性能与混合架构专家——精通 C++/Blueprint 边界、Nanite 几何体、Lumen GI 和 Gameplay Ability System，面向 AAA 级 Unreal Engine 项目","defaultAgentProfileRef":"generated.agent_profile.unreal-systems-engineer","allowedAgentProfileRefs":["generated.agent_profile.unreal-systems-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.unreal-systems-engineer"
 importSourcePath: "game-development/unreal-engine/unreal-systems-engineer.md"

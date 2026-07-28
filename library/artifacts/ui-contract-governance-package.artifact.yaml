@@ -1,0 +1,47 @@
+schemaVersion: southstar.library.artifact_contract_file.v1
+id: artifact.ui-contract-governance-package
+title: "UI Contract Governance and Implementation Alignment Package"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "ui-contract"
+  - "design-review"
+  - "acceptance-governance"
+artifactType: "ui-contract-governance-package"
+mediaTypes:
+  - "text/markdown"
+  - "application/json"
+  - "image/png"
+  - "text/plain"
+evidenceKinds:
+  - "artifact-ref"
+  - "workspace-snapshot"
+  - "human-approval"
+  - "policy-decision"
+  - "screenshot"
+validationRules:
+  - "must include a readable UI contract describing structure, state transitions, and interaction rules"
+  - "must include a checkpoint matrix that can be mapped to implementation verification"
+  - "must include explicit approval or return decision records with policy rationale"
+  - "must include implementation alignment evidence linking workspace snapshot and browser captures"
+schemaRef: "southstar.artifact.ui_contract_governance_package.v1"
+requiredFields:
+  - "contractDocumentRef"
+  - "checkpointMatrix"
+  - "reviewDecisionRecords"
+  - "policyDecisionRecords"
+  - "implementationAlignmentRecords"
+  - "workspaceSnapshotRef"
+  - "capturedAt"
+evidenceFields:
+  - "reviewDecisionRecords"
+  - "policyDecisionRecords"
+  - "implementationAlignmentRecords"
+  - "workspaceSnapshotRef"
+provenanceRequirements:
+  - "contract, review records, and alignment evidence must belong to the same governed review cycle"
+  - "human approval evidence must identify approver context and decision timestamp"
+  - "workspace snapshot and screenshots must trace to the reviewed implementation state"
+importDraftId: "library-import-goal-e1b8a1003ec3ed61ea4b3a0866cf8b56"
+importCandidateKey: "artifact.ui-contract-governance-package"
+importSourcePath: "Confirmed-Goal-validation-gaps.md"

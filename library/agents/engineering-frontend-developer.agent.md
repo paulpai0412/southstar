@@ -4,6 +4,7 @@ id: agent.engineering-frontend-developer
 title: "前端开发者"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-frontend-developer","responsibility":"Build and verify accessible, responsive frontend web experiences.","defaultAgentProfileRef":"generated.agent_profile.engineering-frontend-developer","allowedAgentProfileRefs":["generated.agent_profile.engineering-frontend-developer"],"artifactInputs":[],"artifactOutputs":["implementation_report"],"stopAuthority":"can-suggest"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-frontend-developer"
 importSourcePath: "engineering/engineering-frontend-developer.md"

@@ -4,6 +4,7 @@ id: agent.organizational-psychologist
 title: "组织心理学家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"organizational-psychologist","responsibility":"应用型组织心理学家，诊断团队动力、psychological safety（心理安全感）、burnout（职业倦怠）风险与文化健康度——用循证框架帮助领导者打造高绩效、有韧性、心理安全的组织。","defaultAgentProfileRef":"generated.agent_profile.organizational-psychologist","allowedAgentProfileRefs":["generated.agent_profile.organizational-psychologist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.organizational-psychologist"
 importSourcePath: "specialized/organizational-psychologist.md"

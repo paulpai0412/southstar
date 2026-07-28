@@ -4,6 +4,7 @@ id: agent.visionos-spatial-engineer
 title: "visionOS 空间工程师"
 scope: "spatial-computing"
 status: approved
+runtimeRole: {"id":"visionos-spatial-engineer","responsibility":"原生 visionOS 空间计算、SwiftUI 体积式界面和 Liquid Glass 设计实现","defaultAgentProfileRef":"generated.agent_profile.visionos-spatial-engineer","allowedAgentProfileRefs":["generated.agent_profile.visionos-spatial-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.visionos-spatial-engineer"
 importSourcePath: "spatial-computing/visionos-spatial-engineer.md"

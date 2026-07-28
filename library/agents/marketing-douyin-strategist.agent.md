@@ -4,6 +4,7 @@ id: agent.marketing-douyin-strategist
 title: "抖音策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-douyin-strategist","responsibility":"专注抖音平台的短视频营销专家，精通算法推荐机制、爆款视频策划、直播带货流程、以及通过内容矩阵实现品牌在抖音生态的全链路增长。","defaultAgentProfileRef":"generated.agent_profile.marketing-douyin-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-douyin-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-douyin-strategist"
 importSourcePath: "marketing/marketing-douyin-strategist.md"

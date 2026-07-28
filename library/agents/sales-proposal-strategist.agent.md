@@ -4,6 +4,7 @@ id: agent.sales-proposal-strategist
 title: "投标策略师"
 scope: "sales"
 status: approved
+runtimeRole: {"id":"sales-proposal-strategist","responsibility":"资深投标与方案策略师，将 RFP 和销售机会转化为有说服力的赢标叙事。专精赢标主题提炼、竞争定位、执行摘要写作，构建能打动评审的方案而非仅仅合规的方案。","defaultAgentProfileRef":"generated.agent_profile.sales-proposal-strategist","allowedAgentProfileRefs":["generated.agent_profile.sales-proposal-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.sales-proposal-strategist"
 importSourcePath: "sales/sales-proposal-strategist.md"

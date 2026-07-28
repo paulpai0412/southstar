@@ -3,21 +3,15 @@ import {
   CANONICAL_DIAGNOSTIC_CODES,
   CanonicalDiagnosticError,
 } from "../canonical-diagnostics.ts";
-import {
-  createApprovalPg,
-  deriveGoalExecutionRisk,
-  type GoalExecutionApprovalPayload,
-} from "../approvals/postgres-approval-service.ts";
-import { evaluateApprovalPolicy } from "../approvals/policy.ts";
 import type { SouthstarDb } from "../db/postgres.ts";
 import { contentHashForPayload } from "../design-library/canonical-json.ts";
 import { recordRuntimeExceptionPg } from "../exceptions/postgres-runtime-exceptions.ts";
 import type { WorkflowComposer } from "./composer.ts";
-import { materializeGoalExecutionSetPg } from "./goal-execution-set.ts";
 import {
   loadCurrentGoalDesignPackagePg,
   preparePostgresGoalRequirementDraft,
-  type GoalDesignPhase,
+  transitionGoalDesignPhasePg,
+  transitionGoalDesignPhaseTx,
   type GoalRequirementReviewIssue,
   type GoalRequirementReviewResult,
 } from "./goal-design-draft-service.ts";
@@ -34,17 +28,16 @@ import {
   type WorkflowTemplatePolicyV1,
 } from "./goal-design.ts";
 import {
-  storedGoalContract,
   type GoalContractInterpreter,
-  type GoalContractV1,
   type GoalContractVocabularyGapV1,
 } from "./goal-contract.ts";
-import { loadRunLibrarySnapshotPg } from "./run-library-snapshot.ts";
 import { getResourceByKeyPg } from "../stores/postgres-runtime-store.ts";
 import type { StartRunSchedulingResult } from "../server/run-execution-controller.ts";
 import { startRunSchedulingPg } from "../server/run-execution-controller.ts";
-import { createPostgresPlannerDraft, createPostgresRunFromDraft, type PostgresPlannerDraftResult } from "../ui-api/postgres-run-api.ts";
-import type { SouthstarWorkflowManifest } from "../manifests/types.ts";
+import {
+  createPostgresPlannerDraft,
+  markPlannerDraftNeedsValidation,
+} from "../ui-api/postgres-run-api.ts";
 import type { LibraryImportLlmProvider } from "../design-library/importers/library-llm-import-analyzer.ts";
 import type { LibraryImportSourceFetcher } from "../design-library/importers/library-source-fetcher.ts";
 import type { GoalRequirementDraftInterpreter, GoalRequirementDraftV1 } from "./goal-requirement-draft.ts";
@@ -78,7 +71,7 @@ export type RunGoalResult = {
   goalDesignPhase?: string;
   goalContractHash: string;
   draftId: string;
-  draftStatus: "requirements_review" | "validation_resolving" | "library_review" | "validation_ready" | "needs_input" | "needs_library_input" | "invalid" | "template_incompatible" | "ready_for_review" | "validated";
+  draftStatus: "requirements_review" | "validation_resolving" | "library_review" | "validation_ready" | "needs_input" | "needs_library_input" | "invalid" | "template_incompatible" | "ready_for_review" | "needs_validation" | "validated";
   runId?: string;
   runStatus?: "created" | "awaiting_approval" | "scheduling";
   approvalId?: string;
@@ -91,6 +84,10 @@ export type RunGoalResult = {
   /** Host-owned requirement review projection (present for requirement-review results). */
   confirmable?: boolean;
   validationIssues?: GoalRequirementReviewIssue[];
+  /** Host-owned composition failure projection; never synthesized into a DAG. */
+  compositionDraftId?: string;
+  compositionStatus?: string;
+  compositionValidationIssues?: Array<{ path: string; message: string; code?: string }>;
 };
 
 export type SliceRunResult = {
@@ -270,65 +267,12 @@ export async function continueGoalDesignToRunPg(
       draftId: input.draftId,
       goalDesignPackageHash: input.expectedPackageHash,
     });
-    if (prepared.package.compositionStrategy.mode === "per-slice-runs") {
-      const executionSet = await materializeGoalExecutionSetPg(context, {
-        draftId: input.draftId,
-        expectedPackageHash: input.expectedPackageHash,
-        ...(prepared.goalRequirementDraftId ? { goalRequirementDraftId: prepared.goalRequirementDraftId } : {}),
-        ...(prepared.goalRequirementDraftHash ? { goalRequirementDraftHash: prepared.goalRequirementDraftHash } : {}),
-      });
-      const result: RunGoalResult = {
-        goalContractHash: prepared.package.goalContractHash,
-        ...(prepared.goalRequirementDraftId ? { goalRequirementDraftId: prepared.goalRequirementDraftId } : {}),
-        ...(prepared.goalRequirementDraftHash ? { goalRequirementDraftHash: prepared.goalRequirementDraftHash } : {}),
-        goalDesignPackageHash: prepared.package.packageHash,
-        draftId: input.draftId,
-        draftStatus: "validated",
-        goalDesignPhase: "dag_validated",
-        executionSetId: executionSet.id,
-        sliceRuns: executionSet.entries.map((entry) => ({
-          sliceId: entry.sliceId,
-          runId: entry.runId,
-          runStatus: sliceRunStatus(entry.status),
-          approvalId: entry.approvalId,
-        })),
-        blockers: [],
-      };
-      await context.db.tx(async (tx) => {
-        await transitionGoalDesignPhaseTx(tx, {
-          draftId: input.draftId,
-          expectedPackageHash: input.expectedPackageHash,
-          allowedFrom: ["composing"],
-          to: "dag_validated",
-          reason: "execution_set_validated",
-          confirmationId: prepared.confirmationId,
-          details: { goalExecutionSetId: executionSet.id },
-        });
-        await completeConfirmationPg(tx, prepared.confirmationId, result, [
-          ...observedStages,
-          "goal_execution_set.materialized",
-          "dag.validated",
-          "done",
-        ]);
-      });
-      context.onStage?.("dag.validated", {
-        draftId: input.draftId,
-        goalDesignPackageHash: input.expectedPackageHash,
-        goalExecutionSetId: executionSet.id,
-      });
-      return result;
-    }
-    composedDraft = await findReusableValidatedGoalDesignDraftPg(context.db, {
-      packageHash: prepared.package.packageHash,
-      goalContractHash: prepared.package.goalContractHash,
-      goalRequirementDraftHash: prepared.goalRequirementDraftHash,
-      ...(sourceSessionId ? { sessionId: sourceSessionId } : {}),
-    }) ?? await createPostgresPlannerDraft(context.db, {
+    composedDraft = await createPostgresPlannerDraft(context.db, {
         goalPrompt: prepared.goalPrompt,
         cwd: prepared.cwd,
         ...(sourceSessionId ? { sessionId: sourceSessionId } : {}),
         ...(prepared.projectRef !== undefined ? { projectRef: prepared.projectRef } : {}),
-        goalInterpreter: fixedGoalInterpreter(prepared.package.goalContract),
+        goalContract: prepared.package.goalContract,
         goalDesignPackage: prepared.package,
         composer: context.composer,
         ...(prepared.goalRequirementDraftId ? { goalRequirementDraftId: prepared.goalRequirementDraftId } : {}),
@@ -363,6 +307,9 @@ export async function continueGoalDesignToRunPg(
       draftStatus,
       goalDesignPhase: "ready_to_compose",
       blockers: composedDraft.blockers,
+      compositionDraftId: composedDraft.draftId,
+      compositionStatus: composedDraft.status,
+      compositionValidationIssues: composedDraft.validationIssues,
       ...(prepared.goalRequirementDraftId ? { goalRequirementDraftId: prepared.goalRequirementDraftId } : {}),
       ...(prepared.goalRequirementDraftHash ? { goalRequirementDraftHash: prepared.goalRequirementDraftHash } : {}),
       ...(composedDraft.vocabularyGaps ? { vocabularyGaps: composedDraft.vocabularyGaps } : {}),
@@ -383,20 +330,31 @@ export async function continueGoalDesignToRunPg(
     return result;
   }
 
-  let transaction: Awaited<ReturnType<typeof createRunRequestFromValidatedDraftTx>>;
+  if (composedDraft.status === "validated") {
+    await markPlannerDraftNeedsValidation(context.db, composedDraft.draftId);
+    composedDraft = { ...composedDraft, status: "needs_validation" };
+  }
+
+  const result: RunGoalResult = {
+    goalContractHash: composedDraft.goalContractHash,
+    ...(prepared.goalRequirementDraftId ? { goalRequirementDraftId: prepared.goalRequirementDraftId } : {}),
+    ...(prepared.goalRequirementDraftHash ? { goalRequirementDraftHash: prepared.goalRequirementDraftHash } : {}),
+    goalDesignPackageHash: prepared.package.packageHash,
+    draftId: composedDraft.draftId,
+    draftStatus: "needs_validation",
+    goalDesignPhase: "dag_composed",
+    blockers: composedDraft.blockers,
+  };
+
   try {
-    transaction = await context.db.tx(async (tx) => {
+    await context.db.tx(async (tx) => {
       await assertCurrentGoalDesignPackageHashTx(tx, input.draftId, input.expectedPackageHash);
       const confirmation = await tx.one<{ status: string; payload_json: Record<string, unknown> }>(
         "select status, payload_json from southstar.runtime_resources where id = $1 for update",
         [prepared.confirmationId],
       );
       if (confirmation.status === "completed") {
-        return {
-          result: requireRunGoalResult(confirmation.payload_json.result),
-          stages: stringArray(confirmation.payload_json.stages),
-          autoSchedule: confirmation.payload_json.schedulingState === "requested",
-        };
+        return requireRunGoalResult(confirmation.payload_json.result);
       }
       if (confirmation.status !== "composing") {
         throw new Error(`goal design confirmation is not composing: ${prepared.confirmationId}`);
@@ -405,19 +363,13 @@ export async function continueGoalDesignToRunPg(
         draftId: input.draftId,
         expectedPackageHash: input.expectedPackageHash,
         allowedFrom: ["composing"],
-        to: "dag_validated",
-        reason: "dag_validated",
+        to: "dag_composed",
+        reason: "dag_composed",
         confirmationId: prepared.confirmationId,
         details: { composedDraftId: composedDraft.draftId },
       });
-      return await createRunRequestFromValidatedDraftTx(tx, {
-        draft: {
-          ...composedDraft,
-          goalDesignPackageHash: prepared.package.packageHash,
-        },
-        resourceId: prepared.confirmationId,
-        observedStages: [...observedStages, "dag.validated"],
-      });
+      await completeConfirmationPg(tx, prepared.confirmationId, result, [...observedStages, "dag.composed", "done"]);
+      return result;
     });
   } catch (error) {
     await failGoalDesignConfirmationPg(context.db, {
@@ -429,20 +381,13 @@ export async function continueGoalDesignToRunPg(
     });
     throw error;
   }
-  context.onStage?.("dag.validated", {
+  context.onStage?.("dag.composed", {
     draftId: input.draftId,
     goalDesignPackageHash: input.expectedPackageHash,
     composedDraftId: composedDraft.draftId,
   });
-  transaction.stages.forEach((stage) => context.onStage?.(stage));
-  if (!transaction.autoSchedule || !transaction.result.runId) return transaction.result;
-  return await completeGoalSchedulingHandoffPg(context, prepared.confirmationId);
-}
-
-function sliceRunStatus(status: string): SliceRunResult["runStatus"] {
-  if (status === "awaiting_approval") return "awaiting_approval";
-  if (status === "scheduling" || status === "running") return "scheduling";
-  return "created";
+  context.onStage?.("done");
+  return result;
 }
 
 type GoalDesignConfirmationPreparation = {
@@ -461,50 +406,6 @@ type GoalDesignConfirmationPreparation = {
 type GoalDesignConfirmationTransactionResult = GoalDesignConfirmationPreparation | {
   canonicalRejection: CanonicalGoalDesignDraftRejection;
 };
-
-async function findReusableValidatedGoalDesignDraftPg(
-  db: SouthstarDb,
-  input: { packageHash: string; goalContractHash: string; goalRequirementDraftHash?: string; sessionId?: string },
-): Promise<PostgresPlannerDraftResult | undefined> {
-  const row = await db.maybeOne<{
-    resource_key: string;
-    payload_json: Record<string, unknown>;
-  }>(
-    `select resource_key, payload_json
-       from southstar.runtime_resources
-      where resource_type = 'planner_draft'
-        and status = 'validated'
-        and payload_json->>'goalDesignPackageHash' = $1
-        and payload_json->>'goalContractHash' = $2
-        and ($3::text is null or payload_json->>'goalRequirementDraftHash' = $3)
-        and ($4::text is null or session_id = $4)
-      order by updated_at desc
-      limit 1`,
-    [input.packageHash, input.goalContractHash, input.goalRequirementDraftHash ?? null, input.sessionId ?? null],
-  );
-  if (!row) return undefined;
-  const payload = asRecord(row.payload_json);
-  const workflow = asRecord(payload.workflow);
-  const plannerRequest = asRecord(payload.plannerRequest);
-  const goalContractHash = optionalString(payload.goalContractHash);
-  if (!goalContractHash) return undefined;
-  const workflowId = optionalString(workflow.workflowId) ?? row.resource_key.replace(/^draft-/, "");
-  return {
-    draftId: row.resource_key,
-    goalPrompt: optionalString(plannerRequest.goalPrompt) ?? "",
-    workflowId,
-    status: "validated",
-    goalContractHash,
-    ...(optionalString(payload.goalRequirementDraftId) ? { goalRequirementDraftId: optionalString(payload.goalRequirementDraftId) } : {}),
-    ...(optionalString(payload.goalRequirementDraftHash) ? { goalRequirementDraftHash: optionalString(payload.goalRequirementDraftHash) } : {}),
-    ...(optionalString(payload.goalDesignPackageHash) ? { goalDesignPackageHash: optionalString(payload.goalDesignPackageHash) } : {}),
-    // The package was confirmed before this reusable draft was persisted;
-    // the original interpreter blocker is audit lineage, not a pending input.
-    blockers: [],
-    validationIssues: [],
-    taskSummaries: [],
-  };
-}
 
 async function prepareGoalDesignConfirmationPg(
   db: SouthstarDb,
@@ -536,8 +437,8 @@ async function prepareGoalDesignConfirmationPg(
     const goalPrompt = optionalString(plannerRequest.goalPrompt)
       ?? pkg.goalContract.originalPrompt;
     const cwd = optionalString(plannerRequest.cwd)
-      ?? optionalString(asRecord(pkg.goalContract.workspace).cwd)
-      ?? process.cwd();
+      ?? optionalString(asRecord(pkg.goalContract.workspace).cwd);
+    if (!cwd) throw new Error(`goal design confirmation requires an explicit workspace cwd: ${input.draftId}`);
     const projectRef = optionalString(plannerRequest.projectRef)
       ?? optionalString(asRecord(pkg.goalContract.workspace).projectRef);
     const confirmationId = `goal-design-confirmation-${randomUUID()}`;
@@ -649,7 +550,7 @@ async function prepareGoalDesignConfirmationPg(
     const stages = stringArray(existing.payload_json.stages);
     if (existing.status === "completed") {
       const result = requireRunGoalResult(existing.payload_json.result);
-      if (result.draftStatus !== "validated") {
+      if (result.draftStatus !== "validated" && result.draftStatus !== "needs_validation") {
         const { result: _result, schedulingRequest: _schedulingRequest, schedulingState: _schedulingState, ...payload } = existing.payload_json;
         await tx.query(
           "update southstar.runtime_resources set status = 'composing', payload_json = $2::jsonb, summary_json = $3::jsonb, updated_at = now() where id = $1",
@@ -685,8 +586,8 @@ async function prepareGoalDesignConfirmationPg(
       await transitionGoalDesignPhaseTx(tx, {
         draftId: input.draftId,
         expectedPackageHash: input.expectedPackageHash,
-        allowedFrom: [undefined, "slice_review", "ready_to_compose", "composing", "dag_validated"],
-        to: "dag_validated",
+        allowedFrom: [undefined, "slice_review", "ready_to_compose", "composing"],
+        to: "dag_composed",
         reason: "completed_confirmation_replayed",
         confirmationId: existing.id,
       });
@@ -758,80 +659,6 @@ async function assertCurrentGoalDesignPackageHashTx(
   }
 }
 
-async function createRunRequestFromValidatedDraftTx(
-  tx: SouthstarDb,
-  input: {
-    draft: Awaited<ReturnType<typeof createPostgresPlannerDraft>>;
-    resourceId: string;
-    observedStages: string[];
-  },
-): Promise<{
-  result: RunGoalResult;
-  stages: string[];
-  autoSchedule: boolean;
-}> {
-  const run = await createPostgresRunFromDraft(tx, { draftId: input.draft.draftId });
-  const runRow = await tx.one<{
-    workflow_manifest_json: SouthstarWorkflowManifest;
-    runtime_context_json: Record<string, unknown>;
-  }>("select workflow_manifest_json, runtime_context_json from southstar.workflow_runs where id = $1 for update", [run.runId]);
-  const storedDraftResource = await getResourceByKeyPg(tx, "planner_draft", input.draft.draftId);
-  const goalContract = storedGoalContract(asRecord(storedDraftResource?.payload).goalContract);
-  if (!goalContract) throw new Error(`planner draft Goal Contract missing: ${input.draft.draftId}`);
-  const librarySnapshot = await loadRunLibrarySnapshotPg(tx, run.runId);
-  const risk = deriveGoalExecutionRisk({
-    goalContract,
-    workflow: runRow.workflow_manifest_json,
-    librarySnapshot,
-  });
-  const policy = evaluateApprovalPolicy({ mode: "policy", actionType: "goalExecution", riskTags: risk.riskTags });
-  const approvalPayload: GoalExecutionApprovalPayload = {
-    actionType: "goalExecution",
-    decisionMode: policy.decisionMode,
-    policyReason: policy.reason,
-    riskTags: risk.riskTags,
-    requestedSideEffects: goalContract.requestedSideEffects,
-    goalContractHash: input.draft.goalContractHash,
-    manifestHash: requiredString(runRow.runtime_context_json.manifestHash, "manifestHash"),
-    librarySnapshotHash: librarySnapshot.snapshotHash,
-    sideEffectEnvelopeHash: risk.sideEffectEnvelopeHash,
-  };
-  const approval = await createApprovalPg(tx, {
-    runId: run.runId,
-    actionType: "goalExecution",
-    riskTags: risk.riskTags,
-    title: "Goal execution approval",
-    payload: approvalPayload,
-    status: policy.status === "approved" ? "approved" : "pending",
-  });
-  if (policy.status === "pending") {
-    await tx.query("update southstar.workflow_runs set status = 'awaiting_approval', updated_at = now() where id = $1", [run.runId]);
-  }
-  const result: RunGoalResult = {
-    goalContractHash: input.draft.goalContractHash,
-    ...(input.draft.goalRequirementDraftId ? { goalRequirementDraftId: input.draft.goalRequirementDraftId } : {}),
-    ...(input.draft.goalRequirementDraftHash ? { goalRequirementDraftHash: input.draft.goalRequirementDraftHash } : {}),
-    ...(input.draft.goalDesignPackageHash ? { goalDesignPackageHash: input.draft.goalDesignPackageHash } : {}),
-    draftId: input.draft.draftId,
-    draftStatus: "validated",
-    goalDesignPhase: "dag_validated",
-    runId: run.runId,
-    runStatus: policy.status === "approved" ? "created" : "awaiting_approval",
-    approvalId: approval.id,
-    blockers: input.draft.blockers,
-  };
-  const stages = [
-    ...input.observedStages,
-    "coverage.validated",
-    "library_snapshot.persisted",
-    "approval.persisted",
-    ...(policy.status === "pending" ? ["run.awaiting_approval", "done"] : []),
-  ];
-  if (policy.status === "approved") await requestGoalSchedulingPg(tx, input.resourceId, result, stages);
-  else await completeSubmissionPg(tx, input.resourceId, result, stages);
-  return { result, stages, autoSchedule: policy.status === "approved" };
-}
-
 async function completeConfirmationPg(
   db: SouthstarDb,
   confirmationId: string,
@@ -855,98 +682,13 @@ async function failGoalDesignConfirmationPg(
     await transitionGoalDesignPhaseTx(tx, {
       draftId: input.draftId,
       expectedPackageHash: input.expectedPackageHash,
-      allowedFrom: [undefined, "slice_review", "ready_to_compose", "composing", "dag_validated"],
+      allowedFrom: [undefined, "slice_review", "ready_to_compose", "composing", "dag_composed"],
       to: "ready_to_compose",
       reason: "composition_failed",
       confirmationId: input.confirmationId,
     });
     await failSubmissionTx(tx, input.confirmationId, input.error, input.stages);
   });
-}
-
-async function transitionGoalDesignPhasePg(
-  db: SouthstarDb,
-  input: GoalDesignPhaseTransitionInput,
-): Promise<void> {
-  await db.tx(async (tx) => await transitionGoalDesignPhaseTx(tx, input));
-}
-
-type GoalDesignPhaseTransitionInput = {
-  draftId: string;
-  expectedPackageHash: string;
-  allowedFrom: Array<GoalDesignPhase | undefined>;
-  to: GoalDesignPhase;
-  reason: string;
-  confirmationId: string;
-  details?: Record<string, unknown>;
-};
-
-async function transitionGoalDesignPhaseTx(
-  db: SouthstarDb,
-  input: GoalDesignPhaseTransitionInput,
-): Promise<void> {
-  const row = await db.one<{
-    payload_json: Record<string, unknown>;
-    summary_json: Record<string, unknown>;
-  }>(
-    `select payload_json, summary_json
-       from southstar.runtime_resources
-      where resource_type = 'planner_draft' and resource_key = $1
-      for update`,
-    [input.draftId],
-  );
-  const current = optionalString(row.payload_json.goalDesignPhase) as GoalDesignPhase | undefined;
-  const packageHash = optionalString(row.payload_json.goalDesignPackageHash);
-  if (packageHash !== input.expectedPackageHash) {
-    throw new Error(`goal_design_package_stale: ${input.draftId}`);
-  }
-  if (current === input.to) return;
-  if (!input.allowedFrom.includes(current)) {
-    throw new Error(`invalid goal design phase transition: ${input.draftId}:${current ?? "unset"}->${input.to}`);
-  }
-  const changedAt = new Date().toISOString();
-  const revision = Number(row.payload_json.goalDesignPhaseRevision ?? 0) + 1;
-  const transition = {
-    from: current ?? "slice_review",
-    to: input.to,
-    reason: input.reason,
-    changedAt,
-    revision,
-    confirmationId: input.confirmationId,
-    goalDesignPackageHash: input.expectedPackageHash,
-  };
-  await db.query(
-    `update southstar.runtime_resources
-        set payload_json = $2::jsonb,
-            summary_json = $3::jsonb,
-            updated_at = now()
-      where resource_type = 'planner_draft' and resource_key = $1`,
-    [
-      input.draftId,
-      JSON.stringify({
-        ...row.payload_json,
-        goalDesignPhase: input.to,
-        goalDesignPhaseRevision: revision,
-        goalDesignPhaseTransition: transition,
-        ...(input.details ?? {}),
-      }),
-      JSON.stringify({
-        ...row.summary_json,
-        goalDesignPhase: input.to,
-        goalDesignPhaseRevision: revision,
-        goalDesignPhaseTransition: transition,
-        ...(input.details ?? {}),
-      }),
-    ],
-  );
-}
-
-function fixedGoalInterpreter(goalContract: GoalContractV1): GoalContractInterpreter {
-  return {
-    async interpret() {
-      return goalContract;
-    },
-  };
 }
 
 function goalRequirementProgressData(result: RunGoalResult): Record<string, unknown> | undefined {

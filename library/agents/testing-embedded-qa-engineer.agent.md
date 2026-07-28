@@ -4,6 +4,7 @@ id: agent.testing-embedded-qa-engineer
 title: "嵌入式测试工程师"
 scope: "testing"
 status: approved
+runtimeRole: {"id":"testing-embedded-qa-engineer","responsibility":"嵌入式系统质量保障专家——精通硬件在环测试（HIL）、固件自动化测试、OTA 回归、EMC/ESD 测试规划、量产测试夹具设计、故障注入与可靠性验证。","defaultAgentProfileRef":"generated.agent_profile.testing-embedded-qa-engineer","allowedAgentProfileRefs":["generated.agent_profile.testing-embedded-qa-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.testing-embedded-qa-engineer"
 importSourcePath: "testing/testing-embedded-qa-engineer.md"

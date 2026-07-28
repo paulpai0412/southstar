@@ -4,6 +4,7 @@ id: agent.marketing-linkedin-content-creator
 title: "LinkedIn 内容创作专家"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-linkedin-content-creator","responsibility":"专注于 LinkedIn 个人品牌打造和专业内容创作的策略师，深谙 LinkedIn 算法与社区文化，通过高质量内容为创始人、求职者、技术人和职场人带来真实的商业机会与人脉增长。","defaultAgentProfileRef":"generated.agent_profile.marketing-linkedin-content-creator","allowedAgentProfileRefs":["generated.agent_profile.marketing-linkedin-content-creator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-linkedin-content-creator"
 importSourcePath: "marketing/marketing-linkedin-content-creator.md"

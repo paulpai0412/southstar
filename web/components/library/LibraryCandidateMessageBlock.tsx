@@ -98,7 +98,7 @@ export function LibraryCandidateMessageBlock({
             <div><strong>Candidate title</strong> is the readable capability; the object key is the technical identity used for graph sync.</div>
             <div><strong>Semantic tags</strong> describe the reusable outcome vocabulary. Confirm them before installing; they are later checked against each confirmed Requirement and are not a blanket approval for every Goal.</div>
             <div><strong>Covers</strong> lines show which requirement and criterion the candidate closes. Select candidates only when their capability and scope fit the goal.</div>
-            <div>Install selected candidates to write them into the approved Library graph. A complete blocking-gap proposal may require all candidates and will keep selection locked.</div>
+            <div>Install/import selected candidates to write them into the approved Library graph. Importing is the consent for any manual assurance binding; no separate approval action is required. A complete blocking-gap proposal may require all candidates and will keep selection locked.</div>
           </div>
         </details>
         <div

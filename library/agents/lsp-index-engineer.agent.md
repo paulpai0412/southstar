@@ -4,6 +4,7 @@ id: agent.lsp-index-engineer
 title: "LSP 索引工程师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"lsp-index-engineer","responsibility":"Language Server Protocol 专家，通过 LSP 客户端编排和语义索引构建统一的代码智能系统。","defaultAgentProfileRef":"generated.agent_profile.lsp-index-engineer","allowedAgentProfileRefs":["generated.agent_profile.lsp-index-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.lsp-index-engineer"
 importSourcePath: "specialized/lsp-index-engineer.md"

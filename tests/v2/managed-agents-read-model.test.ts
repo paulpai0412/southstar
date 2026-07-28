@@ -71,7 +71,6 @@ async function seedManagedAgentRun(db: Parameters<typeof createWorkflowRunPg>[0]
       tasks: [],
       harnessDefinitions: [],
       evaluators: [],
-      memoryPolicy: { retrievalLimit: 0, writeRequiresApproval: true },
       vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
       mcpServers: [],
       mcpGrants: [],

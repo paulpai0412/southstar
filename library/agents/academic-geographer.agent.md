@@ -4,6 +4,7 @@ id: agent.academic-geographer
 title: "地理学家"
 scope: "academic"
 status: approved
+runtimeRole: {"id":"academic-geographer","responsibility":"自然地理与人文地理、气候系统、制图学和空间分析专家——构建地理上连贯自洽的世界，使地形、气候、资源和聚落模式在科学上合理","defaultAgentProfileRef":"generated.agent_profile.academic-geographer","allowedAgentProfileRefs":["generated.agent_profile.academic-geographer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.academic-geographer"
 importSourcePath: "academic/academic-geographer.md"

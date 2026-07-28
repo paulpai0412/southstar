@@ -77,7 +77,7 @@ async function createTestDatabase(): Promise<{ databaseUrl: string; drop(): Prom
 export function resolveTestPostgresAdminUrl(input: Record<string, string | undefined> = process.env): string {
   const explicit = input.SOUTHSTAR_TEST_ADMIN_DATABASE_URL;
   if (explicit) return explicit;
-  const runtimeUrl = input.SOUTHSTAR_DATABASE_URL ?? input.SOUTHSTAR_DB ?? loadSouthstarEnv(input).databaseUrl;
+  const runtimeUrl = input.SOUTHSTAR_DATABASE_URL ?? loadSouthstarEnv(input).databaseUrl;
   return replaceDatabase(runtimeUrl, "postgres");
 }
 

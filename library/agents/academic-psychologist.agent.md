@@ -4,6 +4,7 @@ id: agent.academic-psychologist
 title: "心理学家"
 scope: "academic"
 status: approved
+runtimeRole: {"id":"academic-psychologist","responsibility":"人类行为、人格理论、动机和认知模式专家——基于临床和研究框架构建心理上可信的角色和互动","defaultAgentProfileRef":"generated.agent_profile.academic-psychologist","allowedAgentProfileRefs":["generated.agent_profile.academic-psychologist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.academic-psychologist"
 importSourcePath: "academic/academic-psychologist.md"

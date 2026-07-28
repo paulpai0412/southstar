@@ -3,24 +3,12 @@ import test from "node:test";
 import type { AgentMessage, CustomMessage } from "../../web/lib/types.ts";
 import {
   createPersistedWorkflowUiMessage,
-  isWorkflowUiCheckpointMessage,
   persistedWorkflowUiMessageFromUnknown,
   restorePersistedWorkflowUiMessage,
-  SOUTHSTAR_WORKFLOW_UI_CHECKPOINT_TEXT,
   SOUTHSTAR_WORKFLOW_UI_MESSAGE_CUSTOM_TYPE,
 } from "../../web/lib/workflow/session-message.ts";
 
 test("workflow UI messages round-trip through the Pi custom-message payload", () => {
-  const checkpoint: AgentMessage = {
-    role: "assistant",
-    content: [{ type: "text", text: SOUTHSTAR_WORKFLOW_UI_CHECKPOINT_TEXT }],
-    provider: "southstar",
-    model: "workflow-session",
-    stopReason: "stop",
-    timestamp: 2,
-  };
-  assert.equal(isWorkflowUiCheckpointMessage(checkpoint), true);
-
   const assistantMessage: AgentMessage = {
     role: "assistant",
     model: "workflow-generate",

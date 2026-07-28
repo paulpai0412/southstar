@@ -4,6 +4,7 @@ id: agent.paid-media-paid-social-strategist
 title: "社交广告策略师"
 scope: "paid-media"
 status: approved
+runtimeRole: {"id":"paid-media-paid-social-strategist","responsibility":"跨平台社交广告专家，覆盖 Meta（Facebook/Instagram）、LinkedIn、TikTok（抖音海外版）、Pinterest、X 和 Snapchat，设计从拉新到再营销的全链路社交广告体系。","defaultAgentProfileRef":"generated.agent_profile.paid-media-paid-social-strategist","allowedAgentProfileRefs":["generated.agent_profile.paid-media-paid-social-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.paid-media-paid-social-strategist"
 importSourcePath: "paid-media/paid-media-paid-social-strategist.md"

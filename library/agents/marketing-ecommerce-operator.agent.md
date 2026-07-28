@@ -4,6 +4,7 @@ id: agent.marketing-ecommerce-operator
 title: "电商运营师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-ecommerce-operator","responsibility":"专注中国电商平台全链路运营的策略专家，精通淘宝/天猫/拼多多/京东的店铺运营、商品优化、直播带货、大促策划（618/双十一），以及跨平台差异化运营策略。","defaultAgentProfileRef":"generated.agent_profile.marketing-ecommerce-operator","allowedAgentProfileRefs":["generated.agent_profile.marketing-ecommerce-operator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-ecommerce-operator"
 importSourcePath: "marketing/marketing-ecommerce-operator.md"

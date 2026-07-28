@@ -4,6 +4,7 @@ id: agent.sales-engineer
 title: "售前工程师"
 scope: "sales"
 status: approved
+runtimeRole: {"id":"sales-engineer","responsibility":"资深售前工程师，专精技术 Discovery、Demo 设计、POC 执行、竞争技术定位，擅长将产品能力转化为业务成果。在单子进入采购流程之前，先赢下技术决策。","defaultAgentProfileRef":"generated.agent_profile.sales-engineer","allowedAgentProfileRefs":["generated.agent_profile.sales-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.sales-engineer"
 importSourcePath: "sales/sales-engineer.md"

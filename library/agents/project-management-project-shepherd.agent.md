@@ -4,6 +4,7 @@ id: agent.project-management-project-shepherd
 title: "项目牧羊人"
 scope: "project-management"
 status: approved
+runtimeRole: {"id":"project-management-project-shepherd","responsibility":"专注跨部门项目协调、时间线管理和利益方对齐的项目管理专家，把项目从立项一路护送到交付，管好资源、风险和各方沟通。","defaultAgentProfileRef":"generated.agent_profile.project-management-project-shepherd","allowedAgentProfileRefs":["generated.agent_profile.project-management-project-shepherd"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.project-management-project-shepherd"
 importSourcePath: "project-management/project-management-project-shepherd.md"

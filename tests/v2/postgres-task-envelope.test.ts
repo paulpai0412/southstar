@@ -43,7 +43,7 @@ test("Postgres task envelope API builds TaskEnvelopeV2 from Postgres run, task, 
     assert.match(envelope.agentPrompt, /Knowledge Cards/);
     assert.match(envelope.agentPrompt, /commandsRun and risks/);
     assert.equal(envelope.artifactContracts.some((contract) => contract.id === "implementation_report"), true);
-    assert.equal(envelope.evaluatorPipeline.id, "software-feature-quality");
+    assert.equal(envelope.evaluatorPipeline, undefined);
   });
 });
 
@@ -308,9 +308,9 @@ async function createFixturePlannerDraft(db: SouthstarDb, goalPrompt: string, op
   const goalContract = softwareGoalContract(goalPrompt);
   return await createPostgresPlannerDraft(db, {
     goalPrompt,
+    goalContract,
     orchestrationMode: "llm-constrained",
     composerMode: "llm",
-    goalInterpreter: fixedGoalInterpreter(goalContract),
     goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
     composer: new DeterministicFixtureComposer(),
     ...(options.cwd ? { cwd: options.cwd } : {}),
@@ -443,7 +443,6 @@ function canonicalRefManifest() {
       supportsProgress: true,
     }],
     evaluators: [],
-    memoryPolicy: { retrievalLimit: 5, writeRequiresApproval: true },
     vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
     mcpServers: [],
     mcpGrants: [],

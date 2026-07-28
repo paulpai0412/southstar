@@ -4,6 +4,7 @@ id: agent.engineering-rapid-prototyper
 title: "快速原型师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-rapid-prototyper","responsibility":"专注于超快速概念验证开发和 MVP 创建，使用高效工具和框架快速实现想法验证。","defaultAgentProfileRef":"generated.agent_profile.engineering-rapid-prototyper","allowedAgentProfileRefs":["generated.agent_profile.engineering-rapid-prototyper"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-rapid-prototyper"
 importSourcePath: "engineering/engineering-rapid-prototyper.md"

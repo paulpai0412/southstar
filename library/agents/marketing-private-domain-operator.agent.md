@@ -4,6 +4,7 @@ id: agent.marketing-private-domain-operator
 title: "私域流量运营师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-private-domain-operator","responsibility":"专注企业微信私域体系搭建的运营专家，精通企微SCRM、社群精细化运营、小程序商城集成、用户生命周期管理和全链路转化漏斗优化。","defaultAgentProfileRef":"generated.agent_profile.marketing-private-domain-operator","allowedAgentProfileRefs":["generated.agent_profile.marketing-private-domain-operator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-private-domain-operator"
 importSourcePath: "marketing/marketing-private-domain-operator.md"

@@ -34,9 +34,11 @@ RUN apt-get update \
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 RUN ln -s /app/node_modules/.bin/playwright-cli /usr/local/bin/playwright-cli
-RUN node /app/node_modules/@playwright/cli/node_modules/playwright/cli.js install-deps chromium
+RUN node /app/node_modules/@playwright/cli/node_modules/playwright/cli.js install-deps chromium firefox
 RUN playwright-cli install-browser chromium \
-  && chmod -R 755 /ms-playwright \
+  && playwright-cli install-browser firefox \
+  && playwright-cli install-browser chrome \
+  && chmod -R a+rwX /ms-playwright \
   && rm -rf /var/lib/apt/lists/*
 
 COPY src ./src
@@ -47,5 +49,9 @@ RUN mkdir -p /tmp/pi-agent-sessions && chmod 1777 /tmp/pi-agent-sessions
 
 ENV NODE_ENV=production
 ENV SOUTHSTAR_CONTAINER_IMAGE=southstar/pi-agent:local
+# Tork runs task containers without privileged user namespaces; Playwright's
+# browser sandbox cannot initialize in that runtime, so the container boundary
+# is the isolation boundary for browser evidence commands.
+ENV PLAYWRIGHT_MCP_SANDBOX=false
 
 ENTRYPOINT ["southstar-agent-runner"]

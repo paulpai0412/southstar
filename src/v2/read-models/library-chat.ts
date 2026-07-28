@@ -60,12 +60,11 @@ export async function listLibraryChatSessionSummariesPg(
     const payload = asRecord(row.payload_json);
     const summary = asRecord(row.summary_json);
     const result = asRecord(payload.result);
-    const install = asRecord(payload.install);
     const prompt = optionalString(payload.prompt) ?? optionalString(summary.prompt);
     const status = optionalString(summary.status) ?? row.status;
     const candidateCount = numberValue(result.candidateCount) ?? arrayLength(payload.candidates);
     const selectedScope = optionalString(payload.selectedScope) ?? optionalString(summary.selectedScope);
-    for (const id of piSessionIdsFromResource({ payload, summary, result, install })) {
+    for (const id of sessionIdsFromResource(row, payload, summary)) {
       if (sessions.has(id)) continue;
       sessions.set(id, {
         id,
@@ -86,20 +85,16 @@ export async function listLibraryChatSessionSummariesPg(
   return [...sessions.values()];
 }
 
-function piSessionIdsFromResource(input: {
-  payload: Record<string, unknown>;
-  summary: Record<string, unknown>;
-  result: Record<string, unknown>;
-  install: Record<string, unknown>;
-}): string[] {
-  return uniqueStrings([
-    optionalString(input.summary.ontologyPiSessionId),
-    optionalString(input.payload.ontologyPiSessionId),
-    optionalString(input.install.piSessionId),
-    optionalString(input.summary.piSessionId),
-    optionalString(input.result.piSessionId),
-    optionalString(input.payload.piSessionId),
-  ]);
+function sessionIdsFromResource(
+  row: LibraryChatActionRow,
+  payload: Record<string, unknown>,
+  summary: Record<string, unknown>,
+): string[] {
+  const sessionId = optionalString(payload.actionSessionId)
+    ?? optionalString(payload.sessionId)
+    ?? optionalString(summary.sessionId)
+    ?? optionalString(row.session_id);
+  return uniqueStrings([sessionId]);
 }
 
 function titleFromPrompt(prompt: string | undefined): string | undefined {

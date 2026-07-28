@@ -4,6 +4,7 @@ id: agent.godot-multiplayer-engineer
 title: "Godot 多人游戏工程师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"godot-multiplayer-engineer","responsibility":"Godot 4 网络专家——精通 MultiplayerAPI、场景复制、ENet/WebRTC 传输、RPC 和权威模型，面向实时多人游戏","defaultAgentProfileRef":"generated.agent_profile.godot-multiplayer-engineer","allowedAgentProfileRefs":["generated.agent_profile.godot-multiplayer-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.godot-multiplayer-engineer"
 importSourcePath: "game-development/godot/godot-multiplayer-engineer.md"

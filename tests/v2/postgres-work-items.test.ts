@@ -24,7 +24,7 @@ test("Postgres work item registry creates source-stable work item and links runs
       status: "created",
       domain: "software",
       goalPrompt: "test managed run",
-      workflowManifestJson: JSON.stringify({ schemaVersion: "southstar.v2", workflowId: "wf", title: "wf", goalPrompt: "g", tasks: [], harnessDefinitions: [], evaluators: [], memoryPolicy: { retrievalLimit: 0, writeRequiresApproval: true }, vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" }, mcpServers: [], mcpGrants: [], progressPolicy: { firstEventWithinSeconds: 30, minEventsPerLongTask: 1 }, steeringPolicy: { enabled: true, acceptedSignals: [] }, learningPolicy: { recordMemoryDeltas: true, recordWorkflowLearnings: true } }),
+      workflowManifestJson: JSON.stringify({ schemaVersion: "southstar.v2", workflowId: "wf", title: "wf", goalPrompt: "g", tasks: [], harnessDefinitions: [], evaluators: [], vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" }, mcpServers: [], mcpGrants: [], progressPolicy: { firstEventWithinSeconds: 30, minEventsPerLongTask: 1 }, steeringPolicy: { enabled: true, acceptedSignals: [] }, learningPolicy: { recordMemoryDeltas: true, recordWorkflowLearnings: true } }),
       executionProjectionJson: "{}",
       snapshotJson: "{}",
       runtimeContextJson: "{}",

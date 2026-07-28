@@ -1,0 +1,42 @@
+schemaVersion: southstar.library.artifact_contract_file.v1
+id: artifact.webapp-calculator-validation-evidence
+title: "Webapp Calculator Validation Evidence"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "webapp"
+  - "calculator"
+  - "basic-arithmetic"
+  - "user-input"
+  - "input-validation"
+  - "error-feedback"
+  - "calculator-safety"
+artifactType: "calculator-webapp-validation-evidence"
+mediaTypes:
+  - "application/json"
+evidenceKinds:
+  - "screenshot"
+  - "url"
+  - "command-output"
+  - "test-result"
+validationRules:
+  - "rule.url-and-ui-visibility-evidence-required"
+  - "rule.arithmetic-operation-results-required"
+  - "rule.invalid-input-and-division-by-zero-results-required"
+  - "rule.evidence-kind-traceability-required"
+schemaRef: "southstar.artifact.calculator_webapp_validation_evidence.v1"
+requiredFields:
+  - "pageUrl"
+  - "uiControlInventory"
+  - "operationResults"
+  - "errorScenarioResults"
+  - "evidenceIndex"
+evidenceFields:
+  - "urlEvidence"
+  - "screenshotEvidence"
+  - "commandOutputEvidence"
+  - "testResultEvidence"
+provenanceRequirements:
+  - "workspace-artifact"
+importDraftId: "library-import-goal-4cb0278d17c95d8633c7178266c1f6ad"
+importCandidateKey: "artifact.webapp-calculator-validation-evidence"

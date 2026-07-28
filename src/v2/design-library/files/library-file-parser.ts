@@ -89,6 +89,12 @@ const FILE_FORMATS: Array<{
     objectKind: "evaluator_profile",
     schemaVersion: "southstar.library.evaluator_profile_file.v1",
   },
+  {
+    suffix: ".policy.yaml",
+    kind: "policy",
+    objectKind: "policy_bundle",
+    schemaVersion: "southstar.library.policy_bundle_file.v1",
+  },
 ];
 
 const VALID_STATUSES = new Set<LibraryFileRecord["status"]>(["draft", "approved", "deprecated", "blocked", "invalid"]);
@@ -148,6 +154,10 @@ export function parseLibraryFileContent(input: { path: string; content: string }
         ));
       }
     }
+  }
+
+  if (format.kind === "policy") {
+    validatePolicyDefinition(parsed.data, issues);
   }
 
   if (id && (format.kind === "artifact" || format.kind === "evaluator")) {
@@ -363,7 +373,7 @@ function scalar(value: string): unknown {
   if (value === "[]") return [];
   if (value === "true") return true;
   if (value === "false") return false;
-  if (/^-?\d+$/.test(value)) return Number(value);
+  if (/^-?(?:\d+|\d*\.\d+)(?:e[+-]?\d+)?$/i.test(value)) return Number(value);
   const normalized = value.replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
   if (normalized.startsWith("{") && normalized.endsWith("}")) {
     try {
@@ -377,6 +387,45 @@ function scalar(value: string): unknown {
 
 function stringValue(value: unknown): string | undefined {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+function validatePolicyDefinition(
+  value: Record<string, unknown>,
+  issues: LibraryFileValidationIssue[],
+): void {
+  const policyKind = stringValue(value.policyKind);
+  if (!policyKind || !["context", "session", "memory", "workspace"].includes(policyKind)) {
+    issues.push(error("policyKind", "policyKind must be context, session, memory, or workspace", "policy_kind_required"));
+    return;
+  }
+  const requiredFields: Record<string, string[]> = {
+    context: ["maxInputTokens", "memoryPolicyRef", "includeAgentsMd", "includeWorkspaceSummary"],
+    session: ["checkpointOn", "allowFork", "allowReset", "allowRollback"],
+    memory: ["providerRef", "scopes", "maxInjectedTokens", "maxCandidates", "requireWriteApproval", "allowedKinds", "ranking", "compression"],
+    workspace: ["provider", "snapshotAtTaskStart", "snapshotAtAcceptedArtifact", "forkOnCheckerReject", "rollbackOnTestFailure"],
+  };
+  for (const field of requiredFields[policyKind]!) {
+    if (value[field] === undefined) issues.push(error(field, `${field} is required for ${policyKind} policy`, "policy_field_required"));
+  }
+  if (policyKind === "context" && typeof value.memoryPolicyRef !== "string") {
+    issues.push(error("memoryPolicyRef", "memoryPolicyRef must be a non-empty string", "policy_ref_invalid"));
+  }
+  if (policyKind === "memory") {
+    if (!isNonEmptyStringArray(value.allowedKinds)) issues.push(error("allowedKinds", "allowedKinds must be a non-empty string array", "policy_array_invalid"));
+    if (!isNonEmptyStringArray(value.scopes, true)) issues.push(error("scopes", "scopes must be a string array", "policy_array_invalid"));
+    if (!isRecord(value.ranking)) issues.push(error("ranking", "ranking must be an object", "policy_object_invalid"));
+    if (!isRecord(value.compression)) issues.push(error("compression", "compression must be an object", "policy_object_invalid"));
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyStringArray(value: unknown, allowEmpty = false): value is string[] {
+  return Array.isArray(value)
+    && (allowEmpty || value.length > 0)
+    && value.every((item) => typeof item === "string" && item.trim().length > 0);
 }
 
 function error(path: string, message: string, code: string): LibraryFileValidationIssue {

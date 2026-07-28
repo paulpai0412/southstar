@@ -95,7 +95,7 @@ export async function materializeRunFromWorkItemPg(
       runId: input.runId,
       manifestHash,
       libraryObjectVersionRefs,
-      libraryRoot: input.libraryRoot ?? process.env.SOUTHSTAR_LIBRARY_ROOT ?? `${process.cwd()}/library`,
+      ...(input.libraryRoot ? { libraryRoot: input.libraryRoot } : {}),
     });
     await tx.query(
       `update southstar.workflow_runs

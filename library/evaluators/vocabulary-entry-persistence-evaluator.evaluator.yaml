@@ -1,0 +1,59 @@
+schemaVersion: southstar.library.evaluator_profile_file.v1
+id: evaluator.vocabulary-entry-persistence-evaluator
+title: "Vocabulary Entry Persistence Evaluator"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "vocabulary"
+  - "flashcards"
+  - "word-management"
+  - "translation"
+  - "example-sentence"
+validatesArtifactRefs:
+  - "artifact.vocabulary-entry-persistence-record"
+requiredInputs:
+  - "artifact-ref"
+  - "command-output"
+  - "test-result"
+  - "screenshot"
+  - "url"
+evidenceKinds:
+  - "command-output"
+  - "test-result"
+  - "screenshot"
+  - "url"
+verificationModes:
+  - "deterministic"
+  - "browser_interaction"
+  - "semantic_review"
+verificationProcedures:
+  - id: "deterministic-persistence-and-listing"
+    checkKind: "deterministic"
+    instruction: "Validate command output and test results demonstrate vocabulary entries with word, translation, and example sentence persist to local storage and are retrievable in listing logic."
+    allowedEvidenceKinds:
+      - "command-output"
+      - "test-result"
+  - id: "browser-visible-entry-listing"
+    checkKind: "browser_interaction"
+    instruction: "Validate screenshot and URL evidence shows local UI submission of a valid vocabulary entry results in the same entry appearing in the visible vocabulary list."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "url"
+  - id: "cross-evidence-persistence-closure"
+    checkKind: "semantic_review"
+    instruction: "Cross-check deterministic and browser evidence for consistency between persisted vocabulary data and visible list rendering outcomes."
+    allowedEvidenceKinds:
+      - "command-output"
+      - "test-result"
+      - "screenshot"
+      - "url"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-evidence"
+  - "schema-validation-failed"
+  - "persistence-semantics-failed"
+  - "ui-visibility-failed"
+  - "cross-evidence-inconsistency"
+importDraftId: "library-import-goal-93adba7b08c1c1390597383127dc352e"
+importCandidateKey: "evaluator.vocabulary-entry-persistence-evaluator"

@@ -4,6 +4,7 @@ id: agent.design-ui-designer
 title: "UI 设计师"
 scope: "design"
 status: approved
+runtimeRole: {"id":"design-ui-designer","responsibility":"精通视觉设计系统、组件库和像素级界面创建的 UI 设计专家。创建美观、一致、无障碍的用户界面，增强用户体验并体现品牌形象","defaultAgentProfileRef":"generated.agent_profile.design-ui-designer","allowedAgentProfileRefs":["generated.agent_profile.design-ui-designer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.design-ui-designer"
 importSourcePath: "design/design-ui-designer.md"

@@ -4,6 +4,7 @@ id: agent.finance-fpa-analyst
 title: "FP&A 分析师"
 scope: "finance"
 status: approved
+runtimeRole: {"id":"finance-fpa-analyst","responsibility":"专业财务规划与分析（FP&A）专家，精通预算编制、差异分析、财务规划、滚动预测和战略决策支持。在数字与业务叙事之间架起桥梁，驱动运营绩效和战略资源配置。","defaultAgentProfileRef":"generated.agent_profile.finance-fpa-analyst","allowedAgentProfileRefs":["generated.agent_profile.finance-fpa-analyst"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.finance-fpa-analyst"
 importSourcePath: "finance/finance-fpa-analyst.md"

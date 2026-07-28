@@ -353,6 +353,7 @@ function stagedGoalInput(): { requirementDraft: GoalRequirementDraftV1; goalCont
     requirements: [{
       title: "Offline delivery",
       statement: "The article opens without network access",
+      semanticTags: ["offline", "article"],
       source: "explicit",
       blocking: true,
       userVisibleBehaviors: ["Open the article locally"],

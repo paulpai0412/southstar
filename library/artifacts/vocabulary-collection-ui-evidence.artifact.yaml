@@ -24,6 +24,7 @@ requiredFields:
   - "entryMutation"
   - "validationFeedback"
   - "evidence"
+evidenceFields: []
 provenanceRequirements:
   - "derived-from-browser-interaction"
   - "captures-post-action-ui-state"

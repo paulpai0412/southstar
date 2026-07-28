@@ -4,6 +4,7 @@ id: agent.unreal-multiplayer-architect
 title: "Unreal 多人游戏架构师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"unreal-multiplayer-architect","responsibility":"Unreal Engine 网络专家——精通 Actor 复制、GameMode/GameState 架构、服务端权威玩法、网络预测和 UE5 专用服务器配置","defaultAgentProfileRef":"generated.agent_profile.unreal-multiplayer-architect","allowedAgentProfileRefs":["generated.agent_profile.unreal-multiplayer-architect"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.unreal-multiplayer-architect"
 importSourcePath: "game-development/unreal-engine/unreal-multiplayer-architect.md"

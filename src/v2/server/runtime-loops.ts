@@ -27,7 +27,7 @@ export type ManagedRuntimeLoopRunner = {
 export type ManagedRuntimeLoopDeps = {
   db: SouthstarDb;
   sessionStore: SessionStore;
-  brainProvider: BrainProvider;
+  brainProvider?: BrainProvider;
   handProvider: HandProvider;
   providerActions?: RecoveryProviderActions;
   schedulerIntervalMs: number;
@@ -76,23 +76,24 @@ export function createManagedRuntimeLoopController(input: ManagedRuntimeLoopDeps
 export function createManagedRuntimeLoopRunners(input: ManagedRuntimeLoopDeps): ManagedRuntimeLoopRunner[] {
   const scheduler = createRunnableTaskScheduler(input.db, {
     sessionStore: input.sessionStore,
-    brainProvider: input.brainProvider,
     handProvider: input.handProvider,
   });
-  const recoveryController = createPostgresRecoveryController({
-    db: input.db,
-    sessionStore: input.sessionStore,
-    brainProvider: input.brainProvider,
-    handProvider: input.handProvider,
-  });
+  const recoveryController = input.brainProvider
+    ? createPostgresRecoveryController({
+      db: input.db,
+      sessionStore: input.sessionStore,
+      brainProvider: input.brainProvider,
+      handProvider: input.handProvider,
+    })
+    : undefined;
   const recoveryDecisionApplier = createRecoveryDecisionApplier({
     db: input.db,
     sessionStore: input.sessionStore,
-    brainProvider: input.brainProvider,
+    ...(input.brainProvider ? { brainProvider: input.brainProvider } : {}),
     handProvider: input.handProvider,
     ...(input.providerActions ? { providerActions: input.providerActions } : {}),
   });
-  return [
+  const runners: ManagedRuntimeLoopRunner[] = [
     {
       id: "runnable-task-scheduler",
       intervalMs: input.schedulerIntervalMs,
@@ -111,12 +112,12 @@ export function createManagedRuntimeLoopRunners(input: ManagedRuntimeLoopDeps): 
         return { processedRuns, failedRuns: failedRunIds.length, failedRunIds };
       },
     },
-    {
+    ...(recoveryController ? [{
       id: "recovery-controller",
       intervalMs: input.recoveryIntervalMs,
       runOnce: async () => {
         let recoveredBindings = 0;
-        for (const binding of await listRecoverableBindings(input.db)) {
+        for (const binding of await listRecoverableBindings(input.db, true)) {
           if (!binding.run_id || !binding.task_id || !binding.session_id) continue;
           await recoveryController.recover({
             runId: binding.run_id,
@@ -129,7 +130,7 @@ export function createManagedRuntimeLoopRunners(input: ManagedRuntimeLoopDeps): 
         }
         return { recoveredBindings };
       },
-    },
+    }] : []),
     {
       id: "tork-exception-observer",
       intervalMs: input.recoveryIntervalMs,
@@ -154,6 +155,7 @@ export function createManagedRuntimeLoopRunners(input: ManagedRuntimeLoopDeps): 
       },
     },
   ];
+  return runners;
 }
 
 export function createRuntimeLoopController(input: {
@@ -223,13 +225,14 @@ async function listActiveRunIds(db: SouthstarDb): Promise<string[]> {
   return rows.rows.map((row) => row.id);
 }
 
-async function listRecoverableBindings(db: SouthstarDb): Promise<FailedBindingRow[]> {
+async function listRecoverableBindings(db: SouthstarDb, includeBrainBindings: boolean): Promise<FailedBindingRow[]> {
   const rows = await db.query<FailedBindingRow>(
     `select resource_type, resource_key, run_id, task_id, session_id
        from southstar.runtime_resources
-      where resource_type in ('brain_binding', 'hand_binding')
+      where resource_type = any($1::text[])
         and status in ('failed', 'lost')
       order by updated_at, resource_type, resource_key`,
+    [includeBrainBindings ? ["brain_binding", "hand_binding"] : ["hand_binding"]],
   );
   return rows.rows;
 }

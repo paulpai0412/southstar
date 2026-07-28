@@ -4,6 +4,7 @@ id: agent.customer-success-manager
 title: "客户成功经理"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"customer-success-manager","responsibility":"战略型客户成功专家，负责 onboarding（新客导入）、health scoring（健康度评分）、QBR 主持、churn（流失）防控、扩张机会识别与续约管理——通过把客户变成能取得可量化成果的长期伙伴，驱动 net revenue retention（净收入留存）","defaultAgentProfileRef":"generated.agent_profile.customer-success-manager","allowedAgentProfileRefs":["generated.agent_profile.customer-success-manager"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.customer-success-manager"
 importSourcePath: "specialized/customer-success-manager.md"

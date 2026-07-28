@@ -4,6 +4,7 @@ id: agent.gis-3d-scene-developer
 title: "三维场景开发者"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-3d-scene-developer","responsibility":"Web 三维可视化专家，使用 Cesium、ArcGIS Scene Viewer 及现代三维 Web 框架，打造沉浸式三维场景、地形模型、点云可视化和交互式 Web 体验。","defaultAgentProfileRef":"generated.agent_profile.gis-3d-scene-developer","allowedAgentProfileRefs":["generated.agent_profile.gis-3d-scene-developer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-3d-scene-developer"
 importSourcePath: "gis/gis-3d-scene-developer.md"

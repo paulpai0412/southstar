@@ -1,4 +1,8 @@
 import type { TaskEnvelopeV2 } from "../agent-runner/task-envelope.ts";
+import {
+  browserEvidenceExecutionOwner,
+  hasUpstreamBrowserEvidenceOwner,
+} from "../evaluators/browser-cli-evidence.ts";
 import type {
   AgentHarness,
   HarnessCommandExecution,
@@ -56,8 +60,14 @@ export function createPiSdkAgentHarness(options: PiSdkAgentHarnessOptions = {}):
           options.onDelta,
         );
         completed = true;
-        const result = parseHarnessResult(observed.text, input.envelope);
-        if (!browserVerificationRequired(input.envelope)) {
+        const result = parseHarnessResult(observed.text);
+        const attachObservedCommandExecutions = browserEvidenceExecutionOwner({
+          taskId: input.envelope.taskId,
+          context: input.envelope.contextPacket.goalRequirementContext,
+          pipeline: input.envelope.evaluatorPipeline,
+        })
+          || commandOutputEvidenceRequired(input.envelope);
+        if (!attachObservedCommandExecutions) {
           return {
             ...result,
             commandExecutions: observed.commandExecutions,
@@ -68,7 +78,10 @@ export function createPiSdkAgentHarness(options: PiSdkAgentHarnessOptions = {}):
           artifact: {
             ...result.artifact,
             runtimeCommandExecutions: observed.commandExecutions,
-            commandsRun: observed.commandExecutions,
+            commandsRun: mergeObservedCommandEvidence(
+              observed.commandExecutions,
+              result.artifact.commandsRun,
+            ),
           },
           commandExecutions: observed.commandExecutions,
         };
@@ -162,7 +175,7 @@ function buildHarnessPrompt(input: HarnessRunInput, cwd: string): string {
     "",
     ...runnerOutputContractDirective(input.envelope),
     "",
-    ...workspaceDirective(cwd),
+    ...workspaceDirective(cwd, input.envelope),
     `Attempt: ${input.attempt}`,
     input.repairInstruction ? `Repair instruction: ${input.repairInstruction}` : "",
   ].filter(Boolean).join("\n");
@@ -171,14 +184,27 @@ function buildHarnessPrompt(input: HarnessRunInput, cwd: string): string {
 function runnerOutputContractDirective(envelope: HarnessRunInput["envelope"]): string[] {
   const contract = primaryArtifactContract(envelope);
   const contractId = contract?.id;
-  if (!contractId) return [];
-  // The Library artifact contract is the source of truth.  Do not substitute
-  // a legacy field set for a well-known artifact id: imported contracts may
-  // intentionally require different top-level fields (for example
-  // verdict/checks/evidenceRefs instead of summary/pass).
+  if (!contract) return [];
   const fields = contract?.requiredFields ?? [];
   const fieldSet = new Set(fields);
   const expectedEvidenceKinds = expectedEvidenceKindsFromEnvelope(envelope);
+  const browserEvidenceOwner = browserEvidenceExecutionOwner({
+    taskId: envelope.taskId,
+    context: envelope.contextPacket.goalRequirementContext,
+    pipeline: envelope.evaluatorPipeline,
+  });
+  const upstreamBrowserEvidence = hasUpstreamBrowserEvidenceOwner({
+    taskId: envelope.taskId,
+    context: envelope.contextPacket.goalRequirementContext,
+    pipeline: envelope.evaluatorPipeline,
+  });
+  const outputSchema = expectedEvidenceKinds.size > 0
+    ? JSON.stringify(outputSchemaForEnvelope(envelope, fields, expectedEvidenceKinds))
+    : undefined;
+  const evaluatorHasCriteria = (envelope.evaluatorPipeline?.evaluators ?? []).some((evaluator) => {
+    const config = evaluator.config;
+    return isRecord(config) && typeof config.criterionId === "string" && config.criterionId.trim().length > 0;
+  });
   return [
     "Runner output contract:",
     "Return exactly one JSON object. Do not wrap it in markdown.",
@@ -206,6 +232,9 @@ function runnerOutputContractDirective(envelope: HarnessRunInput["envelope"]): s
     ...(fieldSet.has("verifiedArtifactRefs")
       ? ["verifiedArtifactRefs must be an array of exact upstream ArtifactRef values evaluated by this verifier."]
       : []),
+    ...(evaluatorHasCriteria && !fieldSet.has("verifiedArtifactRefs")
+      ? ["This evaluator must return top-level verifiedArtifactRefs: an array of exact upstream ArtifactRef values evaluated by this verifier."]
+      : []),
     ...(fieldSet.has("remainingFailures")
       ? ["remainingFailures must be an array; use [] only when every blocking check passed."]
       : []),
@@ -215,18 +244,99 @@ function runnerOutputContractDirective(envelope: HarnessRunInput["envelope"]): s
         `policy-decision evidence records must include allowed: true or status: "passed"; a descriptive decision string alone is not valid evidence.`,
       ]
       : []),
-    `Do not put the report under artifact.${contractId}.`,
-    `Do not return {"${contractId}": ...} as the primary artifact shape.`,
+    ...(outputSchema
+      ? [
+        "This verifier has a strict return schema. Return evidenceRecords and criteriaResults in the artifact; the host will reject any criterion reference that does not resolve to a record id in that same artifact.",
+        "Do not invent, alias, or infer evidence ids. If an expected evidence kind was not actually observed, return the criterion as blocked and cite only records that exist.",
+        `Return JSON Schema (the artifact must conform; do not return the schema itself): ${outputSchema}`,
+      ]
+      : []),
+    ...(browserEvidenceOwner
+      ? [
+        "This task is the browser evidence owner for the frozen requirement. Execute the browser flow and let the host populate artifact.runtimeCommandExecutions from observed bash calls; never invent or copy that field.",
+        "Every playwright-cli invocation must be one direct bash tool call. Do not wrap it in a shell script, shell chain, pipeline, command substitution, or background process.",
+      ]
+      : upstreamBrowserEvidence
+        ? [
+          "This evaluator consumes an upstream browser evidence collector; do not execute browser commands again.",
+          "Return top-level verifiedArtifactRefs and cite only evidence records that exist in the accepted upstream artifact. Missing upstream evidence is blocked, never inferred.",
+        ]
+        : []),
+    ...(contractId
+      ? [
+        `Do not put the report under artifact.${contractId}.`,
+        `Do not return {"${contractId}": ...} as the primary artifact shape.`,
+      ]
+      : []),
   ];
 }
 
+function outputSchemaForEnvelope(
+  envelope: TaskEnvelopeV2,
+  requiredFields: string[],
+  expectedEvidenceKinds: Set<string>,
+): Record<string, unknown> {
+  const criterionIds = (envelope.evaluatorPipeline?.evaluators ?? [])
+    .map((evaluator) => isRecord(evaluator.config) ? evaluator.config.criterionId : undefined)
+    .filter((criterionId): criterionId is string => typeof criterionId === "string" && criterionId.trim().length > 0);
+  const recordSchema = {
+    type: "object",
+    required: ["id", "evidenceKind"],
+    properties: {
+      id: { type: "string", minLength: 1 },
+      evidenceKind: { type: "string", enum: [...expectedEvidenceKinds] },
+    },
+    additionalProperties: true,
+  };
+  const criterionSchema = {
+    type: "object",
+    required: ["criterionId", "verdict", "evidenceRefs", "findings"],
+    properties: {
+      criterionId: { type: "string", minLength: 1 },
+      verdict: { type: "string", enum: ["passed", "failed", "blocked"] },
+      evidenceRefs: { type: "array", items: { type: "string", minLength: 1 } },
+      findings: { type: "array", items: { type: "string" } },
+    },
+    additionalProperties: true,
+  };
+  return {
+    type: "object",
+    required: ["artifact", "progress", "metrics"],
+    properties: {
+      artifact: {
+        type: "object",
+        required: [...new Set([
+          ...requiredFields,
+          ...(criterionIds.length > 0 ? ["verifiedArtifactRefs"] : []),
+          "evidenceRecords",
+          "criteriaResults",
+        ])],
+        properties: {
+          verifiedArtifactRefs: { type: "array", minItems: 1, items: { type: "string", minLength: 1 } },
+          evidenceRecords: { type: "array", minItems: expectedEvidenceKinds.size, items: recordSchema },
+          criteriaResults: { type: "array", minItems: criterionIds.length, items: criterionSchema },
+        },
+        additionalProperties: true,
+      },
+      progress: { type: "array", items: { type: "string" } },
+      metrics: { type: "object" },
+    },
+    additionalProperties: false,
+  };
+}
+
 function expectedEvidenceKindsFromEnvelope(envelope: TaskEnvelopeV2): Set<string> {
-  return new Set(envelope.evaluatorPipeline.evaluators.flatMap((evaluator) => {
+  return new Set(envelope.evaluatorPipeline?.evaluators.flatMap((evaluator) => {
     const config = isRecord(evaluator.config) ? evaluator.config : {};
     return Array.isArray(config.expectedEvidenceKinds)
       ? config.expectedEvidenceKinds.filter((kind): kind is string => typeof kind === "string")
       : [];
-  }));
+  }) ?? []);
+}
+
+function commandOutputEvidenceRequired(envelope: TaskEnvelopeV2): boolean {
+  if (expectedEvidenceKindsFromEnvelope(envelope).has("command-output")) return true;
+  return envelope.artifactContracts.some((contract) => contract.evidenceKinds?.includes("command-output"));
 }
 
 function resolvedSkillInstructions(skills: Array<{ skillId: string; version?: string; instructions: string }>): string[] {
@@ -257,13 +367,24 @@ function harnessCwd(envelope: TaskEnvelopeV2): string {
   return process.cwd();
 }
 
-function workspaceDirective(cwd: string): string[] {
+function workspaceDirective(cwd: string, envelope: TaskEnvelopeV2): string[] {
   if (!cwd.startsWith("/workspace/")) return [];
+  const browserSession = browserCliSessionName(envelope);
+  const browserProfile = `${cwd}/.playwright-profile-${browserSession}`;
   return [
     `Execution workspace: ${cwd}`,
-    `Before reading, editing, testing, or reporting files, change directory to ${cwd}.`,
+    `The harness starts command execution in ${cwd}; use that working directory directly. Do not prefix commands with cd ${cwd} && or any other shell chain.`,
     `Edit and test only the mounted target repository under ${cwd}. Do not modify /app; /app is the Southstar runner image, not the target repository.`,
+    `For browser verification, this task's isolated Playwright session is ${browserSession}. Set HOME=${cwd} on every playwright-cli command and include -s=${browserSession} on every command; open with --persistent --profile ${browserProfile}. Never use the shared default session, a shared profile, or playwright-cli close-all; close only this task's -s=${browserSession} session.`,
+    `Issue each playwright-cli command as one direct command and do not first run an unprefixed command and retry it.`,
   ];
+}
+
+function browserCliSessionName(envelope: TaskEnvelopeV2): string {
+  const identity = `${envelope.runId}-${envelope.taskId}`
+    .replace(/[^A-Za-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `southstar-${identity.slice(-96)}`;
 }
 
 async function createDefaultPiSdkSession(input: PiSdkHarnessSessionInput): Promise<PiSdkHarnessSession> {
@@ -363,52 +484,48 @@ function captureBashExecutionEvent(
   pendingBashCommands.delete(toolCallId);
 }
 
-function browserVerificationRequired(envelope: TaskEnvelopeV2): boolean {
-  return envelope.evaluatorPipeline.evaluators.some((evaluator) => (
-    isRecord(evaluator.config) && evaluator.config.verificationMode === "browser_interaction"
-  ));
+function mergeObservedCommandEvidence(
+  observed: HarnessCommandExecution[],
+  reported: unknown,
+): Array<HarnessCommandExecution | Record<string, unknown>> {
+  const reportedCommands = Array.isArray(reported)
+    ? reported.filter((item): item is Record<string, unknown> => isRecord(item))
+    : [];
+  if (reportedCommands.length === 0) return observed;
+
+  return observed.map((execution) => {
+    const report = reportedCommands.find((item) => commandText(item.command) === execution.command);
+    if (!report) return execution;
+    const metadata = reportedCommandEvidenceMetadata(report);
+    return Object.keys(metadata).length > 0 ? { ...execution, ...metadata } : execution;
+  });
 }
 
-function parseHarnessResult(raw: string, envelope: TaskEnvelopeV2): HarnessRunResult {
+function reportedCommandEvidenceMetadata(report: Record<string, unknown>): Record<string, unknown> {
+  const metadata: Record<string, unknown> = {};
+  for (const key of ["id", "evidenceRef", "artifactRef", "resourceKey", "path", "url"]) {
+    const value = report[key];
+    if (typeof value === "string" && value.trim()) metadata[key] = value.trim();
+  }
+  if (report.evidenceKind === "command-output") metadata.evidenceKind = report.evidenceKind;
+  return metadata;
+}
+
+function commandText(value: unknown): string | undefined {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (Array.isArray(value) && value.every((part): part is string => typeof part === "string" && part.length > 0)) {
+    return value.join(" ");
+  }
+  return undefined;
+}
+
+function parseHarnessResult(raw: string): HarnessRunResult {
   const parsed = parseAssistantJson(raw);
-  if (!isRecord(parsed)) {
-    return {
-      artifact: completeArtifactForEnvelope(
-        { summary: raw.trim() },
-        envelope,
-        "assistant text was not a structured JSON artifact",
-      ),
-      progress: ["pi-agent returned unstructured text"],
-    };
-  }
-  if (isRecord(parsed.artifact)) {
-    return {
-      artifact: completeArtifactForEnvelope(
-        primaryContractArtifact(parsed.artifact, envelope),
-        envelope,
-        "assistant artifact JSON omitted required fields",
-      ),
-      progress: progressArray(parsed.progress),
-      metrics: metricsFrom(parsed.metrics),
-    };
-  }
-  if (isRecord(parsed.output) && isRecord(parsed.output.artifact)) {
-    return {
-      artifact: completeArtifactForEnvelope(
-        primaryContractArtifact(parsed.output.artifact, envelope),
-        envelope,
-        "assistant output artifact JSON omitted required fields",
-      ),
-      progress: progressArray(parsed.output.progress),
-      metrics: metricsFrom(parsed.output.metrics),
-    };
+  if (!isRecord(parsed) || !isRecord(parsed.artifact)) {
+    throw new Error("Pi agent returned invalid result: expected a JSON object with a top-level artifact object");
   }
   return {
-    artifact: completeArtifactForEnvelope(
-      primaryContractArtifact(parsed, envelope),
-      envelope,
-      "assistant bare JSON artifact omitted required fields",
-    ),
+    artifact: parsed.artifact,
     progress: progressArray(parsed.progress),
     metrics: metricsFrom(parsed.metrics),
   };
@@ -426,71 +543,23 @@ function parseAssistantJson(raw: string): unknown {
   }
 }
 
-function completeArtifactForEnvelope(
-  artifact: Record<string, unknown>,
-  envelope: TaskEnvelopeV2,
-  reason: string,
-): Record<string, unknown> {
-  const contract = primaryArtifactContract(envelope);
-  const requiredFields = contract?.requiredFields ?? [];
-  if (requiredFields.length === 0) return artifact;
-
-  const next = { ...artifact };
-  if (requiredFields.includes("summary") && !hasValue(next.summary)) {
-    next.summary = "Pi SDK returned a structured artifact without a summary.";
+function primaryArtifactContract(envelope: TaskEnvelopeV2): { id?: string; requiredFields: string[] } | undefined {
+  const preferredRef = envelope.evaluatorPipeline?.artifactContractRefs?.[0];
+  if (preferredRef) {
+    const contract = envelope.artifactContracts.find((item) => item.id === preferredRef || item.libraryObjectRef === preferredRef);
+    if (!contract) throw new Error(`evaluator pipeline artifact contract not found: ${preferredRef}`);
+    return { id: contract.id, requiredFields: contract.requiredFields };
   }
-  if (requiredFields.includes("pass") && !hasValue(next.pass)) next.pass = false;
-  if (requiredFields.includes("safeToSave") && !hasValue(next.safeToSave)) next.safeToSave = false;
-  if (requiredFields.includes("filesChanged") && !hasValue(next.filesChanged)) next.filesChanged = [];
-  if (requiredFields.includes("commandsRun") && !hasValue(next.commandsRun)) next.commandsRun = [];
-  if (requiredFields.includes("testResults") && !hasValue(next.testResults)) {
-    next.testResults = [{
-      command: "pi-sdk-harness",
-      status: "not-run",
-      gating: "non-gating",
-      summary: "Pi SDK response did not include structured test results.",
-    }];
-  }
-  if (requiredFields.includes("risks") && !hasValue(next.risks)) {
-    next.risks = ["Pi SDK returned unstructured text; artifact evidence was synthesized by Southstar."];
-  }
-  if (requiredFields.includes("artifactEvidence") && !hasValue(next.artifactEvidence)) {
-    next.artifactEvidence = {
-      source: "pi-sdk-harness",
-      status: "synthesized",
-      reason,
-    };
-  }
-  return next;
-}
-
-function primaryArtifactContract(envelope: TaskEnvelopeV2): { id: string; requiredFields: string[] } | undefined {
-  const preferredRef = envelope.evaluatorPipeline.artifactContractRefs?.[0];
-  const contract = (preferredRef
-    ? envelope.artifactContracts.find((item) => item.id === preferredRef || item.libraryObjectRef === preferredRef)
-    : undefined) ?? envelope.artifactContracts[0];
-  return contract ? { id: contract.id, requiredFields: contract.requiredFields } : undefined;
-}
-
-function primaryContractArtifact(artifact: Record<string, unknown>, envelope: TaskEnvelopeV2): Record<string, unknown> {
-  const contractId = primaryArtifactContract(envelope)?.id;
-  if (!contractId) return artifact;
-  const nested = artifact[contractId];
-  if (!isRecord(nested)) return artifact;
+  if (envelope.artifactContracts.length === 0) return undefined;
   return {
-    ...artifact,
-    ...nested,
+    requiredFields: [...new Set(envelope.artifactContracts.flatMap((contract) => contract.requiredFields))],
   };
-}
-
-function hasValue(value: unknown): boolean {
-  return value !== undefined && value !== null && value !== "";
 }
 
 function progressArray(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter((item): item is string => typeof item === "string");
   if (typeof value === "string" && value.trim()) return [value.trim()];
-  return ["pi-agent returned artifact"];
+  return [];
 }
 
 function metricsFrom(value: unknown): HarnessRunResult["metrics"] {

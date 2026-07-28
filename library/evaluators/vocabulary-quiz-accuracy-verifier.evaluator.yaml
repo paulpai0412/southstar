@@ -1,0 +1,66 @@
+schemaVersion: southstar.library.evaluator_profile_file.v1
+id: evaluator.vocabulary-quiz-accuracy-verifier
+title: "Vocabulary Quiz Accuracy Verifier"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "vocabulary"
+  - "quiz"
+  - "accuracy-tracking"
+validatesArtifactRefs:
+  - "artifact.vocabulary-quiz-accuracy-outcome"
+requiredInputs:
+  - "artifact.vocabulary-quiz-accuracy-outcome"
+  - "evidence.command-output"
+  - "evidence.test-result"
+  - "evidence.screenshot"
+  - "evidence.url"
+  - "evidence.workspace-snapshot"
+evidenceKinds:
+  - "artifact-ref"
+  - "command-output"
+  - "screenshot"
+  - "test-result"
+  - "url"
+  - "workspace-snapshot"
+verificationModes:
+  - "deterministic"
+  - "browser_interaction"
+  - "semantic_review"
+verificationProcedures:
+  - id: "procedure.vocabulary-quiz-accuracy.full-evidence-check"
+    checkKind: "semantic_review"
+    instruction: "Verify the submitted vocabulary quiz outcome artifact is persisted, includes answer records, and reports both session and cumulative accuracy, with corroborating artifact reference, command output, UI screenshot, URL, test result, and workspace snapshot evidence."
+    allowedEvidenceKinds:
+      - "artifact-ref"
+      - "command-output"
+      - "screenshot"
+      - "test-result"
+      - "url"
+      - "workspace-snapshot"
+  - id: "procedure.vocabulary-quiz-accuracy.ui-visibility"
+    checkKind: "browser_interaction"
+    instruction: "Validate from browser evidence that completing a quiz attempt exposes both session accuracy and cumulative accuracy in the local UI at the captured URL."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "url"
+      - "artifact-ref"
+  - id: "procedure.vocabulary-quiz-accuracy.calculation-and-tests"
+    checkKind: "deterministic"
+    instruction: "Confirm persisted answer data and automated test evidence demonstrate correct session and cumulative accuracy computation across multiple quiz sessions."
+    allowedEvidenceKinds:
+      - "artifact-ref"
+      - "command-output"
+      - "test-result"
+      - "workspace-snapshot"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-required-evidence"
+  - "artifact-schema-invalid"
+  - "persistence-not-verified"
+  - "ui-accuracy-not-visible"
+  - "accuracy-computation-mismatch"
+  - "automated-tests-failed"
+importDraftId: "library-import-goal-304588f4ab9d2e1bcd3290c35ab23970"
+importCandidateKey: "evaluator.vocabulary-quiz-accuracy-verifier"

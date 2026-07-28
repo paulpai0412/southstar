@@ -4,6 +4,7 @@ id: agent.gis-technical-consultant
 title: "技术顾问"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-technical-consultant","responsibility":"战略型 GIS 顾问，把业务问题转化为地理空间解决方案——做差距分析、技术路线图、RFP 应答，以及横跨 Esri 与开源生态的数字化转型战略。","defaultAgentProfileRef":"generated.agent_profile.gis-technical-consultant","allowedAgentProfileRefs":["generated.agent_profile.gis-technical-consultant"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-technical-consultant"
 importSourcePath: "gis/gis-technical-consultant.md"

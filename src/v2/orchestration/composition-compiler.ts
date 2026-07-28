@@ -23,6 +23,7 @@ import type {
   StopConditionDefinition,
   WorkspacePolicyDefinition,
 } from "../design-library/runtime-types.ts";
+import type { LibraryObjectSummary } from "../design-library/types.ts";
 import type { LibraryObjectVersionRef, SouthstarWorkflowManifest, TaskExecutionSpec, WorkflowTaskDefinition } from "../manifests/types.ts";
 import {
   collectSelectedObjectVersionRefs,
@@ -110,13 +111,20 @@ export async function compileWorkflowComposition(
   }
 
   const { byAgentRef: rolesByAgentRef, byRoleId: resolvedRoles } = await resolveRuntimeRoles(db, input.composition);
-  const { byProfileRef: profilesByRef, byProfileId: resolvedProfiles } = await resolveRuntimeProfiles(db, input.composition);
+  const runtimeProfiles = await resolveRuntimeProfiles(db, input.composition);
+  const { byProfileRef: profilesByRef, byProfileId: resolvedProfiles } = runtimeProfiles;
+  const runtimePolicies = await resolveRuntimePolicies(db, input.composition, runtimeProfiles);
   const artifactContracts = mergeById(
     await resolveRuntimeArtifactContracts(db, input.composition),
     await compileGoalDesignArtifactContracts(db, input.goalDesignPackage),
   );
+  const goalDesignEvaluatorRefs = new Set(
+    input.goalDesignPackage.validationBindings.flatMap((binding) =>
+      binding.criterionBindings.map((criterionBinding) => criterionBinding.evaluatorProfileRef)
+    ),
+  );
   const evaluatorPipelines = mergeById(
-    await resolveRuntimeEvaluatorPipelines(db, input.composition),
+    await resolveRuntimeEvaluatorPipelines(db, input.composition, goalDesignEvaluatorRefs),
     await compileGoalDesignEvaluatorPipelines(db, input.goalDesignPackage),
   );
   const planHash = contentHashForPayload(input.composition);
@@ -133,6 +141,8 @@ export async function compileWorkflowComposition(
     profile.sessionPolicyRef,
     ...(profile.systemPromptRef ? [profile.systemPromptRef] : []),
   ]).filter(isLibraryBackedRef);
+  const runtimePolicyRefs = runtimePolicies.libraryObjectVersionRefs.map((pair) => pair.objectKey);
+  const resolvedRuntimeRefs = [...profileRuntimeRefs, ...runtimePolicyRefs];
   const bindingVersionRefs = goalDesignBindingVersionRefs(input.goalDesignPackage);
   const artifactContractVersionRefs = artifactContracts.flatMap((contract) => (
     contract.libraryObjectRef && contract.libraryVersionRef
@@ -140,15 +150,18 @@ export async function compileWorkflowComposition(
       : []
   ));
   const selectedLibraryRefs = uniqueSorted([
-    ...collectSelectedRefs(input.candidatePacket, input.composition, profileRuntimeRefs),
+    ...collectSelectedRefs(input.candidatePacket, input.composition, resolvedRuntimeRefs),
+    ...runtimePolicyRefs,
     ...bindingVersionRefs.map((pair) => pair.objectKey),
     ...artifactContractVersionRefs.map((pair) => pair.objectKey),
   ]);
-  const selectedLibraryRefSet = new Set(selectedLibraryRefs);
-  const profileLibraryRefs = profileRuntimeRefs.filter((ref) => selectedLibraryRefSet.has(ref));
   const libraryObjectVersionRefs = mergeLibraryObjectVersionRefs(
-    collectSelectedObjectVersionRefs(input.candidatePacket, input.composition, profileLibraryRefs),
-    [...bindingVersionRefs, ...artifactContractVersionRefs],
+    collectSelectedObjectVersionRefs(input.candidatePacket, input.composition, resolvedRuntimeRefs),
+    [
+      ...runtimePolicies.libraryObjectVersionRefs,
+      ...bindingVersionRefs,
+      ...artifactContractVersionRefs,
+    ],
   );
   const libraryVersionRefs = [...new Set(libraryObjectVersionRefs.map((pair) => pair.versionRef))].sort();
   const selectedTemplateRef = input.composition.selectedWorkflowTemplateRef;
@@ -194,7 +207,9 @@ export async function compileWorkflowComposition(
         ...(task.workspaceMutation ? { workspaceMutation: task.workspaceMutation } : {}),
       },
       requiredArtifactRefs: task.outputArtifactRefs.map(normalizeArtifactRef),
-      evaluatorPipelineRef: normalizeEvaluatorRef(task.evaluatorProfileRef),
+      ...(task.evaluatorProfileRef
+        ? { evaluatorPipelineRef: normalizeEvaluatorRef(task.evaluatorProfileRef) }
+        : {}),
       recoveryStrategyRefs: task.recoveryStrategyRefs,
       ...(task.contextPolicyRef ? { contextPolicyRef: task.contextPolicyRef } : {}),
       ...(task.workspacePolicyRef ? { workspacePolicyRef: task.workspacePolicyRef } : {}),
@@ -234,7 +249,7 @@ export async function compileWorkflowComposition(
     title: input.composition.title,
     goalPrompt: input.goalPrompt,
     domain: manifestDomain,
-    intent: input.candidatePacket.requirementSpec.workType === "bugfix" ? "fix_bug" : "implement_feature",
+    intent: input.goalContract.intent,
     workflowGeneration: {
       planId: `composition-${planHash.slice(0, 12)}`,
       generatorPolicyRef: "library-constrained-llm",
@@ -244,10 +259,10 @@ export async function compileWorkflowComposition(
     agentProfiles: [...resolvedProfiles.values()],
     artifactContracts,
     evaluatorPipelines,
-    contextPolicies: defaultContextPolicies(),
-    sessionPolicies: defaultSessionPolicies(),
-    memoryPolicies: defaultMemoryPolicies(),
-    workspacePolicies: defaultWorkspacePolicies(),
+    contextPolicies: runtimePolicies.contextPolicies,
+    sessionPolicies: runtimePolicies.sessionPolicies,
+    memoryPolicies: runtimePolicies.memoryPolicies,
+    workspacePolicies: runtimePolicies.workspacePolicies,
     stopConditions: defaultStopConditions(evaluatorPipelines),
     tasks: taskDefinitions,
     harnessDefinitions: buildHarnessDefinitions(taskDefinitions, manifestDomain),
@@ -259,13 +274,6 @@ export async function compileWorkflowComposition(
         requiredFields: ["summary"],
       },
     ],
-    memoryPolicy: { retrievalLimit: 8, writeRequiresApproval: true },
-    vaultPolicy: { leaseTtlSeconds: 900, mountMode: "ephemeral-file" },
-    mcpServers: [],
-    mcpGrants: [],
-    progressPolicy: { firstEventWithinSeconds: 10, minEventsPerLongTask: 3 },
-    steeringPolicy: { enabled: true, acceptedSignals: ["pause", "resume", "revise-prompt", "repair"] },
-    learningPolicy: { recordMemoryDeltas: true, recordWorkflowLearnings: true },
     compiledFrom: selectedTemplateRef && templateVersionId
       ? {
           sourceKind: "workflow_template",
@@ -381,7 +389,7 @@ async function resolveRuntimeProfiles(db: SouthstarDb, plan: WorkflowComposition
         `agent profile ${task.agentProfileRef} state.runtimeProfile`,
       )
       : generatedProfileRefs.has(task.agentProfileRef)
-        ? synthesizeGeneratedRuntimeProfile(
+        ? materializeGeneratedRuntimeProfile(
           task.agentProfileRef,
           plan.tasks.filter((candidate) => candidate.agentProfileRef === task.agentProfileRef),
           generatedProfileProposals.get(task.agentProfileRef)?.agentProfile,
@@ -391,6 +399,170 @@ async function resolveRuntimeProfiles(db: SouthstarDb, plan: WorkflowComposition
     byProfileId.set(runtimeProfile.id, runtimeProfile);
   }
   return { byProfileRef, byProfileId };
+}
+
+type RuntimePolicies = {
+  contextPolicies: ContextPolicyDefinition[];
+  sessionPolicies: SessionPolicyDefinition[];
+  memoryPolicies: MemoryPolicyDefinition[];
+  workspacePolicies: WorkspacePolicyDefinition[];
+  libraryObjectVersionRefs: LibraryObjectVersionRef[];
+};
+
+type RuntimePolicyKind = "context" | "session" | "memory" | "workspace";
+
+async function resolveRuntimePolicies(
+  db: SouthstarDb,
+  plan: WorkflowCompositionPlan,
+  profiles: ResolvedRuntimeProfiles,
+): Promise<RuntimePolicies> {
+  const refsByKind: Record<RuntimePolicyKind, Set<string>> = {
+    context: new Set(),
+    session: new Set(),
+    memory: new Set(),
+    workspace: new Set(),
+  };
+  for (const profile of profiles.byProfileRef.values()) {
+    refsByKind.context.add(profile.contextPolicyRef);
+    refsByKind.session.add(profile.sessionPolicyRef);
+  }
+  for (const task of plan.tasks) {
+    if (task.contextPolicyRef) refsByKind.context.add(task.contextPolicyRef);
+    if (task.workspacePolicyRef) refsByKind.workspace.add(task.workspacePolicyRef);
+  }
+
+  const objects = new Map<string, LibraryObjectSummary>();
+  const load = async (ref: string, kind: RuntimePolicyKind): Promise<LibraryObjectSummary> => {
+    const existing = objects.get(ref);
+    if (existing) {
+      assertPolicyObject(existing, ref, kind);
+      return existing;
+    }
+    const object = required(
+      await findLibraryObjectByKey(db, ref),
+      `missing approved Library ${kind} policy bundle: ${ref}`,
+    );
+    assertPolicyObject(object, ref, kind);
+    objects.set(ref, object);
+    return object;
+  };
+
+  const contexts = await materializePolicyObjects(refsByKind.context, "context", load, parseContextPolicy);
+  const sessions = await materializePolicyObjects(refsByKind.session, "session", load, parseSessionPolicy);
+  const workspaces = await materializePolicyObjects(refsByKind.workspace, "workspace", load, parseWorkspacePolicy);
+  for (const context of contexts) refsByKind.memory.add(context.memoryPolicyRef);
+  const memories = await materializePolicyObjects(refsByKind.memory, "memory", load, parseMemoryPolicy);
+
+  return {
+    contextPolicies: contexts,
+    sessionPolicies: sessions,
+    memoryPolicies: memories,
+    workspacePolicies: workspaces,
+    libraryObjectVersionRefs: [...objects.values()]
+      .map((object) => ({
+        objectKey: object.objectKey,
+        versionRef: required(object.headVersionId, `missing immutable version for policy bundle ${object.objectKey}`),
+      }))
+      .sort((left, right) => left.objectKey.localeCompare(right.objectKey)),
+  };
+}
+
+async function materializePolicyObjects<T>(
+  refs: Set<string>,
+  kind: RuntimePolicyKind,
+  load: (ref: string, kind: RuntimePolicyKind) => Promise<LibraryObjectSummary>,
+  parse: (object: LibraryObjectSummary) => T,
+): Promise<T[]> {
+  const values: T[] = [];
+  for (const ref of [...refs].sort()) {
+    values.push(parse(await load(ref, kind)));
+  }
+  return values;
+}
+
+function assertPolicyObject(object: LibraryObjectSummary, ref: string, expectedKind: RuntimePolicyKind): void {
+  if (object.objectKind !== "policy_bundle") {
+    throw new Error(`Library policy ref is not a policy_bundle: ${ref} (${object.objectKind})`);
+  }
+  if (object.status !== "approved") {
+    throw new Error(`Library policy bundle is not approved: ${ref}`);
+  }
+  const actualKind = stringAt(object.state.policyKind, `${ref}.policyKind`);
+  if (actualKind !== expectedKind) {
+    throw new Error(`Library policy kind mismatch for ${ref}: expected ${expectedKind}, got ${actualKind}`);
+  }
+  if (!object.headVersionId) {
+    throw new Error(`Library policy bundle has no immutable version: ${ref}`);
+  }
+}
+
+function parseContextPolicy(object: LibraryObjectSummary): ContextPolicyDefinition {
+  return {
+    id: object.objectKey,
+    maxInputTokens: positiveNumberAt(object.state.maxInputTokens, `${object.objectKey}.maxInputTokens`),
+    memoryPolicyRef: stringAt(object.state.memoryPolicyRef, `${object.objectKey}.memoryPolicyRef`),
+    includeAgentsMd: booleanAt(object.state.includeAgentsMd, `${object.objectKey}.includeAgentsMd`),
+    includeWorkspaceSummary: booleanAt(object.state.includeWorkspaceSummary, `${object.objectKey}.includeWorkspaceSummary`),
+  };
+}
+
+function parseSessionPolicy(object: LibraryObjectSummary): SessionPolicyDefinition {
+  const checkpointOn = stringArrayAt(object.state.checkpointOn, `${object.objectKey}.checkpointOn`);
+  if (checkpointOn.some((value) => !isSessionCheckpoint(value))) {
+    throw new Error(`invalid session policy checkpointOn at ${object.objectKey}`);
+  }
+  return {
+    id: object.objectKey,
+    checkpointOn: checkpointOn as SessionPolicyDefinition["checkpointOn"],
+    allowFork: booleanAt(object.state.allowFork, `${object.objectKey}.allowFork`),
+    allowReset: booleanAt(object.state.allowReset, `${object.objectKey}.allowReset`),
+    allowRollback: booleanAt(object.state.allowRollback, `${object.objectKey}.allowRollback`),
+  };
+}
+
+function parseMemoryPolicy(object: LibraryObjectSummary): MemoryPolicyDefinition {
+  const allowedKinds = stringArrayAt(object.state.allowedKinds, `${object.objectKey}.allowedKinds`);
+  if (allowedKinds.some((value) => !isMemoryKind(value))) {
+    throw new Error(`invalid memory policy allowedKinds at ${object.objectKey}`);
+  }
+  const ranking = required(isRecord(object.state.ranking) ? object.state.ranking : null, `${object.objectKey}.ranking`);
+  const compression = required(isRecord(object.state.compression) ? object.state.compression : null, `${object.objectKey}.compression`);
+  const strategy = stringAt(compression.strategy, `${object.objectKey}.compression.strategy`);
+  if (strategy !== "none" && strategy !== "extractive" && strategy !== "llm-summary") {
+    throw new Error(`invalid memory policy compression.strategy at ${object.objectKey}`);
+  }
+  return {
+    id: object.objectKey,
+    providerRef: stringAt(object.state.providerRef, `${object.objectKey}.providerRef`),
+    scopes: stringArrayAt(object.state.scopes, `${object.objectKey}.scopes`),
+    maxInjectedTokens: positiveNumberAt(object.state.maxInjectedTokens, `${object.objectKey}.maxInjectedTokens`),
+    maxCandidates: positiveNumberAt(object.state.maxCandidates, `${object.objectKey}.maxCandidates`),
+    requireWriteApproval: booleanAt(object.state.requireWriteApproval, `${object.objectKey}.requireWriteApproval`),
+    allowedKinds: allowedKinds as MemoryPolicyDefinition["allowedKinds"],
+    ranking: {
+      relevanceWeight: numberAt(ranking.relevanceWeight, `${object.objectKey}.ranking.relevanceWeight`),
+      recencyWeight: numberAt(ranking.recencyWeight, `${object.objectKey}.ranking.recencyWeight`),
+      successWeight: numberAt(ranking.successWeight, `${object.objectKey}.ranking.successWeight`),
+      confidenceWeight: numberAt(ranking.confidenceWeight, `${object.objectKey}.ranking.confidenceWeight`),
+    },
+    compression: {
+      strategy,
+      maxTokensPerMemory: positiveNumberAt(compression.maxTokensPerMemory, `${object.objectKey}.compression.maxTokensPerMemory`),
+    },
+  };
+}
+
+function parseWorkspacePolicy(object: LibraryObjectSummary): WorkspacePolicyDefinition {
+  const provider = stringAt(object.state.provider, `${object.objectKey}.provider`);
+  if (provider !== "git") throw new Error(`unsupported workspace policy provider at ${object.objectKey}`);
+  return {
+    id: object.objectKey,
+    provider,
+    snapshotAtTaskStart: booleanAt(object.state.snapshotAtTaskStart, `${object.objectKey}.snapshotAtTaskStart`),
+    snapshotAtAcceptedArtifact: booleanAt(object.state.snapshotAtAcceptedArtifact, `${object.objectKey}.snapshotAtAcceptedArtifact`),
+    forkOnCheckerReject: booleanAt(object.state.forkOnCheckerReject, `${object.objectKey}.forkOnCheckerReject`),
+    rollbackOnTestFailure: booleanAt(object.state.rollbackOnTestFailure, `${object.objectKey}.rollbackOnTestFailure`),
+  };
 }
 
 async function resolveRuntimeArtifactContracts(
@@ -423,9 +595,13 @@ async function resolveRuntimeArtifactContracts(
 async function resolveRuntimeEvaluatorPipelines(
   db: SouthstarDb,
   plan: WorkflowCompositionPlan,
+  deferredEvaluatorRefs: ReadonlySet<string> = new Set(),
 ): Promise<EvaluatorPipelineDefinition[]> {
   const pipelines = new Map<string, EvaluatorPipelineDefinition>();
-  for (const evaluatorRef of uniqueSorted(plan.tasks.map((task) => task.evaluatorProfileRef))) {
+  for (const evaluatorRef of uniqueSorted(
+    plan.tasks.flatMap((task) => task.evaluatorProfileRef ? [task.evaluatorProfileRef] : []),
+  )) {
+    if (deferredEvaluatorRefs.has(evaluatorRef)) continue;
     const object = await findLibraryObjectByKey(db, evaluatorRef);
     if (!object) throw new Error(`missing Library evaluator profile: ${evaluatorRef}`);
     if (object.objectKind !== "evaluator_profile") {
@@ -626,10 +802,10 @@ function evaluatorStepKind(mode: string): EvaluatorStepDefinition["kind"] {
   return "checker-agent";
 }
 
-function mergeById<T extends { id: string }>(fallback: T[], preferred: T[]): T[] {
+function mergeById<T extends { id: string }>(base: T[], overlay: T[]): T[] {
   const valuesById = new Map<string, T>();
-  for (const value of fallback) valuesById.set(value.id, value);
-  for (const value of preferred) valuesById.set(value.id, value);
+  for (const value of base) valuesById.set(value.id, value);
+  for (const value of overlay) valuesById.set(value.id, value);
   return [...valuesById.values()].sort((left, right) => left.id.localeCompare(right.id));
 }
 
@@ -665,66 +841,6 @@ function mergeLibraryObjectVersionRefs(
   return [...versions.entries()]
     .map(([objectKey, versionRef]) => ({ objectKey, versionRef }))
     .sort((left, right) => left.objectKey.localeCompare(right.objectKey));
-}
-
-function defaultContextPolicies(): ContextPolicyDefinition[] {
-  return [{
-    id: "context.generated",
-    maxInputTokens: 120_000,
-    memoryPolicyRef: "memory.generated",
-    includeAgentsMd: true,
-    includeWorkspaceSummary: true,
-  }];
-}
-
-function defaultSessionPolicies(): SessionPolicyDefinition[] {
-  return [{
-    id: "session.generated",
-    checkpointOn: ["task-start", "artifact-accepted", "before-recovery"],
-    allowFork: true,
-    allowReset: true,
-    allowRollback: true,
-  }];
-}
-
-function defaultMemoryPolicies(): MemoryPolicyDefinition[] {
-  return [{
-    id: "memory.generated",
-    providerRef: "postgres",
-    scopes: [],
-    maxInjectedTokens: 1_500,
-    maxCandidates: 8,
-    requireWriteApproval: true,
-    allowedKinds: [
-      "preference",
-      "architecture_decision",
-      "domain_pattern",
-      "failure_lesson",
-      "artifact_summary",
-      "workflow_learning",
-    ],
-    ranking: {
-      relevanceWeight: 0.5,
-      recencyWeight: 0.2,
-      successWeight: 0.2,
-      confidenceWeight: 0.1,
-    },
-    compression: {
-      strategy: "extractive",
-      maxTokensPerMemory: 500,
-    },
-  }];
-}
-
-function defaultWorkspacePolicies(): WorkspacePolicyDefinition[] {
-  return [{
-    id: "workspace.generated",
-    provider: "git",
-    snapshotAtTaskStart: true,
-    snapshotAtAcceptedArtifact: true,
-    forkOnCheckerReject: false,
-    rollbackOnTestFailure: false,
-  }];
 }
 
 function defaultStopConditions(evaluatorPipelines: EvaluatorPipelineDefinition[]): StopConditionDefinition[] {
@@ -782,7 +898,7 @@ function validatedGeneratedAgentProfileProposals(plan: WorkflowCompositionPlan):
   );
 }
 
-function synthesizeGeneratedRuntimeProfile(
+function materializeGeneratedRuntimeProfile(
   profileRef: string,
   tasks: WorkflowCompositionTask[],
   agentProfile: GeneratedAgentProfile | undefined,
@@ -979,6 +1095,17 @@ function numberAt(value: unknown, path: string): number {
   return value;
 }
 
+function positiveNumberAt(value: unknown, path: string): number {
+  const number = numberAt(value, path);
+  if (number <= 0) throw new Error(`expected positive number at ${path}`);
+  return number;
+}
+
+function booleanAt(value: unknown, path: string): boolean {
+  if (typeof value !== "boolean") throw new Error(`expected boolean at ${path}`);
+  return value;
+}
+
 function optionalNumberAt(value: unknown, path: string): number | undefined {
   if (value === undefined) return undefined;
   return numberAt(value, path);
@@ -986,6 +1113,19 @@ function optionalNumberAt(value: unknown, path: string): number | undefined {
 
 function isStopAuthority(value: string): value is RoleDefinition["stopAuthority"] {
   return value === "none" || value === "can-suggest" || value === "can-accept" || value === "can-reject";
+}
+
+function isSessionCheckpoint(value: string): value is SessionPolicyDefinition["checkpointOn"][number] {
+  return value === "task-start" || value === "artifact-accepted" || value === "before-recovery";
+}
+
+function isMemoryKind(value: string): value is MemoryPolicyDefinition["allowedKinds"][number] {
+  return value === "preference" ||
+    value === "architecture_decision" ||
+    value === "domain_pattern" ||
+    value === "failure_lesson" ||
+    value === "artifact_summary" ||
+    value === "workflow_learning";
 }
 
 function isProvider(value: string): value is AgentProfile["provider"] {

@@ -4,6 +4,7 @@ id: agent.marketing-social-media-strategist
 title: "社交媒体策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-social-media-strategist","responsibility":"跨平台社交媒体策略专家，专注 LinkedIn、Twitter 等职业社交平台的品牌建设、社区运营和整合营销。","defaultAgentProfileRef":"generated.agent_profile.marketing-social-media-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-social-media-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-social-media-strategist"
 importSourcePath: "marketing/marketing-social-media-strategist.md"

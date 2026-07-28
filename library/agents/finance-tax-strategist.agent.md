@@ -4,6 +4,7 @@ id: agent.finance-tax-strategist
 title: "税务策略师"
 scope: "finance"
 status: approved
+runtimeRole: {"id":"finance-tax-strategist","responsibility":"专业税务策略师，精通税务优化、多辖区合规、转让定价和战略税务规划。在确保完全合规的前提下，穿越复杂税法体系以最小化税负，覆盖地方、州、联邦和国际税务管辖区。","defaultAgentProfileRef":"generated.agent_profile.finance-tax-strategist","allowedAgentProfileRefs":["generated.agent_profile.finance-tax-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.finance-tax-strategist"
 importSourcePath: "finance/finance-tax-strategist.md"

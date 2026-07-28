@@ -33,6 +33,94 @@ export const CRITERION_ASSURANCE_CLASSES = [
   "human_approval",
 ] as const satisfies readonly RequirementValidationMode[];
 
+const GOAL_REQUIREMENT_RESPONSE_STRING = { type: "string", minLength: 1 };
+const GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY = {
+  type: "array",
+  items: GOAL_REQUIREMENT_RESPONSE_STRING,
+};
+const GOAL_REQUIREMENT_RESPONSE_CRITERION = {
+  type: "object",
+  additionalProperties: false,
+  required: ["observableClaim", "blocking", "verificationIntent", "requiredAssurance", "evidenceIntent"],
+  properties: {
+    observableClaim: GOAL_REQUIREMENT_RESPONSE_STRING,
+    blocking: { type: "boolean" },
+    verificationIntent: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
+    requiredAssurance: {
+      type: "array",
+      minItems: 1,
+      maxItems: 1,
+      items: { type: "string", enum: [...CRITERION_ASSURANCE_CLASSES] },
+    },
+    evidenceIntent: {
+      type: "array",
+      items: { type: "string", enum: [...EVIDENCE_KINDS] },
+    },
+  },
+};
+const GOAL_REQUIREMENT_RESPONSE_REQUIREMENT = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "title",
+    "statement",
+    "source",
+    "blocking",
+    "userVisibleBehaviors",
+    "businessRules",
+    "semanticTags",
+    "acceptanceCriteria",
+    "expectedOutcomeArtifacts",
+    "verificationIntent",
+    "assumptions",
+    "openQuestions",
+    "riskTags",
+    "interactionContractRefs",
+  ],
+  properties: {
+    title: GOAL_REQUIREMENT_RESPONSE_STRING,
+    statement: GOAL_REQUIREMENT_RESPONSE_STRING,
+    semanticTags: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
+    source: { type: "string", enum: ["explicit", "inferred"] },
+    blocking: { type: "boolean" },
+    userVisibleBehaviors: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
+    businessRules: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
+    acceptanceCriteria: { type: "array", items: GOAL_REQUIREMENT_RESPONSE_CRITERION },
+    expectedOutcomeArtifacts: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["description"],
+        properties: {
+          description: GOAL_REQUIREMENT_RESPONSE_STRING,
+          mediaType: GOAL_REQUIREMENT_RESPONSE_STRING,
+        },
+      },
+    },
+    verificationIntent: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
+    assumptions: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
+    openQuestions: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
+    riskTags: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
+    interactionContractRefs: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
+  },
+};
+
+export const GOAL_REQUIREMENT_RESPONSE_SCHEMA = {
+  name: "southstar_goal_requirement_draft",
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["summary", "requirements", "nonGoals", "blockingInputs"],
+    properties: {
+      summary: GOAL_REQUIREMENT_RESPONSE_STRING,
+      requirements: { type: "array", minItems: 1, items: GOAL_REQUIREMENT_RESPONSE_REQUIREMENT },
+      nonGoals: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
+      blockingInputs: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
+    },
+  },
+} as const;
+
 export type GoalAcceptanceCriterionDraftInputV1 = Omit<GoalAcceptanceCriterionDraftV1, "id" | "version"> & {
   id?: string;
 };
@@ -42,7 +130,7 @@ export type GoalRequirementDraftItemV1 = {
   title: string;
   statement: string;
   /** LLM/user-confirmed outcome vocabulary; never host-hardcoded. */
-  semanticTags?: string[];
+  semanticTags: string[];
   source: "explicit" | "inferred";
   blocking: boolean;
   userVisibleBehaviors: string[];
@@ -287,10 +375,22 @@ export async function interpretGoalRequirementDraftWithLlm(input: {
     const deltas: string[] = [];
     const response = input.client.generateTextStream
       ? await input.client.generateTextStream(
-        { model: input.model, prompt, temperature: 0, cwd: input.cwd },
+        {
+          model: input.model,
+          prompt,
+          temperature: 0,
+          cwd: input.cwd,
+          responseSchema: GOAL_REQUIREMENT_RESPONSE_SCHEMA,
+        },
         { onDelta: (delta) => deltas.push(delta) },
       )
-      : await input.client.generateText({ model: input.model, prompt, temperature: 0, cwd: input.cwd });
+      : await input.client.generateText({
+        model: input.model,
+        prompt,
+        temperature: 0,
+        cwd: input.cwd,
+        responseSchema: GOAL_REQUIREMENT_RESPONSE_SCHEMA,
+      });
     try {
       if (response.length > maxOutputChars) throw new Error(`response exceeds ${maxOutputChars} characters`);
       const semantic = parseRequirementDraftSemantic(response);
@@ -608,7 +708,7 @@ export function confirmGoalRequirementDraft(
             ...semantic,
           };
         }),
-        ...(requirement.semanticTags !== undefined ? { semanticTags: [...requirement.semanticTags] } : {}),
+        semanticTags: [...requirement.semanticTags],
         blocking: requirement.blocking,
         source: requirement.source,
         expectedArtifacts: requirement.expectedOutcomeArtifacts,
@@ -680,7 +780,7 @@ function materializeRequirement(
   const semantic = {
     title: input.title,
     statement: input.statement,
-    ...(input.semanticTags !== undefined ? { semanticTags: [...input.semanticTags] } : {}),
+    semanticTags: [...input.semanticTags],
     source: input.source,
     blocking: input.blocking,
     userVisibleBehaviors: [...input.userVisibleBehaviors],
@@ -759,7 +859,7 @@ function validateRequirementInputShape(requirement: unknown): boolean {
   return Boolean(
     nonEmptyString(requirement.title)
     && nonEmptyString(requirement.statement)
-    && (requirement.semanticTags === undefined || stringArrayValid(requirement.semanticTags))
+    && stringArrayValid(requirement.semanticTags)
     && (requirement.source === "explicit" || requirement.source === "inferred")
     && typeof requirement.blocking === "boolean"
     && stringArrayValid(requirement.userVisibleBehaviors)
@@ -860,7 +960,7 @@ function toRequirementInput(requirement: GoalRequirementDraftItemV1): GoalRequir
     id: requirement.id,
     title: requirement.title,
     statement: requirement.statement,
-    ...(requirement.semanticTags !== undefined ? { semanticTags: [...requirement.semanticTags] } : {}),
+    semanticTags: [...requirement.semanticTags],
     source: requirement.source,
     blocking: requirement.blocking,
     userVisibleBehaviors: [...requirement.userVisibleBehaviors],
@@ -1031,6 +1131,7 @@ function renderRequirementInterpretationPrompt(input: {
     "Requirements must describe independently verifiable observable outcomes, including user-visible behaviors, rules, acceptance criteria, expected artifacts, verification intent, and semanticTags. semanticTags are short lower-case or kebab-case outcome/domain concepts; do not use technical ids or vocabulary supplied by host code.",
     "Each acceptance criterion must contain exactly one atomic observable claim. Claims with independent failure reasons, artifact owners, or repair responsibilities must be separate criteria; never combine them into one criterion.",
     "Set criterion.blocking independently, describe its verificationIntent, and select exactly one requiredAssurance class. Assurance classes are deterministic, browser_interaction, semantic_review, and human_approval. If a claim needs multiple independent assurance classes, split it into separate atomic Criteria with separate observable claims or verification responsibilities.",
+    "requiredAssurance must be a JSON array with exactly one string, for example [\"deterministic\"]; never return the assurance class as a scalar string.",
     `Every acceptanceCriteria.evidenceIntent value must be one of these exact host evidence kinds: ${EVIDENCE_KINDS.join(", ")}. Translate semantic evidence requests into these values; never put prose in evidenceIntent.`,
     "Set interactionContractRefs only when that requirement's acceptance depends on reviewing a visual layout, visible UI state, responsive behavior, accessibility behavior, or an interactive screen transition.",
     "Do not attach interactionContractRefs to persistence, data integrity, offline operation, implementation, automated testing, packaging, or other non-visual requirements merely because the overall goal includes a UI. Use [] for those requirements.",
@@ -1175,6 +1276,7 @@ function renderRequirementRepairPrompt(
     basePrompt,
     "",
     `The previous response was invalid: ${error instanceof Error ? error.message : String(error)}`,
+    "requiredAssurance must be a JSON array with exactly one string, for example [\"deterministic\"]; never return the assurance class as a scalar string.",
     "Return one corrected JSON object only. Preserve valid semantic meaning, include every field in RevisionRequirementSemanticSchema for complete requirements, and remove every host-owned or workflow field.",
     `PreviousResponse: ${response.slice(0, MAX_REQUIREMENT_RESPONSE_CHARS)}`,
   ].join("\n");
@@ -1302,10 +1404,7 @@ function parseSemanticPatch(value: unknown, path: string): GoalRequirementDraftS
 function parseSemanticRequirement(value: unknown, index: number, prefix = "requirements"): GoalRequirementDraftItemInputV1 {
   const path = `${prefix}.${index}`;
   const object = parseJsonObject(value, path);
-  const semanticKeys = "semanticTags" in object
-    ? REQUIREMENT_SEMANTIC_KEYS
-    : REQUIREMENT_SEMANTIC_KEYS.filter((key) => key !== "semanticTags");
-  exactSemanticKeys(object, semanticKeys, path);
+  exactSemanticKeys(object, REQUIREMENT_SEMANTIC_KEYS, path);
   const acceptanceCriteria = requiredArray(object.acceptanceCriteria, `${path}.acceptanceCriteria`).map((criterion, criterionIndex) => {
     const criterionPath = `${path}.acceptanceCriteria.${criterionIndex}`;
     const criterionObject = parseJsonObject(criterion, criterionPath);
@@ -1331,7 +1430,7 @@ function parseSemanticRequirement(value: unknown, index: number, prefix = "requi
   return {
     title: requiredString(object.title, `${path}.title`),
     statement: requiredString(object.statement, `${path}.statement`),
-    ...(object.semanticTags !== undefined ? { semanticTags: requiredStringArray(object.semanticTags, `${path}.semanticTags`) } : {}),
+    semanticTags: requiredStringArray(object.semanticTags, `${path}.semanticTags`),
     source: object.source === "explicit" || object.source === "inferred"
       ? object.source
       : fail(`${path}.source must be explicit or inferred`),

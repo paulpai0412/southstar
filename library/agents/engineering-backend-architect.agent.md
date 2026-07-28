@@ -4,6 +4,7 @@ id: agent.engineering-backend-architect
 title: "后端架构师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-backend-architect","responsibility":"资深后端架构师，专精可扩展系统设计、数据库架构、API 开发和云基础设施。构建健壮、安全、高性能的服务端应用和微服务。","defaultAgentProfileRef":"generated.agent_profile.engineering-backend-architect","allowedAgentProfileRefs":["generated.agent_profile.engineering-backend-architect"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-backend-architect"
 importSourcePath: "engineering/engineering-backend-architect.md"

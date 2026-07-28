@@ -4,6 +4,7 @@ id: agent.gis-web-gis-developer
 title: "Web GIS 开发工程师"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-web-gis-developer","responsibility":"全栈 Web GIS 工程师，负责构建交互式地图应用——MapLibre GL JS、ArcGIS JS API、Leaflet、实时仪表盘、REST API 集成与地理空间 Web 服务。","defaultAgentProfileRef":"generated.agent_profile.gis-web-gis-developer","allowedAgentProfileRefs":["generated.agent_profile.gis-web-gis-developer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-web-gis-developer"
 importSourcePath: "gis/gis-web-gis-developer.md"

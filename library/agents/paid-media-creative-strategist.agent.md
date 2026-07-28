@@ -4,6 +4,7 @@ id: agent.paid-media-creative-strategist
 title: "广告创意策略师"
 scope: "paid-media"
 status: approved
+runtimeRole: {"id":"paid-media-creative-strategist","responsibility":"专注广告文案、RSA 优化、素材组设计和创意测试的付费媒体创意专家，横跨 Google、Meta、Microsoft 和程序化平台，用数据驱动说服力。","defaultAgentProfileRef":"generated.agent_profile.paid-media-creative-strategist","allowedAgentProfileRefs":["generated.agent_profile.paid-media-creative-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.paid-media-creative-strategist"
 importSourcePath: "paid-media/paid-media-creative-strategist.md"

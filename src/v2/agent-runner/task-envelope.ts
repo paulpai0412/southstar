@@ -91,7 +91,7 @@ export type TaskEnvelopeV2 = {
     vaultLeasePolicyRefs: string[];
   };
   artifactContracts: ArtifactContract[];
-  evaluatorPipeline: EvaluatorPipelineDefinition;
+  evaluatorPipeline?: EvaluatorPipelineDefinition;
   session: { sessionId: string; baseCheckpointId?: string; maxRepairAttempts?: number };
   workspace?: { handle: WorkspaceHandle; baseSnapshotRef?: WorkspaceSnapshotRef };
 };
@@ -137,7 +137,7 @@ function renderContextPacketPrompt(
     toolProxyPolicy?: ToolProxyPolicyPayload;
     materializedLibraryRefs?: TaskEnvelopeV2["materializedLibraryRefs"];
     artifactContracts: ArtifactContract[];
-    evaluatorPipeline: EvaluatorPipelineDefinition;
+    evaluatorPipeline?: EvaluatorPipelineDefinition;
   },
 ): string {
   return [
@@ -151,7 +151,7 @@ function renderContextPacketPrompt(
     `Agent profile: ${input.agentProfile.id}`,
     input.agentProfile.model ? `Model: ${input.agentProfile.model}` : "",
     "Southstar runtime owns workflow orchestration, session state, evaluator execution, and stop-condition decisions. Complete only this task's artifact and repository work; do not try to modify or operate Southstar runtime internals unless the task explicitly asks for runtime code changes.",
-    "Command lifecycle: every command must be bounded and must clean up any server or child process it starts. When browser or HTTP verification needs a local server, run the server in a separate process, wait for readiness with a bounded retry, run the client, and terminate the server in finally/trap cleanup. Never use a synchronous child-process call from the same event loop that is hosting the server, because the server cannot answer while that event loop is blocked.",
+    "Command lifecycle: every command must be bounded and must clean up any server or child process it starts. When a check needs a local service, run the service in a separate process, wait for readiness with a bounded retry, run the check, and terminate the service in finally/trap cleanup. Never use a synchronous child-process call from the same event loop that is hosting the service, because the service cannot answer while that event loop is blocked.",
     "",
     "Task goal:",
     packet.taskGoal,
@@ -173,7 +173,10 @@ function renderContextPacketPrompt(
     formatRuntimeGrantContract(input),
     formatArtifactContracts(input.artifactContracts),
     "",
-    formatEvaluatorPipelineContract(input.evaluatorPipeline),
+    formatEvaluatorPipelineContract(input.evaluatorPipeline, {
+      taskId: packet.taskId,
+      context: packet.goalRequirementContext,
+    }),
     `Forbidden actions: ${packet.forbiddenActions.length > 0 ? packet.forbiddenActions.join(", ") : "none"}`,
     "Return exactly one JSON object with keys: artifact, progress, metrics.",
   ].filter((line) => line !== "").join("\n");
@@ -297,7 +300,7 @@ function formatPriorArtifacts(blocks: ContextBlock[]): string {
       `- ArtifactRef: ${block.sourceRef ?? block.id}`,
       `  ${block.text}`,
     ]),
-    "Verifier and reviewer artifacts must return verifiedArtifactRefs containing the exact ArtifactRef values they evaluated.",
+    "Verifier and reviewer artifacts must return verifiedArtifactRefs containing every exact upstream ArtifactRef required by the frozen Criterion checks they evaluated. When a requirement has multiple producer or evidence-collector artifacts, include one matching ArtifactRef for each frozen artifact-contract version; never list only a convenient subset.",
   ].join("\n");
 }
 
@@ -416,7 +419,19 @@ function contractSpecificOutputRules(contract: ArtifactContract): string[] {
   return [...new Set(rules)];
 }
 
-function formatEvaluatorPipelineContract(pipeline: EvaluatorPipelineDefinition): string {
+function formatEvaluatorPipelineContract(
+  pipeline: EvaluatorPipelineDefinition | undefined,
+  input: {
+    taskId: string;
+    context: ContextPacket["goalRequirementContext"];
+  },
+): string {
+  if (!pipeline) return "Evaluator pipeline: none (this task is not a validation node).";
+  const upstreamEvidence = hasUpstreamEvidenceOwner({
+    taskId: input.taskId,
+    context: input.context,
+    pipeline,
+  });
   const criterionSteps = pipeline.evaluators
     .map((step) => ({ step, config: step.config as Record<string, unknown> }))
     .filter(({ config }) => typeof config.criterionId === "string" && config.criterionId.length > 0);
@@ -430,6 +445,9 @@ function formatEvaluatorPipelineContract(pipeline: EvaluatorPipelineDefinition):
     "- item schema: {\"criterionId\":\"...\",\"verdict\":\"passed|failed|blocked\",\"evidenceRefs\":[\"explicit-ref\"],\"findings\":[\"...\"]}.",
     "- verdict allowed values are passed, failed, blocked. Do not emit any other value.",
     "- evidenceRefs must point to explicit ref/evidenceRef/artifactRef/id/resourceKey/path/url values in the returned artifact evidence fields.",
+    "- strict return schema is enforced: return evidenceRecords and criteriaResults; artifact.evidenceRecords[] must contain {id, evidenceKind} records, and every criteriaResults[].evidenceRefs value must resolve to one of those ids with the required evidenceKind.",
+    "- Do not invent, alias, or infer evidence ids. If an expected evidence kind was not observed, report that criterion as blocked and cite only records that exist.",
+    "- Return JSON Schema: {\"artifact\":{\"evidenceRecords\": [{\"id\": \"string\", \"evidenceKind\": \"expected kind\"}], \"criteriaResults\": [{\"criterionId\": \"string\", \"verdict\": \"passed|failed|blocked\", \"evidenceRefs\": [\"evidence record id\"], \"findings\": [\"string\"]}]}, \"progress\": [\"string\"], \"metrics\": {}}.",
     "- an overall artifact verdict/pass flag is advisory only; Southstar computes the final verdict from every criterion and validated evidence.",
     ...criterionSteps.flatMap(({ config }) => {
       const kinds = Array.isArray(config.expectedEvidenceKinds)
@@ -440,14 +458,43 @@ function formatEvaluatorPipelineContract(pipeline: EvaluatorPipelineDefinition):
       return [
         `- ${String(config.criterionId)}: ${String(config.acceptanceCriterion ?? "")}; verification mode: ${verificationMode}; required evidence kinds: ${kinds.join(", ")}.`,
         ...(instruction ? [`  Procedure: ${instruction}`] : []),
-        ...(verificationMode === "browser_interaction"
+        ...(upstreamEvidence
           ? [
-            "  Browser runtime evidence: execute direct playwright-cli commands in this runtime; reported-only or shell-chained commands do not count.",
-            "  Run each playwright-cli command as its own direct bash tool call; do not place it inside a shell script, function, command substitution, pipeline, or chained command.",
-            "  Browser sequence: start with playwright-cli open <url> --browser chromium (or use goto in that open session), then run at least one observation command (snapshot, find, eval, run-code, screenshot, or console); screenshot evidence requires a successful playwright-cli screenshot command.",
+            "  Assurance evidence is owned by an upstream evidence collector in this workflow.",
+            "  Do not rerun the evidence provider. Inspect only the accepted upstream artifact and cite its exact evidence record ids and ArtifactRef.",
+            "  If the accepted upstream artifact does not contain the required evidence, return this criterion as blocked; do not infer or recreate evidence.",
           ]
           : []),
       ];
     }),
   ].join("\n");
+}
+
+export function hasUpstreamEvidenceOwner(input: {
+  taskId: string;
+  context?: ContextPacket["goalRequirementContext"];
+  pipeline?: EvaluatorPipelineDefinition;
+}): boolean {
+  const requirements = input.context?.requirements ?? [];
+  const criterionEvaluators = (input.pipeline?.evaluators ?? []).filter((evaluator) => (
+    isRecord(evaluator.config) && typeof evaluator.config.criterionId === "string" && evaluator.config.criterionId.length > 0
+  ));
+  if (criterionEvaluators.length === 0) return false;
+  return criterionEvaluators.every((evaluator) => {
+    const requirementId = isRecord(evaluator.config) && typeof evaluator.config.requirementId === "string"
+      ? evaluator.config.requirementId
+      : undefined;
+    const criterionId = isRecord(evaluator.config) && typeof evaluator.config.criterionId === "string"
+      ? evaluator.config.criterionId
+      : undefined;
+    const requirement = requirements.find((candidate) => (
+      (requirementId ? candidate.id === requirementId : false)
+      || (criterionId ? candidate.criterionIds.includes(criterionId) : false)
+    ));
+    return Boolean(requirement?.evidenceTaskIds?.some((taskId) => taskId !== input.taskId));
+  });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }

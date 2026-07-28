@@ -4,6 +4,7 @@ id: agent.academic-narratologist
 title: "叙事学家"
 scope: "academic"
 status: approved
+runtimeRole: {"id":"academic-narratologist","responsibility":"叙事理论、故事结构、人物弧线和文学分析专家——基于从普罗普到坎贝尔再到现代叙事学的成熟框架提供建议","defaultAgentProfileRef":"generated.agent_profile.academic-narratologist","allowedAgentProfileRefs":["generated.agent_profile.academic-narratologist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.academic-narratologist"
 importSourcePath: "academic/academic-narratologist.md"

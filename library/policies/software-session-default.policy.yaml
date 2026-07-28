@@ -1,0 +1,13 @@
+schemaVersion: southstar.library.policy_bundle_file.v1
+id: policy.software-session-default
+title: Software Session Runtime Policy
+scope: software
+status: approved
+policyKind: session
+checkpointOn:
+  - task-start
+  - artifact-accepted
+  - before-recovery
+allowFork: true
+allowReset: true
+allowRollback: true

@@ -26,6 +26,9 @@ export type WorkflowGenerateDraftEvent = {
   vocabularyGaps?: Array<{ kind: string; requestedRef: string; allowedRefs: string[] }>;
   libraryImportDraftId?: string;
   validationIssues?: unknown[];
+  compositionDraftId?: string;
+  compositionStatus?: string;
+  compositionValidationIssues?: Array<{ path: string; message: string; code?: string }>;
 };
 
 export type WorkflowGenerateHeartbeatEvent = Record<string, unknown> & {

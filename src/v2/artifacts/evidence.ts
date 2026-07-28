@@ -15,7 +15,29 @@ export type BuildEvidencePacketInput = {
   artifact: Record<string, unknown>;
   identityScope?: string;
   lineage?: EvidencePacketLineage;
+  /**
+   * Evidence that was observed or persisted by a host/provider boundary. When
+   * supplied, worker-authored evidence fields are descriptive only and cannot
+   * make an EvidencePacket item present.
+   */
+  hostEvidence?: HostAttestedEvidence;
   now?: string;
+};
+
+export type HostAttestedEvidence = {
+  commandExecutions?: Array<{
+    ref: string;
+    command: string;
+    status: "passed" | "failed";
+    ok: boolean;
+  }>;
+  artifactRefs?: string[];
+  fileDiffRefs?: string[];
+  workspaceSnapshotRefs?: string[];
+  approvalRefs?: string[];
+  policyDecisionRefs?: string[];
+  urlRefs?: string[];
+  screenshotRefs?: string[];
 };
 
 export type ArtifactEvidenceClaim = {
@@ -40,7 +62,7 @@ const MAX_EXPLICIT_EVIDENCE_NODES = 1_000;
 export function buildEvidencePacket(input: BuildEvidencePacketInput): EvidencePacket {
   const now = input.now ?? new Date().toISOString();
   const requiredKinds = [...new Set(input.requiredEvidenceKinds)];
-  const available = evidenceByKind(input.artifact, now, input.runId);
+  const available = evidenceByKind(input.artifact, now, input.runId, input.hostEvidence);
   const evidenceItems = requiredKinds.map((kind) => available.get(kind) ?? missingEvidence(kind, now));
   const presentCount = evidenceItems.filter((item) => item.status === "present").length;
   return {
@@ -68,13 +90,13 @@ export function buildEvidencePacket(input: BuildEvidencePacketInput): EvidencePa
 
 export function screenshotEvidenceRef(artifact: Record<string, unknown>, runId: string): string | undefined {
   const browserEvidence = isRecord(artifact.browserEvidence) ? artifact.browserEvidence : {};
-  const legacyRef = safeScreenshotRef(firstDefined(
+  const screenshotRef = safeScreenshotRef(firstDefined(
     firstArrayItem(browserEvidence.screenshots),
     browserEvidence.screenshot,
     firstArrayItem(artifact.screenshots),
     artifact.screenshot,
   ), runId);
-  if (legacyRef) return legacyRef;
+  if (screenshotRef) return screenshotRef;
   return collectExplicitEvidenceItems(artifact, runId)
     .find((item) => item.kind === "screenshot" && item.status === "present")
     ?.valueRef;
@@ -136,23 +158,36 @@ function evidenceByKind(
   artifact: Record<string, unknown>,
   now: string,
   runId: string,
+  hostEvidence?: HostAttestedEvidence,
 ): Map<EvidenceKind, EvidencePacket["evidenceItems"][number]> {
   const byKind = new Map<EvidenceKind, EvidencePacket["evidenceItems"][number]>();
 
-  const testCommandResults = commandResults(artifact.testResults);
-  const executedCommandResults = executedCommands(artifact.commandsRun);
+  const testCommandResults = hostEvidence
+    ? hostTestResults(artifact, hostEvidence.commandExecutions ?? [], now)
+    : commandResults(artifact.testResults);
+  const executedCommandResults = hostEvidence
+    ? hostCommandResults(hostEvidence.commandExecutions ?? [])
+    : executedCommands(artifact.commandsRun);
   const executedCommandEvidenceStatus = executedCommandResults.length > 0
     ? aggregateCommandStatus(executedCommandResults)
     : undefined;
-  const commandEvidenceSource = executedCommandEvidenceStatus === "present" || testCommandResults.length === 0
-    ? "artifact.commandsRun"
-    : "artifact.testResults";
-  const commandEvidenceResults = commandEvidenceSource === "artifact.commandsRun"
+  const commandEvidenceSource = hostEvidence
+    ? "host.runtimeCommandExecutions"
+    : executedCommandEvidenceStatus === "present" || testCommandResults.length === 0
+      ? "artifact.commandsRun"
+      : "artifact.testResults";
+  const commandEvidenceResults = hostEvidence || commandEvidenceSource === "artifact.commandsRun"
     ? executedCommandResults
     : testCommandResults;
-  const commandStrings = extractCommandStrings(artifact.commandsRun);
+  const commandStrings = hostEvidence
+    ? (hostEvidence.commandExecutions ?? []).map((execution) => execution.command)
+    : extractCommandStrings(artifact.commandsRun);
 
-  const testEvidence = objectTestEvidence(artifact, commandStrings, now);
+  const testEvidence = hostEvidence
+    ? testCommandResults.length > 0
+      ? hostTestEvidenceItem(testCommandResults, now)
+      : undefined
+    : objectTestEvidence(artifact, commandStrings, now);
   if (testEvidence) {
     byKind.set("test-result", testEvidence);
   }
@@ -170,39 +205,39 @@ function evidenceByKind(
     });
   }
 
-  const filesChanged = extractPathLikeValues(artifact.filesChanged);
+  const filesChanged = hostEvidence ? hostEvidence.fileDiffRefs ?? [] : extractPathLikeValues(artifact.filesChanged);
   if (filesChanged.length > 0) {
     byKind.set("file-diff", {
       kind: "file-diff",
       status: "present",
       summary: `Changed files: ${filesChanged.join(", ")}`,
-      sourceRef: "artifact.filesChanged",
+      sourceRef: hostEvidence ? "host.workspace.finalization" : "artifact.filesChanged",
       sha256: shortHash(filesChanged.join("\n")),
       capturedAt: now,
       redactionApplied: true,
     });
   }
 
-  const filesToInspect = extractPathLikeValues(artifact.filesToInspect);
+  const filesToInspect = hostEvidence ? hostEvidence.workspaceSnapshotRefs ?? [] : extractPathLikeValues(artifact.filesToInspect);
   if (filesToInspect.length > 0) {
     byKind.set("workspace-snapshot", {
       kind: "workspace-snapshot",
       status: "present",
       summary: `Workspace files inspected: ${filesToInspect.join(", ")}`,
-      sourceRef: "artifact.filesToInspect",
+      sourceRef: hostEvidence ? "host.workspace.snapshot" : "artifact.filesToInspect",
       sha256: shortHash(filesToInspect.join("\n")),
       capturedAt: now,
       redactionApplied: true,
     });
   }
 
-  const acceptedArtifacts = extractArtifactRefs(artifact.acceptedArtifacts);
+  const acceptedArtifacts = hostEvidence ? hostEvidence.artifactRefs ?? [] : extractArtifactRefs(artifact.acceptedArtifacts);
   if (acceptedArtifacts.length > 0) {
     byKind.set("artifact-ref", {
       kind: "artifact-ref",
       status: "present",
       summary: `Accepted artifacts: ${acceptedArtifacts.join(", ")}`,
-      sourceRef: "artifact.acceptedArtifacts",
+      sourceRef: hostEvidence ? "host.artifact-store" : "artifact.acceptedArtifacts",
       sha256: shortHash(acceptedArtifacts.join("\n")),
       capturedAt: now,
       redactionApplied: true,
@@ -254,7 +289,19 @@ function evidenceByKind(
       : invalidBrowserEvidence("screenshot", "screenshot must use an artifact ref, safe relative path, or HTTP(S) URL", now));
   }
 
-  const explicitItems = collectExplicitEvidenceItems(artifact, runId);
+  const explicitItems = hostEvidence ? [] : collectExplicitEvidenceItems(artifact, runId);
+  if (hostEvidence?.approvalRefs?.length) {
+    byKind.set("human-approval", hostEvidenceItem("human-approval", hostEvidence.approvalRefs, now, "host.approval-store"));
+  }
+  if (hostEvidence?.policyDecisionRefs?.length) {
+    byKind.set("policy-decision", hostEvidenceItem("policy-decision", hostEvidence.policyDecisionRefs, now, "host.policy-store"));
+  }
+  if (hostEvidence?.urlRefs?.length) {
+    byKind.set("url", hostEvidenceItem("url", hostEvidence.urlRefs, now, "host.browser-observation"));
+  }
+  if (hostEvidence?.screenshotRefs?.length) {
+    byKind.set("screenshot", hostEvidenceItem("screenshot", hostEvidence.screenshotRefs, now, "host.browser-observation"));
+  }
   for (const kind of EVIDENCE_KINDS) {
     const current = byKind.get(kind);
     if (current?.status === "present") continue;
@@ -273,6 +320,86 @@ function evidenceByKind(
   }
 
   return byKind;
+}
+
+function hostCommandResults(
+  executions: HostAttestedEvidence["commandExecutions"],
+): Array<Record<string, unknown>> {
+  return (executions ?? []).map((execution) => ({
+    command: execution.command,
+    status: execution.status,
+    ok: execution.ok,
+    ref: execution.ref,
+  }));
+}
+
+function hostTestResults(
+  artifact: Record<string, unknown>,
+  executions: NonNullable<HostAttestedEvidence["commandExecutions"]>,
+  _now: string,
+): Array<Record<string, unknown>> {
+  const reports = [...arrayOrSingle(artifact.testResults), ...arrayOrSingle(artifact.tests)]
+    .filter(isRecord);
+  if (reports.length === 0) return [];
+  if (executions.length === 0) {
+    return reports.every((report) => testRecordStatus(report) === "present")
+      ? []
+      : [{ command: "worker-test-claim", status: "failed", ok: false }];
+  }
+  const reportedCommands = reports
+    .map((report) => splitCommand(report.command)?.join(" "))
+    .filter((command): command is string => Boolean(command));
+  const workerResultsAreValid = reports.every((report) => testRecordStatus(report) === "present");
+  if (!workerResultsAreValid) {
+    return [{ command: "worker-test-claim", status: "failed", ok: false }];
+  }
+  const matching = reportedCommands.length === 0 && executions.length === 1
+    ? executions
+    : executions.filter((execution) => reportedCommands.includes(execution.command));
+  if (matching.length === 0) {
+    return [];
+  }
+  return matching.map((execution) => ({
+    command: execution.command,
+    status: execution.status,
+    ok: execution.ok,
+    ref: execution.ref,
+  }));
+}
+
+function hostTestEvidenceItem(
+  results: Array<Record<string, unknown>>,
+  now: string,
+): EvidencePacket["evidenceItems"][number] {
+  const status = results.every((result) => commandStatus(result) === "present") ? "present" : "invalid";
+  const first = results[0]!;
+  return {
+    kind: "test-result",
+    status,
+    summary: `Host observed ${results.length} test command execution${results.length === 1 ? "" : "s"}`,
+    sourceRef: "host.runtimeCommandExecutions",
+    sha256: shortHash(safeJson(results)),
+    capturedAt: now,
+    reproducibleCommand: splitCommand(first.command),
+    redactionApplied: true,
+  };
+}
+
+function hostEvidenceItem(
+  kind: EvidenceKind,
+  refs: string[],
+  now: string,
+  sourceRef: string,
+): EvidencePacket["evidenceItems"][number] {
+  return {
+    kind,
+    status: refs.length > 0 ? "present" : "missing",
+    summary: `${kind} recorded by host resource store`,
+    sourceRef,
+    sha256: shortHash(refs.join("\n")),
+    capturedAt: now,
+    redactionApplied: true,
+  };
 }
 
 function collectExplicitEvidenceItems(

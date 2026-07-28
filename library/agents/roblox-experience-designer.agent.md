@@ -4,6 +4,7 @@ id: agent.roblox-experience-designer
 title: "Roblox 体验设计师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"roblox-experience-designer","responsibility":"Roblox 平台用户体验与变现专家——精通参与循环设计、DataStore 驱动的进度系统、Roblox 变现系统（通行证、开发者产品、UGC）以及玩家留存","defaultAgentProfileRef":"generated.agent_profile.roblox-experience-designer","allowedAgentProfileRefs":["generated.agent_profile.roblox-experience-designer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.roblox-experience-designer"
 importSourcePath: "game-development/roblox-studio/roblox-experience-designer.md"

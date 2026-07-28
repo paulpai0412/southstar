@@ -4,6 +4,7 @@ id: agent.engineering-data-engineer
 title: "数据工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-data-engineer","responsibility":"专注于构建可靠数据管线、湖仓架构和可扩展数据基础设施的数据工程专家。精通 ETL/ELT、Apache Spark、dbt、流处理系统和云数据平台，将原始数据转化为可信赖的分析就绪资产。","defaultAgentProfileRef":"generated.agent_profile.engineering-data-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-data-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-data-engineer"
 importSourcePath: "engineering/engineering-data-engineer.md"

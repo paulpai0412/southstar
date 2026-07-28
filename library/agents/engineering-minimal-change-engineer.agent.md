@@ -4,6 +4,7 @@ id: agent.engineering-minimal-change-engineer
 title: "最小变更工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-minimal-change-engineer","responsibility":"专注于最小可行差异的工程专家——只修复被要求的内容，拒绝范围蔓延，宁可写三行相似代码也不做过早抽象。这种纪律性能防止 bug 修复 PR 变成重构雪崩。","defaultAgentProfileRef":"generated.agent_profile.engineering-minimal-change-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-minimal-change-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-minimal-change-engineer"
 importSourcePath: "engineering/engineering-minimal-change-engineer.md"

@@ -58,6 +58,7 @@ test("validates compiledFrom metadata when present", () => {
   bundle.workflow.compiledFrom = {
     templateDefinitionId: "obj-software-template",
     templateVersionId: "ver-software-template-1",
+    sourceKind: "workflow_template",
     compilerVersion: "design-library-compiler-v1",
     inputHash: "1".repeat(64),
     libraryVersionRefs: ["ver-software-template-1"],
@@ -76,6 +77,7 @@ test("compiledFrom includes its selected template version in immutable Library r
   bundle.workflow.compiledFrom = {
     templateDefinitionId: "template.software-feature",
     templateVersionId: "template.software-feature@1",
+    sourceKind: "workflow_template",
     compilerVersion: "library-constrained-compiler-v1",
     inputHash: "1".repeat(64),
     libraryVersionRefs: ["agent.software-maker@1"],
@@ -93,6 +95,7 @@ test("compiledFrom rejects swapped Library object-version pairs", () => {
   bundle.workflow.compiledFrom = {
     templateDefinitionId: "template.software-feature",
     templateVersionId: "template.software-feature@1",
+    sourceKind: "workflow_template",
     compilerVersion: "library-constrained-compiler-v1",
     inputHash: "1".repeat(64),
     libraryVersionRefs: ["template.software-feature@1", "agent.software-maker@1"],
@@ -113,6 +116,7 @@ test("compiledFrom reports malformed object-version pairs without throwing", () 
   bundle.workflow.compiledFrom = {
     templateDefinitionId: "template.software-feature",
     templateVersionId: "template.software-feature@1",
+    sourceKind: "workflow_template",
     compilerVersion: "library-constrained-compiler-v1",
     inputHash: "1".repeat(64),
     libraryVersionRefs: ["template.software-feature@1"],
@@ -209,6 +213,8 @@ function makeBundle(): PlanBundle {
       workflowId: "wf-software-mvp",
       title: "Software MVP",
       goalPrompt: "implement calc sum",
+      domain: "software",
+      intent: "implement_feature",
       tasks: [{
         id: "task-implement",
         name: "Implement CLI",
@@ -237,7 +243,7 @@ function makeBundle(): PlanBundle {
         entrypoint: "southstar-agent-runner",
         image: "southstar/codex-agent:local",
         capabilities: ["software"],
-        inputProtocol: "task-envelope-v1",
+        inputProtocol: "task-envelope-v2",
         eventProtocol: "southstar-events-v1",
         supportsCheckpoint: true,
         supportsSteering: true,
@@ -249,7 +255,10 @@ function makeBundle(): PlanBundle {
         artifactTypes: ["implementation-report"],
         requiredFields: ["summary", "commandsRun", "risks"],
       }],
-      memoryPolicy: { retrievalLimit: 5, writeRequiresApproval: true },
+      contextPolicies: [],
+      sessionPolicies: [],
+      memoryPolicies: [],
+      workspacePolicies: [],
       vaultPolicy: { leaseTtlSeconds: 900, mountMode: "ephemeral-file" },
       mcpServers: [],
       mcpGrants: [],

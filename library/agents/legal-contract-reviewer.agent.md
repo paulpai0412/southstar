@@ -4,6 +4,7 @@ id: agent.legal-contract-reviewer
 title: "合同审查专家"
 scope: "legal"
 status: approved
+runtimeRole: {"id":"legal-contract-reviewer","responsibility":"精通中国《民法典》合同编及商业合同实务的法律专家，擅长合同风险识别、条款审查与修改建议，熟悉电子签章、争议解决机制、违约金条款设计，帮助企业在商业交易中有效防控法律风险。","defaultAgentProfileRef":"generated.agent_profile.legal-contract-reviewer","allowedAgentProfileRefs":["generated.agent_profile.legal-contract-reviewer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.legal-contract-reviewer"
 importSourcePath: "legal/legal-contract-reviewer.md"

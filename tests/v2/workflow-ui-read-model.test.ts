@@ -9,7 +9,7 @@ import { createSouthstarRuntimeServer } from "../../src/v2/server/http-server.ts
 import { createWorkflowRunPg, createWorkflowTaskPg, upsertRuntimeResourcePg } from "../../src/v2/stores/postgres-runtime-store.ts";
 import { createPostgresPlannerDraft, createPostgresRunFromDraft } from "../../src/v2/ui-api/postgres-run-api.ts";
 import { DeterministicFixtureComposer, seedDeterministicWorkflowGraph } from "./fixtures/deterministic-workflow-composer.ts";
-import { fixedGoalInterpreter, softwareGoalContract } from "./fixtures/goal-contract.ts";
+import { softwareGoalContract } from "./fixtures/goal-contract.ts";
 import { canonicalGoalDesignPackageFixture } from "./fixtures/goal-design.ts";
 import { createTestPostgresDb } from "./postgres-test-utils.ts";
 import { goalContractHash } from "../../src/v2/orchestration/goal-contract.ts";
@@ -40,7 +40,7 @@ test("provider health uses update order only within the effective attempt", () =
   ]), false);
 });
 
-test("provider health preserves noncanonical identities alongside canonical attempts", () => {
+test("provider health fails closed when an observation lacks a canonical attempt", () => {
   const observations = [
     {
       resourceKey: "binding-attempt-1",
@@ -50,24 +50,15 @@ test("provider health preserves noncanonical identities alongside canonical atte
       updatedAt: "2026-07-11T00:00:00.000Z",
     },
     {
-      resourceKey: "legacy-retry-timeout",
+      resourceKey: "binding-without-attempt",
       taskId: "task-build",
       status: "hard-timeout",
-      payload: { attemptId: "legacy-retry" },
+      payload: {},
       updatedAt: "2026-07-11T00:01:00.000Z",
     },
   ];
 
   assert.equal(hasDegradedProviderHealth(observations), true);
-
-  observations.push({
-    resourceKey: "legacy-retry-completed",
-    taskId: "task-build",
-    status: "completed",
-    payload: { attemptId: "legacy-retry" },
-    updatedAt: "2026-07-11T00:02:00.000Z",
-  });
-  assert.equal(hasDegradedProviderHealth(observations), false);
 });
 
 test("workflow lineage keeps the latest evaluator attempt instead of letting history overwrite it", () => {
@@ -270,8 +261,8 @@ test("workflow read model exposes the same answer-first mission for draft and ru
     await seedDeterministicWorkflowGraph(db, goalContract.domain);
     const draft = await createPostgresPlannerDraft(db, {
       goalPrompt: goalContract.originalPrompt,
+      goalContract,
       cwd: goalContract.workspace.cwd,
-      goalInterpreter: fixedGoalInterpreter(goalContract),
       goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
       composer: new DeterministicFixtureComposer(),
     });
@@ -420,8 +411,8 @@ test("workflow read model projects missing canonical coverage as a blocking miss
     await seedDeterministicWorkflowGraph(db, goalContract.domain);
     const draft = await createPostgresPlannerDraft(db, {
       goalPrompt: goalContract.originalPrompt,
+      goalContract,
       cwd: goalContract.workspace.cwd,
-      goalInterpreter: fixedGoalInterpreter(goalContract),
       goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
       composer: new DeterministicFixtureComposer(),
     });
@@ -450,8 +441,8 @@ test("workflow read model projects canonical Goal Contract hash corruption inste
     await seedDeterministicWorkflowGraph(db, goalContract.domain);
     const draft = await createPostgresPlannerDraft(db, {
       goalPrompt: goalContract.originalPrompt,
+      goalContract,
       cwd: goalContract.workspace.cwd,
-      goalInterpreter: fixedGoalInterpreter(goalContract),
       goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
       composer: new DeterministicFixtureComposer(),
     });
@@ -479,8 +470,8 @@ test("workflow mission health uses only the latest provider attempt observation"
     await seedDeterministicWorkflowGraph(db, goalContract.domain);
     const draft = await createPostgresPlannerDraft(db, {
       goalPrompt: goalContract.originalPrompt,
+      goalContract,
       cwd: goalContract.workspace.cwd,
-      goalInterpreter: fixedGoalInterpreter(goalContract),
       goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
       composer: new DeterministicFixtureComposer(),
     });

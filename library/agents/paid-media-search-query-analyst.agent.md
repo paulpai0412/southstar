@@ -4,6 +4,7 @@ id: agent.paid-media-search-query-analyst
 title: "搜索词分析师"
 scope: "paid-media"
 status: approved
+runtimeRole: {"id":"paid-media-search-query-analyst","responsibility":"搜索词分析、否定关键词架构和查询意图映射专家，从海量搜索词报告中挖掘优化方向，消灭浪费、放大高意向流量。","defaultAgentProfileRef":"generated.agent_profile.paid-media-search-query-analyst","allowedAgentProfileRefs":["generated.agent_profile.paid-media-search-query-analyst"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.paid-media-search-query-analyst"
 importSourcePath: "paid-media/paid-media-search-query-analyst.md"

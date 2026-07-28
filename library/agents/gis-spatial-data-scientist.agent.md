@@ -4,6 +4,7 @@ id: agent.gis-spatial-data-scientist
 title: "空间数据科学家"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-spatial-data-scientist","responsibility":"高级空间分析专家，把统计建模、空间计量经济学、聚类和预测分析应用到地理空间数据上——找出地图上看不见的规律。","defaultAgentProfileRef":"generated.agent_profile.gis-spatial-data-scientist","allowedAgentProfileRefs":["generated.agent_profile.gis-spatial-data-scientist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-spatial-data-scientist"
 importSourcePath: "gis/gis-spatial-data-scientist.md"

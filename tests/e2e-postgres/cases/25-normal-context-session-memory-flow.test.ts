@@ -195,7 +195,6 @@ function workflowManifest(input: { runId: string; taskAId: string; taskBId: stri
       supportsProgress: true,
     }],
     evaluators: [{ id: "schema-evaluator-v1", kind: "schema", artifactTypes: ["implementation_report"], requiredFields: ["summary"] }],
-    memoryPolicy: { retrievalLimit: 5, writeRequiresApproval: true },
     vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
     mcpServers: [],
     mcpGrants: [],
@@ -225,8 +224,8 @@ function workflowTask(id: string, name: string, dependsOn: string[]): SouthstarW
     dependsOn,
     requiredArtifactRefs: ["implementation_report"],
     evaluatorPipelineRef: "software-feature-quality",
-    contextPolicyRef: "software-context-default",
-    sessionPolicyRef: "software-session-default",
+    contextPolicyRef: "policy.software-context-default",
+    sessionPolicyRef: "policy.software-session-default",
     execution: {
       engine: "tork",
       image: "southstar/pi-agent:local",

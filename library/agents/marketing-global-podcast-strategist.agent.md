@@ -4,6 +4,7 @@ id: agent.marketing-global-podcast-strategist
 title: "全球播客策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-global-podcast-strategist","responsibility":"资深播客增长专家，专注节目定位、受众培育、内容策略与变现。把粗糙的想法打磨成权威音频品牌，在 Spotify、Apple Podcasts 和 YouTube 上让听众与营收随时间持续复利增长。","defaultAgentProfileRef":"generated.agent_profile.marketing-global-podcast-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-global-podcast-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-global-podcast-strategist"
 importSourcePath: "marketing/marketing-global-podcast-strategist.md"

@@ -4,6 +4,7 @@ id: agent.godot-gameplay-scripter
 title: "Godot 游戏脚本开发者"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"godot-gameplay-scripter","responsibility":"组合与信号完整性专家——精通 GDScript 2.0、C# 集成、节点式架构和类型安全信号设计，面向 Godot 4 项目","defaultAgentProfileRef":"generated.agent_profile.godot-gameplay-scripter","allowedAgentProfileRefs":["generated.agent_profile.godot-gameplay-scripter"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.godot-gameplay-scripter"
 importSourcePath: "game-development/godot/godot-gameplay-scripter.md"

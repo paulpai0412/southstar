@@ -9,16 +9,22 @@ import { upsertLibraryEdge, upsertLibraryObject } from "../../src/v2/design-libr
 import type { WorkflowCompositionPlan } from "../../src/v2/design-library/types.ts";
 import { resolveWorkflowCandidates } from "../../src/v2/orchestration/candidate-resolver.ts";
 import { compileWorkflowComposition } from "../../src/v2/orchestration/composition-compiler.ts";
+import { finalizeGoalDesignPackageV3 } from "../../src/v2/orchestration/goal-design.ts";
 import { captureRunLibrarySnapshotPg } from "../../src/v2/orchestration/run-library-snapshot.ts";
 import { validateWorkflowCompositionPlan } from "../../src/v2/orchestration/composition-validator.ts";
 import { createWorkflowRunPg, createWorkflowTaskPg } from "../../src/v2/stores/postgres-runtime-store.ts";
 import { createTestPostgresDb } from "./postgres-test-utils.ts";
 import { softwareGoalContract } from "./fixtures/goal-contract.ts";
+import { seedSoftwarePolicyBundles } from "./fixtures/software-library-graph.ts";
 
 const GOAL_CONTRACT = {
   ...softwareGoalContract("Build todo web app"),
   requirements: softwareGoalContract("Build todo web app").requirements.map((requirement) => ({
     ...requirement,
+    acceptanceCriteria: requirement.acceptanceCriteria.map((criterion) => ({
+      ...criterion,
+      blocking: false,
+    })),
     blocking: false,
   })),
 };
@@ -59,6 +65,7 @@ test("graph metadata composition refs materialize into Docker-visible task bundl
       candidatePacket,
       composition,
       scope: "software",
+      goalDesignPackage: goalDesignPackage(),
     });
     const task = compiled.workflow.tasks[0]!;
     const profile = compiled.workflow.agentProfiles!.find((candidate) => candidate.id === task.agentProfileRef)!;
@@ -137,6 +144,44 @@ test("graph metadata composition refs materialize into Docker-visible task bundl
   }
 });
 
+function goalDesignPackage() {
+  const requirement = GOAL_CONTRACT.requirements[0]!;
+  const artifactRef = GOAL_CONTRACT.expectedArtifactRefs[0] ?? "artifact.web_app";
+  return finalizeGoalDesignPackageV3({
+    schemaVersion: "southstar.goal_design_package.v3",
+    revision: 1,
+    goalContract: GOAL_CONTRACT,
+    requirementDraftHash: "runtime-generated-profile-chain-requirement-draft",
+    validationBindings: [],
+    slicePlan: {
+      schemaVersion: "southstar.goal_slice_plan.v1",
+      goalContractHash: "host-filled",
+      revision: 1,
+      slices: [{
+        id: "slice-generated",
+        requirementIds: [requirement.id],
+        outcome: requirement.statement,
+        stateOrArtifactOwner: artifactRef,
+        mutationBoundary: "generated profile composition test",
+        expectedArtifactRefs: [artifactRef],
+        evaluatorContractRefs: [],
+        dependsOnSliceIds: [],
+        dependencyArtifactRefs: [],
+      }],
+    },
+    compositionStrategy: {
+      mode: "single-run",
+      sliceIds: ["slice-generated"],
+      rationale: "Exercise a generated profile through the runtime materialization path.",
+    },
+    templatePolicy: { mode: "auto" },
+    goalDesignSkillRef: "skill.southstar-goal-design",
+    goalDesignSkillVersionRef: "skill.southstar-goal-design@test",
+    workspaceDiscoveryHash: "runtime-generated-profile-chain-workspace@test",
+    mode: "review_before_compose",
+  });
+}
+
 function generatedCompositionPlan(): WorkflowCompositionPlan {
   return {
     schemaVersion: "southstar.workflow_composition_plan.v1",
@@ -149,7 +194,20 @@ function generatedCompositionPlan(): WorkflowCompositionPlan {
       responsibility: "Build todo web app UI",
       requirementIds: GOAL_CONTRACT.requirements.map((requirement) => requirement.id),
       dependsOn: [],
+      sliceId: "slice-generated",
       templateSlotRef: "implement",
+      nodePromptSpec: {
+        nodeType: "implement",
+        goal: "Build the todo web app.",
+        requirements: ["Build the requested todo web app."],
+        boundaries: ["Stay within the todo application workspace."],
+        nonGoals: ["Do not add unrelated product behavior."],
+        deliverableDocuments: [],
+        expectedOutputs: ["artifact.web_app"],
+        testCases: [{ name: "Todo app artifact", expected: "The todo app artifact is produced." }],
+        acceptanceCriteria: ["The todo web app satisfies the confirmed criteria."],
+        implementationScope: ["Implement the todo web app."],
+      },
       agentDefinitionRef: "agent.frontend-developer",
       agentProfileRef: "profile.generated.todo.implement-ui",
       instructionRefs: ["instruction.react-review"],
@@ -162,6 +220,38 @@ function generatedCompositionPlan(): WorkflowCompositionPlan {
       evaluatorProfileRef: "evaluator.web-app",
       recoveryStrategyRefs: [],
       rationale: "Frontend agent uses React skill and workspace write access.",
+    }, {
+      id: "verify-ui",
+      name: "Verify UI",
+      responsibility: "Verify the todo web app",
+      requirementIds: GOAL_CONTRACT.requirements.map((requirement) => requirement.id),
+      dependsOn: ["implement-ui"],
+      sliceId: "slice-generated",
+      templateSlotRef: "verify",
+      nodePromptSpec: {
+        nodeType: "verify",
+        goal: "Verify the todo web app.",
+        requirements: ["Verify the declared todo web app artifact."],
+        boundaries: ["Evaluate only the declared artifact."],
+        nonGoals: ["Do not change the implementation."],
+        deliverableDocuments: [],
+        expectedOutputs: [],
+        testCases: [{ name: "Todo app verification", expected: "The artifact satisfies the confirmed criteria." }],
+        acceptanceCriteria: ["The todo web app satisfies the confirmed criteria."],
+        verificationChecks: ["Check the declared artifact against the confirmed criteria."],
+      },
+      agentDefinitionRef: "agent.frontend-developer",
+      agentProfileRef: "profile.generated.todo.implement-ui",
+      instructionRefs: ["instruction.react-review"],
+      skillRefs: ["skill.react-ui"],
+      toolGrantRefs: ["tool.workspace-write"],
+      mcpGrantRefs: [],
+      vaultLeasePolicyRefs: [],
+      inputArtifactRefs: ["artifact.web_app"],
+      outputArtifactRefs: [],
+      evaluatorProfileRef: "evaluator.web-app",
+      recoveryStrategyRefs: [],
+      rationale: "Verify the generated implementation after the producer completes.",
     }],
     rejectedCandidates: [],
     generatedComponentProposals: [{
@@ -178,8 +268,8 @@ function generatedCompositionPlan(): WorkflowCompositionPlan {
         harnessRef: "pi",
         instruction: "Implement the todo web app using the approved React UI skill, workspace write tool, and React review instruction. Produce artifact.web_app.",
         promptTemplateRef: "react-review",
-        contextPolicyRef: "context.generated",
-        sessionPolicyRef: "session.generated",
+        contextPolicyRef: "policy.software-context-default",
+        sessionPolicyRef: "policy.software-session-default",
         memoryScopes: [],
         agentsMdRefs: ["agent.frontend-reviewer"],
         vaultLeasePolicyRefs: [],
@@ -208,6 +298,7 @@ function generatedCompositionPlan(): WorkflowCompositionPlan {
 }
 
 async function seedExecutableGraph(db: Awaited<ReturnType<typeof createTestPostgresDb>>, libraryRoot: string) {
+  await seedSoftwarePolicyBundles(db);
   await mkdir(join(libraryRoot, "skills", "react-ui", "references"), { recursive: true });
   await writeFile(join(libraryRoot, "skills", "react-ui", "references", "patterns.md"), "Use controlled inputs.", "utf8");
   await upsertLibraryObject(db, {
@@ -226,6 +317,15 @@ async function seedExecutableGraph(db: Awaited<ReturnType<typeof createTestPostg
       scope: "software",
       title: "Frontend Reviewer",
       body: "Use the frontend reviewer snapshot instructions.",
+      runtimeRole: {
+        id: "frontend-reviewer",
+        responsibility: "Review frontend implementation quality",
+        defaultAgentProfileRef: "profile.generated.todo.implement-ui",
+        allowedAgentProfileRefs: ["profile.generated.todo.implement-ui"],
+        artifactInputs: [],
+        artifactOutputs: ["web_app"],
+        stopAuthority: "can-reject",
+      },
     },
   });
   await upsertLibraryObject(db, {

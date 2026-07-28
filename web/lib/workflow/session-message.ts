@@ -3,7 +3,6 @@ import type { AgentMessage, CustomMessage } from "../types";
 export const SOUTHSTAR_WORKFLOW_UI_MESSAGE_CUSTOM_TYPE = "southstar.workflow-ui-message";
 export const SOUTHSTAR_WORKFLOW_UI_MESSAGE_SCHEMA_VERSION = "southstar.workflow_ui_message.v1";
 export const APPEND_WORKFLOW_UI_MESSAGE_COMMAND = "append_workflow_ui_message";
-export const SOUTHSTAR_WORKFLOW_UI_CHECKPOINT_TEXT = "[southstar.workflow-ui-session]";
 
 export interface PersistedWorkflowUiMessage {
   schemaVersion: typeof SOUTHSTAR_WORKFLOW_UI_MESSAGE_SCHEMA_VERSION;
@@ -50,12 +49,6 @@ export function summarizeWorkflowUiMessage(message: AgentMessage): string {
   return blockTypes.length > 0
     ? `Southstar workflow ${message.role}: ${blockTypes.join(", ")}`
     : `Southstar workflow ${message.role} message`;
-}
-
-export function isWorkflowUiCheckpointMessage(message: AgentMessage): boolean {
-  if (message.role !== "assistant" || !Array.isArray(message.content) || message.content.length !== 1) return false;
-  const block = message.content[0];
-  return block?.type === "text" && block.text === SOUTHSTAR_WORKFLOW_UI_CHECKPOINT_TEXT;
 }
 
 export function filterLatestWorkflowUiProjections(messages: AgentMessage[], entryIds: string[]): { messages: AgentMessage[]; entryIds: string[] } {

@@ -35,6 +35,7 @@ requiredFields:
   - "offlineExecutionTrace"
   - "startupAndDependencyChecks"
   - "evidenceIndex"
+evidenceFields: []
 provenanceRequirements:
   - "command-output evidence must record command, timestamp, exit code, and captured output"
   - "test-result evidence must include test identifiers, execution status, and timestamps"

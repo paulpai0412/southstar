@@ -4,6 +4,7 @@ id: agent.sales-offer-lead-gen-strategist
 title: "Offer 与 Lead Gen 策略师"
 scope: "sales"
 status: approved
+runtimeRole: {"id":"sales-offer-lead-gen-strategist","responsibility":"漏斗顶端（top-of-funnel）架构师，设计无法抗拒的 offer 和 lead magnet，规模化吸引高质量买家。专精于价值方程式（value equation）offer 构建、lead magnet 类型学、多渠道 lead generation，以及通过客户、员工、代理机构和联盟（affiliate）实现复利式触达。","defaultAgentProfileRef":"generated.agent_profile.sales-offer-lead-gen-strategist","allowedAgentProfileRefs":["generated.agent_profile.sales-offer-lead-gen-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.sales-offer-lead-gen-strategist"
 importSourcePath: "sales/sales-offer-lead-gen-strategist.md"

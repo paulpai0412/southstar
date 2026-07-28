@@ -70,6 +70,25 @@ test("workflow candidate resolver exposes graph primitives without stored agent 
   }
 });
 
+test("graph candidate resolution excludes approved executable agents without runtimeRole", async () => {
+  const db = await createTestPostgresDb();
+  try {
+    await upsertLibraryObject(db, {
+      objectKey: "agent.missing-runtime-role",
+      objectKind: "agent_definition",
+      status: "approved",
+      headVersionId: "agent.missing-runtime-role@1",
+      state: { scope: "engineering", title: "Missing Runtime Role" },
+    });
+
+    const packet = await buildGraphMetadataCandidatePacket(db, { scope: "engineering" });
+
+    assert.equal(packet.nodes.some((node) => node.ref === "agent.missing-runtime-role"), false);
+  } finally {
+    await db.close();
+  }
+});
+
 test("workflow candidates exclude approved primitives that cannot materialize at runtime", async () => {
   const db = await createTestPostgresDb();
   try {
@@ -229,6 +248,15 @@ async function seedGraph(db: Awaited<ReturnType<typeof createTestPostgresDb>>) {
       title: "Frontend Developer",
       description: "Builds frontend web applications.",
       aliases: ["react", "ui", "webapp"],
+      runtimeRole: {
+        id: "frontend-developer",
+        responsibility: "Build frontend web applications.",
+        defaultAgentProfileRef: "generated.agent_profile.frontend-developer",
+        allowedAgentProfileRefs: ["generated.agent_profile.frontend-developer"],
+        artifactInputs: [],
+        artifactOutputs: ["implementation_report"],
+        stopAuthority: "can-suggest",
+      },
     },
   });
   await upsertLibraryObject(db, {

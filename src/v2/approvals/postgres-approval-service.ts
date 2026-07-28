@@ -5,7 +5,7 @@ import { recordRuntimeExceptionPg } from "../exceptions/postgres-runtime-excepti
 import type { SouthstarWorkflowManifest } from "../manifests/types.ts";
 import { goalContractHash, storedGoalContract, type GoalContractV1 } from "../orchestration/goal-contract.ts";
 import { advanceGoalExecutionSetPg } from "../orchestration/goal-execution-set.ts";
-import { loadRunLibrarySnapshotPg, type RunLibrarySnapshotV1 } from "../orchestration/run-library-snapshot.ts";
+import { loadRunLibrarySnapshotPg, requireSnapshotObject, type RunLibrarySnapshotV1 } from "../orchestration/run-library-snapshot.ts";
 import {
   continueDynamicRepairApprovalPg,
   rejectDynamicRepairApprovalPg,
@@ -300,16 +300,24 @@ function authorityEnvelope(workflow: SouthstarWorkflowManifest, snapshot: RunLib
     state: object.state,
     stateHash: object.stateHash,
   }));
+  const mcpGrants = [...new Set(workflow.tasks.flatMap((task) => task.mcpGrantRefs ?? []))].sort().map((ref) => {
+    const object = requireSnapshotObject(snapshot, ref, "mcp_tool_grant");
+    return {
+      ref,
+      serverId: requiredString(object.state.serverId, `${ref}.serverId`),
+      allowedTools: requiredStringArray(object.state.allowedTools, `${ref}.allowedTools`),
+    };
+  });
   const mounts = workflow.tasks.flatMap((task) => task.execution.mounts);
   return {
     selectedRefs: [...new Set(taskRefs)].sort(),
     vaultLeasePolicyRefs: [...new Set(workflow.tasks.flatMap((task) => task.vaultLeasePolicyRefs ?? []))].sort(),
     writableMounts: mounts.filter((mount) => !mount.readonly),
-    mcpGrants: workflow.mcpGrants,
+    mcpGrants,
     selectedObjects,
     values: [
       ...taskRefs,
-      ...workflow.mcpGrants.flatMap((grant) => [grant.serverId, ...grant.allowedTools]),
+      ...mcpGrants.flatMap((grant) => [grant.ref, grant.serverId, ...grant.allowedTools]),
       ...mounts.map((mount) => JSON.stringify(mount)),
       ...selectedObjects.flatMap((object) => [object.objectKey, JSON.stringify(object.state)]),
     ],
@@ -323,6 +331,13 @@ function labelForHash(name: string): string {
 function requiredString(value: unknown, label: string): string {
   if (typeof value !== "string" || value.length === 0) throw new Error(`${label} is required`);
   return value;
+}
+
+function requiredStringArray(value: unknown, label: string): string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || item.length === 0)) {
+    throw new Error(`${label} must be a non-empty string array`);
+  }
+  return [...value];
 }
 
 function optionalString(value: unknown): string | undefined {

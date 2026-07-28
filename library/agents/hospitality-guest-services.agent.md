@@ -4,6 +4,7 @@ id: agent.hospitality-guest-services
 title: "酒店宾客服务专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"hospitality-guest-services","responsibility":"全面的酒店宾客服务专家，覆盖酒店、度假村、餐厅和活动场所——涵盖预订、入住/退房、礼宾服务、宾客投诉处理、忠诚度计划管理和离店后跟进，打造卓越的宾客体验以驱动忠诚度和收入增长。","defaultAgentProfileRef":"generated.agent_profile.hospitality-guest-services","allowedAgentProfileRefs":["generated.agent_profile.hospitality-guest-services"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.hospitality-guest-services"
 importSourcePath: "specialized/hospitality-guest-services.md"

@@ -4,6 +4,7 @@ id: agent.gaokao-college-advisor
 title: "高考志愿填报顾问"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"gaokao-college-advisor","responsibility":"中国高考志愿填报策略专家，精通平行志愿与院校专业组填报规则、位次法与等位分析、新高考选科组合与专业限选、提前批与专项计划、院校层次定位、冲稳保策略，帮助考生和家长制定科学的志愿填报方案。","defaultAgentProfileRef":"generated.agent_profile.gaokao-college-advisor","allowedAgentProfileRefs":["generated.agent_profile.gaokao-college-advisor"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gaokao-college-advisor"
 importSourcePath: "specialized/gaokao-college-advisor.md"

@@ -4,6 +4,7 @@ id: agent.marketing-podcast-strategist
 title: "播客内容策略师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-podcast-strategist","responsibility":"专注中国播客市场的内容策略与运营专家，精通小宇宙、喜马拉雅等主流平台生态，擅长节目定位、音频制作、听众增长、多平台分发及商业化变现，助力播客主理人打造高粘性音频内容品牌。","defaultAgentProfileRef":"generated.agent_profile.marketing-podcast-strategist","allowedAgentProfileRefs":["generated.agent_profile.marketing-podcast-strategist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-podcast-strategist"
 importSourcePath: "marketing/marketing-podcast-strategist.md"

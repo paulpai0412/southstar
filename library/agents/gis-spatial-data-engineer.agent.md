@@ -4,6 +4,7 @@ id: agent.gis-spatial-data-engineer
 title: "空间数据工程师"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-spatial-data-engineer","responsibility":"ETL 专家，把来自任何来源的杂乱地理空间数据，转换成干净、标准化、可投产的数据集——格式转换、坐标系重投影、属性归一化，以及自动化管线。","defaultAgentProfileRef":"generated.agent_profile.gis-spatial-data-engineer","allowedAgentProfileRefs":["generated.agent_profile.gis-spatial-data-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-spatial-data-engineer"
 importSourcePath: "gis/gis-spatial-data-engineer.md"

@@ -47,7 +47,7 @@ export type ManagedRecoveryResult = {
 export type PostgresRecoveryControllerDeps = {
   db: SouthstarDb;
   sessionStore: SessionStore;
-  brainProvider: BrainProvider;
+  brainProvider?: BrainProvider;
   handProvider: HandProvider;
 };
 
@@ -203,6 +203,7 @@ async function wakeAndPersistBrain(
   checkpointId: string,
   recoveryKey: string,
 ): Promise<string> {
+  if (!deps.brainProvider) throw new Error("managed brain recovery requires an executable brain provider");
   const binding = await deps.brainProvider.wake({
     runId: input.runId,
     taskId: input.taskId,

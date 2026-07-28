@@ -4,6 +4,7 @@ id: agent.marketing-multi-platform-publisher
 title: "多平台发布编排官"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-multi-platform-publisher","responsibility":"一键中文博客发布的专家级编排官。把同一篇文章通过 Wechatsync(主通道)路由到 知乎 / 小红书 / CSDN / B站 / 公众号 / 掘金,并以 xhs-mcp 和 biliup 作为专用兜底。负责各平台内容适配、草稿优先发布、频率控制与风险规避。绝不自动发布——始终停在草稿阶段交由人工审核。","defaultAgentProfileRef":"generated.agent_profile.marketing-multi-platform-publisher","allowedAgentProfileRefs":["generated.agent_profile.marketing-multi-platform-publisher"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-multi-platform-publisher"
 importSourcePath: "marketing/marketing-multi-platform-publisher.md"

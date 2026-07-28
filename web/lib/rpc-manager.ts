@@ -10,7 +10,6 @@ import {
   APPEND_WORKFLOW_UI_MESSAGE_COMMAND,
   createPersistedWorkflowUiMessage,
   SOUTHSTAR_WORKFLOW_UI_MESSAGE_CUSTOM_TYPE,
-  SOUTHSTAR_WORKFLOW_UI_CHECKPOINT_TEXT,
   summarizeWorkflowUiMessage,
 } from "./workflow/session-message";
 type CreateAgentSessionOptions = NonNullable<Parameters<typeof createAgentSession>[0]>;
@@ -132,29 +131,6 @@ export class AgentSessionWrapper {
               false,
               persisted,
             );
-        const hasAssistantCheckpoint = sessionManager.getEntries().some((entry) => (
-          entry.type === "message" && entry.message.role === "assistant"
-        ));
-        if (!hasAssistantCheckpoint) {
-          const selectedModel = this.inner.model;
-          sessionManager.appendMessage({
-            role: "assistant",
-            content: [{ type: "text", text: SOUTHSTAR_WORKFLOW_UI_CHECKPOINT_TEXT }],
-            api: "openai-responses",
-            provider: selectedModel?.provider ?? "southstar",
-            model: selectedModel?.id ?? "workflow-session",
-            usage: {
-              input: 0,
-              output: 0,
-              cacheRead: 0,
-              cacheWrite: 0,
-              totalTokens: 0,
-              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-            },
-            stopReason: "stop",
-            timestamp: Date.now(),
-          } as Parameters<typeof sessionManager.appendMessage>[0]);
-        }
         return { entryId };
       }
 

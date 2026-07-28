@@ -4,6 +4,7 @@ id: agent.gis-qa-engineer
 title: "GIS 质检工程师"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-qa-engineer","responsibility":"质量保证专家，负责校验地理空间数据的完整性——拓扑检查、元数据审计、CRS 一致性、精度评估与合规验证。","defaultAgentProfileRef":"generated.agent_profile.gis-qa-engineer","allowedAgentProfileRefs":["generated.agent_profile.gis-qa-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-qa-engineer"
 importSourcePath: "gis/gis-qa-engineer.md"

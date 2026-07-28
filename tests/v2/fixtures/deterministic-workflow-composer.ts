@@ -96,6 +96,7 @@ export function deterministicFixtureComposition(
 }
 
 export async function seedDeterministicWorkflowGraph(db: SouthstarDb, scope = "software"): Promise<void> {
+  await seedRuntimePolicies(db, scope);
   await upsertLibraryObject(db, {
     objectKey: "template.software-feature",
     objectKind: "workflow_template",
@@ -175,6 +176,58 @@ export async function seedDeterministicWorkflowGraph(db: SouthstarDb, scope = "s
       },
     });
   }
+  await upsertLibraryObject(db, {
+    objectKey: "skill.software-implementation",
+    objectKind: "skill_spec",
+    status: "approved",
+    headVersionId: "skill.software-implementation@test",
+    state: {
+      scope,
+      title: "Software implementation",
+      body: "Implement the linked requirement and report verified changes.",
+      allowedTools: ["workspace-write"],
+      requiredMounts: ["workspace"],
+      mcpRequirements: ["mcp.filesystem-workspace"],
+      artifactContracts: ["artifact.implementation_report"],
+    },
+  });
+  await upsertLibraryObject(db, {
+    objectKey: "skill.software-verification",
+    objectKind: "skill_spec",
+    status: "approved",
+    headVersionId: "skill.software-verification@test",
+    state: {
+      scope,
+      title: "Software verification",
+      body: "Verify the linked requirement and record the observed evidence.",
+      allowedTools: ["workspace-read"],
+      requiredMounts: ["workspace"],
+      mcpRequirements: ["mcp.filesystem-workspace"],
+      artifactContracts: ["artifact.verification_report"],
+    },
+  });
+  await upsertLibraryObject(db, {
+    objectKey: "tool.workspace-write",
+    objectKind: "tool_definition",
+    status: "approved",
+    headVersionId: "tool.workspace-write@test",
+    state: { scope: "global", title: "Workspace write", runtimeToolNames: ["edit", "write"] },
+  });
+  await upsertLibraryObject(db, {
+    objectKey: "mcp.filesystem-workspace",
+    objectKind: "mcp_tool_grant",
+    status: "approved",
+    headVersionId: "mcp.filesystem-workspace@test",
+    state: {
+      scope: "global",
+      title: "Filesystem workspace",
+      serverId: "filesystem-workspace",
+      transport: "stdio",
+      command: "node",
+      args: ["/app/mcp-server.js"],
+      allowedTools: ["read_file", "write_file"],
+    },
+  });
   await upsertLibraryEdge(db, { fromObjectKey: "evaluator.software-plan-quality", edgeType: "validates_artifact", toObjectKey: "artifact.implementation_plan", scope });
   await upsertLibraryEdge(db, { fromObjectKey: "evaluator.software-feature-quality", edgeType: "validates_artifact", toObjectKey: "artifact.implementation_report", scope });
   await upsertLibraryEdge(db, { fromObjectKey: "evaluator.software-verification-quality", edgeType: "validates_artifact", toObjectKey: "artifact.verification_report", scope });
@@ -190,6 +243,73 @@ export async function seedDeterministicWorkflowGraph(db: SouthstarDb, scope = "s
       edgeType: "validates_artifact",
       toObjectKey: artifactRef,
       scope,
+    });
+  }
+}
+
+export async function seedRuntimePolicies(db: SouthstarDb, scope: string): Promise<void> {
+  const policies = [
+    {
+      objectKey: "policy.software-memory-default",
+      state: {
+        scope,
+        title: "Runtime memory policy",
+        policyKind: "memory",
+        providerRef: "postgres",
+        scopes: [scope, "workspace", "run"],
+        maxInjectedTokens: 1500,
+        maxCandidates: 5,
+        requireWriteApproval: true,
+        allowedKinds: ["preference", "architecture_decision", "domain_pattern", "failure_lesson", "artifact_summary", "workflow_learning"],
+        ranking: { relevanceWeight: 0.5, recencyWeight: 0.2, successWeight: 0.2, confidenceWeight: 0.1 },
+        compression: { strategy: "none", maxTokensPerMemory: 800 },
+      },
+    },
+    {
+      objectKey: "policy.software-context-default",
+      state: {
+        scope,
+        title: "Runtime context policy",
+        policyKind: "context",
+        maxInputTokens: 120000,
+        memoryPolicyRef: "policy.software-memory-default",
+        includeAgentsMd: true,
+        includeWorkspaceSummary: true,
+      },
+    },
+    {
+      objectKey: "policy.software-session-default",
+      state: {
+        scope,
+        title: "Runtime session policy",
+        policyKind: "session",
+        checkpointOn: ["task-start", "artifact-accepted", "before-recovery"],
+        allowFork: true,
+        allowReset: true,
+        allowRollback: true,
+      },
+    },
+    {
+      objectKey: "policy.software-workspace-default",
+      state: {
+        scope,
+        title: "Runtime workspace policy",
+        policyKind: "workspace",
+        provider: "git",
+        snapshotAtTaskStart: true,
+        snapshotAtAcceptedArtifact: true,
+        forkOnCheckerReject: true,
+        rollbackOnTestFailure: true,
+      },
+    },
+  ] as const;
+  for (const policy of policies) {
+    await upsertLibraryObject(db, {
+      objectKey: policy.objectKey,
+      objectKind: "policy_bundle",
+      status: "approved",
+      headVersionId: `${policy.objectKey}@test`,
+      state: policy.state,
     });
   }
 }
@@ -290,15 +410,16 @@ export function alignFixtureCompositionWithGoalDesignPackage(
       const outputArtifactRefs = validationTask && criterionBinding
         ? [criterionBinding.artifactContractRef]
         : task.outputArtifactRefs;
+      const { evaluatorProfileRef: _evaluatorProfileRef, ...taskWithoutEvaluator } = task;
       return {
-        ...task,
+        ...taskWithoutEvaluator,
         requirementIds,
         outputArtifactRefs,
         ...(sliceId ? { sliceId } : {}),
         ...(nodePromptSpec
           ? { nodePromptSpec: { ...nodePromptSpec, expectedOutputs: outputArtifactRefs } }
           : {}),
-        ...(criterionBinding
+        ...(validationTask && criterionBinding
           ? { evaluatorProfileRef: criterionBinding.evaluatorProfileRef }
           : {}),
       };
@@ -319,12 +440,14 @@ function task(
     .split("-")
     .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
     .join(" ");
+  const nodePromptSpec = fixtureNodePromptSpec(id, name, outputArtifactRefs);
+  const validationTask = nodePromptSpec.nodeType === "verify" || nodePromptSpec.nodeType === "review";
   return {
     id,
     name,
     responsibility: id,
     requirementIds,
-    nodePromptSpec: fixtureNodePromptSpec(id, name, outputArtifactRefs),
+    nodePromptSpec,
     dependsOn,
     templateSlotRef: id,
     agentDefinitionRef,
@@ -336,7 +459,7 @@ function task(
     vaultLeasePolicyRefs: [],
     inputArtifactRefs: [],
     outputArtifactRefs,
-    evaluatorProfileRef,
+    ...(validationTask ? { evaluatorProfileRef } : {}),
     recoveryStrategyRefs: ["retry-same-agent"],
     rationale: `Select ${agentProfileRef} for ${id}`,
   };
@@ -396,8 +519,8 @@ function generatedAgentProfile(instruction: string): GeneratedAgentProfile {
     harnessRef: "pi",
     instruction,
     promptTemplateRef: "graph-generated",
-    contextPolicyRef: "context.generated",
-    sessionPolicyRef: "session.generated",
+    contextPolicyRef: "policy.software-context-default",
+    sessionPolicyRef: "policy.software-session-default",
     memoryScopes: [],
     agentsMdRefs: [],
     vaultLeasePolicyRefs: [],

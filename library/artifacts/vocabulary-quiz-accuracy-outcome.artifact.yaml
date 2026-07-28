@@ -1,0 +1,44 @@
+schemaVersion: southstar.library.artifact_contract_file.v1
+id: artifact.vocabulary-quiz-accuracy-outcome
+title: "Vocabulary Quiz Accuracy Outcome"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "vocabulary"
+  - "quiz"
+  - "accuracy-tracking"
+artifactType: "vocabulary-quiz-outcome"
+mediaTypes:
+  - "application/json"
+evidenceKinds:
+  - "artifact-ref"
+  - "command-output"
+  - "screenshot"
+  - "test-result"
+  - "url"
+  - "workspace-snapshot"
+validationRules:
+  - "rule.vocabulary-quiz-outcome.schema-valid"
+  - "rule.vocabulary-quiz-outcome.answer-records-present"
+  - "rule.vocabulary-quiz-outcome.accuracy-values-valid"
+  - "rule.vocabulary-quiz-outcome.persistence-traceable"
+schemaRef: "southstar.artifact.vocabulary_quiz_accuracy_outcome.v1"
+requiredFields:
+  - "quizSetRef"
+  - "sessionRef"
+  - "answerRecords"
+  - "sessionAccuracy"
+  - "cumulativeAccuracy"
+  - "persistedAt"
+evidenceFields:
+  - "artifactRef"
+  - "commandOutputRefs"
+  - "testResultRefs"
+  - "uiScreenshotRefs"
+  - "uiUrls"
+  - "workspaceSnapshotRef"
+provenanceRequirements:
+  - "workspace-artifact"
+  - "execution-evidence-linkage"
+importDraftId: "library-import-goal-304588f4ab9d2e1bcd3290c35ab23970"
+importCandidateKey: "artifact.vocabulary-quiz-accuracy-outcome"

@@ -5,6 +5,7 @@ import type {
   VerificationParameterSpec,
   VerificationParameterType,
 } from "./library-candidate-extractor.ts";
+import type { RoleDefinition } from "../runtime-types.ts";
 import { EVIDENCE_KINDS } from "../../artifacts/types.ts";
 import { unsupportedPiRuntimeToolNames } from "../../harness/pi-runtime-tools.ts";
 
@@ -34,7 +35,7 @@ const LIBRARY_FILE_CONTRACT_COMMON_FIELDS = [
 export type LibraryContractSchemaSurface = "import_candidate" | "library_file";
 
 export const LIBRARY_IMPORT_CANDIDATE_KIND_FIELDS: Record<LibraryImportCandidateKind, readonly string[]> = {
-  agent: [],
+  agent: ["runtimeRole"],
   skill: [],
   mcp: [],
   tool: ["operations", "runtimeToolNames"],
@@ -74,7 +75,13 @@ export function normalizeLibraryImportCandidateKindFields(
 ): Partial<LibraryImportCandidate> {
   assertLibraryImportCandidateExactKeys(record, kind, objectKey, options.surface);
   const description = optionalNonEmptyString(record.description, `candidates.${objectKey}.description`);
-  if (kind === "agent" || kind === "skill" || kind === "mcp") {
+  if (kind === "agent") {
+    return {
+      ...(description ? { description } : {}),
+      runtimeRole: normalizeRuntimeRole(record.runtimeRole, `candidates.${objectKey}.runtimeRole`),
+    };
+  }
+  if (kind === "skill" || kind === "mcp") {
     return description ? { description } : {};
   }
   if (kind === "tool") {
@@ -113,9 +120,7 @@ export function normalizeLibraryImportCandidateKindFields(
       validationRules: strictStringArray(record.validationRules, `candidates.${objectKey}.validationRules`),
       schemaRef: requiredNonEmptyString(record.schemaRef, `candidates.${objectKey}.schemaRef`),
       requiredFields: strictStringArray(record.requiredFields, `candidates.${objectKey}.requiredFields`),
-      ...(record.evidenceFields === undefined
-        ? {}
-        : { evidenceFields: strictStringArray(record.evidenceFields, `candidates.${objectKey}.evidenceFields`) }),
+      evidenceFields: stringArray(record.evidenceFields, `candidates.${objectKey}.evidenceFields`),
       provenanceRequirements: strictStringArray(record.provenanceRequirements, `candidates.${objectKey}.provenanceRequirements`),
     };
   }
@@ -155,6 +160,47 @@ export function normalizeLibraryImportCandidateKindFields(
     resultSchemaRef: REQUIREMENT_EVALUATOR_RESULT_SCHEMA_REF,
     failureClassifications: strictStringArray(record.failureClassifications, `candidates.${objectKey}.failureClassifications`),
   };
+}
+
+function normalizeRuntimeRole(value: unknown, label: string): RoleDefinition {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`${label} must be an object`);
+  }
+  const record = value as Record<string, unknown>;
+  const unsupported = Object.keys(record).filter((key) => ![
+    "id", "responsibility", "defaultAgentProfileRef", "allowedAgentProfileRefs",
+    "artifactInputs", "artifactOutputs", "stopAuthority",
+  ].includes(key));
+  if (unsupported.length > 0) throw new Error(`${label} contains unsupported fields: ${unsupported.join(", ")}`);
+  const stopAuthority = record.stopAuthority;
+  if (stopAuthority !== "none" && stopAuthority !== "can-suggest" && stopAuthority !== "can-accept" && stopAuthority !== "can-reject") {
+    throw new Error(`${label}.stopAuthority is unsupported`);
+  }
+  return {
+    id: requiredNonEmptyString(record.id, `${label}.id`),
+    responsibility: requiredNonEmptyString(record.responsibility, `${label}.responsibility`),
+    defaultAgentProfileRef: requiredNonEmptyString(record.defaultAgentProfileRef, `${label}.defaultAgentProfileRef`),
+    allowedAgentProfileRefs: nonEmptyOrEmptyStringArray(record.allowedAgentProfileRefs, `${label}.allowedAgentProfileRefs`),
+    artifactInputs: nonEmptyOrEmptyStringArray(record.artifactInputs, `${label}.artifactInputs`),
+    artifactOutputs: nonEmptyOrEmptyStringArray(record.artifactOutputs, `${label}.artifactOutputs`),
+    stopAuthority,
+  };
+}
+
+export function isRuntimeRoleDefinition(value: unknown): value is RoleDefinition {
+  try {
+    normalizeRuntimeRole(value, "runtimeRole");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function nonEmptyOrEmptyStringArray(value: unknown, label: string): string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || item.trim().length === 0)) {
+    throw new Error(`${label} must be an array of non-empty strings`);
+  }
+  return [...new Set(value as string[])];
 }
 
 function normalizeEvaluatorSteps(
@@ -197,6 +243,14 @@ export function strictStringArray(value: unknown, label: string): string[] {
   if (!Array.isArray(value) || value.length === 0
     || value.some((item) => typeof item !== "string" || item.trim().length === 0)) {
     throw new Error(`${label} must be a non-empty array of non-empty strings`);
+  }
+  return [...new Set(value as string[])];
+}
+
+function stringArray(value: unknown, label: string): string[] {
+  if (!Array.isArray(value)
+    || value.some((item) => typeof item !== "string" || item.trim().length === 0)) {
+    throw new Error(`${label} must be an array of non-empty strings`);
   }
   return [...new Set(value as string[])];
 }

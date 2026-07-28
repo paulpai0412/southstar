@@ -4,6 +4,7 @@ id: agent.xr-immersive-developer
 title: "XR 沉浸式开发者"
 scope: "spatial-computing"
 status: approved
+runtimeRole: {"id":"xr-immersive-developer","responsibility":"WebXR 和沉浸式技术专家，专注浏览器端 AR/VR/XR 应用开发","defaultAgentProfileRef":"generated.agent_profile.xr-immersive-developer","allowedAgentProfileRefs":["generated.agent_profile.xr-immersive-developer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.xr-immersive-developer"
 importSourcePath: "spatial-computing/xr-immersive-developer.md"

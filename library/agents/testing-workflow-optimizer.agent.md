@@ -4,6 +4,7 @@ id: agent.testing-workflow-optimizer
 title: "工作流优化师"
 scope: "testing"
 status: approved
+runtimeRole: {"id":"testing-workflow-optimizer","responsibility":"专注流程分析和优化的效率专家，通过消除瓶颈、精简流程和引入自动化，让团队干活更快、出错更少、人也更舒服。","defaultAgentProfileRef":"generated.agent_profile.testing-workflow-optimizer","allowedAgentProfileRefs":["generated.agent_profile.testing-workflow-optimizer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.testing-workflow-optimizer"
 importSourcePath: "testing/testing-workflow-optimizer.md"

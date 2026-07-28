@@ -71,7 +71,6 @@ async function seedRun(db: Awaited<ReturnType<typeof createTestPostgresDb>>, id:
       tasks: [],
       harnessDefinitions: [],
       evaluators: [],
-      memoryPolicy: { retrievalLimit: 0, writeRequiresApproval: true },
       vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
       mcpServers: [],
       mcpGrants: [],

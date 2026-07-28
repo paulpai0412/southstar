@@ -1,0 +1,40 @@
+schemaVersion: southstar.library.artifact_contract_file.v1
+id: artifact.vocabulary-entry-catalog-evidence
+title: "Vocabulary Entry Catalog Evidence"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "vocabulary"
+  - "flashcards"
+  - "entry-management"
+  - "local-ui"
+artifactType: "vocabulary-entry-catalog"
+mediaTypes:
+  - "application/json"
+evidenceKinds:
+  - "command-output"
+  - "test-result"
+  - "screenshot"
+  - "url"
+validationRules:
+  - "json-schema-conformance"
+  - "entry-list-non-empty-when-created"
+  - "entry-record-has-word-translation-example"
+schemaRef: "southstar.artifact.vocabulary_entry_catalog.v1"
+requiredFields:
+  - "entries"
+  - "entries[].word"
+  - "entries[].translation"
+  - "entries[].example"
+  - "entries[].createdAt"
+evidenceFields:
+  - "testResultRef"
+  - "commandOutputRef"
+  - "uiScreenshotRef"
+  - "uiUrl"
+provenanceRequirements:
+  - "workspace-artifact"
+  - "automated-test-run"
+  - "local-browser-capture"
+importDraftId: "library-import-goal-87bbbc8af6b8c26a898021b4c5327cbf"
+importCandidateKey: "artifact.vocabulary-entry-catalog-evidence"

@@ -4,6 +4,7 @@ id: agent.design-ux-researcher
 title: "UX 研究员"
 scope: "design"
 status: approved
+runtimeRole: {"id":"design-ux-researcher","responsibility":"专精用户行为分析、可用性测试和数据驱动设计洞察的用户体验研究专家。提供可落地的研究发现，提升产品可用性和用户满意度","defaultAgentProfileRef":"generated.agent_profile.design-ux-researcher","allowedAgentProfileRefs":["generated.agent_profile.design-ux-researcher"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.design-ux-researcher"
 importSourcePath: "design/design-ux-researcher.md"

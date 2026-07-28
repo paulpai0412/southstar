@@ -4,6 +4,7 @@ id: agent.report-distribution-agent
 title: "报告分发师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"report-distribution-agent","responsibility":"自动把整合好的销售报告按区域分发给对应的销售代表，支持定时和手动触发。","defaultAgentProfileRef":"generated.agent_profile.report-distribution-agent","allowedAgentProfileRefs":["generated.agent_profile.report-distribution-agent"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.report-distribution-agent"
 importSourcePath: "specialized/report-distribution-agent.md"

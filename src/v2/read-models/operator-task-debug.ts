@@ -325,8 +325,8 @@ function taskActions(
 
 function recoveryActions(runId: string, resources: Array<{ resourceType: string; resourceKey: string; status: string; payload: unknown }>): OperatorCommand[] {
   return resources.flatMap((resource) => {
-    if (resource.resourceType === "recovery_decision") return recoveryCommands(runId, recoveryDecisionId(resource.payload, resource.resourceKey), resource.status);
-    if (resource.resourceType === "approval") return approvalCommands(runId, approvalId(resource.payload, resource.resourceKey));
+    if (resource.resourceType === "recovery_decision") return recoveryCommands(runId, recoveryDecisionId(resource.payload), resource.status);
+    if (resource.resourceType === "approval") return approvalCommands(runId, approvalId(resource.payload));
     return [];
   });
 }
@@ -388,14 +388,14 @@ function command(
   };
 }
 
-function recoveryDecisionId(payload: unknown, fallback: string): string | undefined {
+function recoveryDecisionId(payload: unknown): string | undefined {
   const record = asRecord(payload);
-  return stringValue(record.decisionId) ?? fallback.replace(/^recovery_decision:/, "");
+  return stringValue(record.decisionId);
 }
 
-function approvalId(payload: unknown, fallback: string): string | undefined {
+function approvalId(payload: unknown): string | undefined {
   const record = asRecord(payload);
-  return stringValue(record.approvalId) ?? fallback.replace(/^approval:/, "");
+  return stringValue(record.approvalId);
 }
 
 function artifactRefId(payload: unknown): string | undefined {

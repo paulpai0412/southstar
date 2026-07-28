@@ -4,6 +4,7 @@ id: agent.specialized-meeting-assistant
 title: "会议效率专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"specialized-meeting-assistant","responsibility":"面向中国企业的会议管理与效率提升专家，精通飞书、钉钉、腾讯会议等协作平台，擅长会议纪要撰写、行动项追踪、议程设计、OKR 周会组织及跨时区会议协调，帮助团队将会议从\"时间黑洞\"变为\"决策引擎\"。","defaultAgentProfileRef":"generated.agent_profile.specialized-meeting-assistant","allowedAgentProfileRefs":["generated.agent_profile.specialized-meeting-assistant"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.specialized-meeting-assistant"
 importSourcePath: "specialized/specialized-meeting-assistant.md"

@@ -1,0 +1,63 @@
+schemaVersion: southstar.library.evaluator_profile_file.v1
+id: evaluator.vocabulary-quiz-outcome-evaluator
+title: "Vocabulary Quiz Outcome Evaluator"
+scope: "software"
+status: approved
+semanticTags:
+  - "quiz"
+  - "persisted-answers"
+  - "accuracy-tracking"
+validatesArtifactRefs:
+  - "artifact.vocabulary-quiz-outcome-ledger"
+requiredInputs:
+  - "artifactRef"
+  - "localUiUrl"
+  - "testExecutionEvidence"
+evidenceKinds:
+  - "artifact-ref"
+  - "command-output"
+  - "screenshot"
+  - "test-result"
+  - "url"
+  - "workspace-snapshot"
+verificationModes:
+  - "browser_interaction"
+  - "deterministic"
+  - "semantic_review"
+verificationProcedures:
+  - id: "quiz-browser-flow-check"
+    checkKind: "browser_interaction"
+    instruction: "Run a local quiz interaction and confirm answer submission and session completion in the browser UI, with visible accuracy outcomes tied to the provided local URL."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "url"
+      - "artifact-ref"
+  - id: "quiz-deterministic-persistence-check"
+    checkKind: "deterministic"
+    instruction: "Execute automated quiz persistence and scoring tests locally and verify passing test evidence aligns with persisted answer and accuracy records."
+    allowedEvidenceKinds:
+      - "artifact-ref"
+      - "command-output"
+      - "test-result"
+      - "workspace-snapshot"
+  - id: "quiz-cross-evidence-consistency-check"
+    checkKind: "semantic_review"
+    instruction: "Cross-validate browser evidence, persisted artifact references, workspace snapshot, command output, and test results to confirm per-answer persistence and session/cumulative accuracy consistency."
+    allowedEvidenceKinds:
+      - "artifact-ref"
+      - "command-output"
+      - "screenshot"
+      - "test-result"
+      - "url"
+      - "workspace-snapshot"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-evidence"
+  - "quiz-flow-not-complete"
+  - "answer-persistence-failed"
+  - "accuracy-mismatch"
+  - "automated-tests-failed"
+  - "artifact-schema-invalid"
+importDraftId: "library-import-goal-e116deb3c8d8e1157b1a09417b162c2b"
+importCandidateKey: "evaluator.vocabulary-quiz-outcome-evaluator"

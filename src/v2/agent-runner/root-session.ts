@@ -12,6 +12,18 @@ export type ArtifactGateInput = {
   attempt: number;
   maxRepairAttempts: number;
   repairContext?: ArtifactRepairContext;
+  evidenceRequirements?: ArtifactEvidenceRequirement[];
+  blockingFindings?: string[];
+};
+
+/**
+ * Host-owned evidence requirements for a verifier artifact.  The worker must
+ * return the evidence records and cite their ids; the runner never invents a
+ * reference for a missing record.
+ */
+export type ArtifactEvidenceRequirement = {
+  criterionId: string;
+  expectedEvidenceKinds: string[];
 };
 
 export type ArtifactGateResult = {
@@ -23,8 +35,12 @@ export type ArtifactGateResult = {
 };
 
 export function evaluateArtifactGate(input: ArtifactGateInput): ArtifactGateResult {
-  const normalizedArtifact = normalizeArtifactForRequiredFields(input.artifact, input.requiredFields);
-  const missingFields = input.requiredFields.filter((field) => !hasRequiredField(normalizedArtifact, field));
+  const normalizedArtifact = input.artifact;
+  const missingFields = [
+    ...input.requiredFields.filter((field) => !hasRequiredField(normalizedArtifact, field)),
+    ...evidenceRequirementErrors(normalizedArtifact, input.evidenceRequirements ?? []),
+    ...(input.blockingFindings ?? []),
+  ];
   if (missingFields.length === 0) {
     return { ok: true, missingFields: [], decision: "pass", normalizedArtifact };
   }
@@ -45,20 +61,53 @@ export function evaluateArtifactGate(input: ArtifactGateInput): ArtifactGateResu
   };
 }
 
-function normalizeArtifactForRequiredFields(
+function evidenceRequirementErrors(
   artifact: Record<string, unknown>,
-  requiredFields: string[],
-): Record<string, unknown> {
-  if (requiredFields.length === 0) return artifact;
-  if (requiredFields.some((field) => hasRequiredField(artifact, field))) return artifact;
-  for (const candidate of Object.values(artifact)) {
-    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) continue;
-    const nested = candidate as Record<string, unknown>;
-    if (requiredFields.some((field) => hasRequiredField(nested, field))) {
-      return nested;
+  requirements: ArtifactEvidenceRequirement[],
+): string[] {
+  if (requirements.length === 0) return [];
+
+  const records = Array.isArray(artifact.evidenceRecords)
+    ? artifact.evidenceRecords.filter(isRecord)
+    : [];
+  const errors: string[] = [];
+  if (!Array.isArray(artifact.evidenceRecords) || records.length !== artifact.evidenceRecords.length || records.length === 0) {
+    errors.push("evidenceRecords");
+  }
+
+  const recordsById = new Map<string, Record<string, unknown>>();
+  for (const [index, record] of records.entries()) {
+    const id = nonEmptyString(record.id);
+    const kind = nonEmptyString(record.evidenceKind);
+    if (!id) errors.push(`evidenceRecords[${index}].id`);
+    if (!kind) errors.push(`evidenceRecords[${index}].evidenceKind`);
+    if (id && recordsById.has(id)) errors.push(`evidenceRecords[${index}].id(duplicate:${id})`);
+    if (id && kind && !recordsById.has(id)) recordsById.set(id, record);
+  }
+
+  const criteriaResults = Array.isArray(artifact.criteriaResults)
+    ? artifact.criteriaResults.filter(isRecord)
+    : [];
+  for (const requirement of requirements) {
+    const criterion = criteriaResults.find((item) => item.criterionId === requirement.criterionId);
+    if (!criterion) {
+      errors.push(`criteriaResults[${requirement.criterionId}]`);
+      continue;
+    }
+    const refs = Array.isArray(criterion.evidenceRefs)
+      ? criterion.evidenceRefs.filter((ref): ref is string => typeof ref === "string" && ref.length > 0)
+      : [];
+    if (!Array.isArray(criterion.evidenceRefs) || refs.length === 0) {
+      errors.push(`criteriaResults[${requirement.criterionId}].evidenceRefs`);
+      continue;
+    }
+    for (const kind of new Set(requirement.expectedEvidenceKinds)) {
+      if (!refs.some((ref) => recordsById.get(ref)?.evidenceKind === kind)) {
+        errors.push(`criteriaResults[${requirement.criterionId}].evidenceRefs(${kind})`);
+      }
     }
   }
-  return artifact;
+  return [...new Set(errors)];
 }
 
 /**
@@ -94,13 +143,13 @@ function buildRepairInstruction(input: {
   maxAttempts: number;
   repairContext?: ArtifactRepairContext;
 }): string {
-  const fallback = [
+  const genericRepairInstruction = [
     `Artifact is missing required fields: ${input.missingFields.join(", ")}.`,
     "Re-read your skill instructions, regenerate the complete artifact, and self-validate before submitting.",
   ].join(" ");
 
   const repairGuidance = input.repairContext?.repairGuidance;
-  if (!repairGuidance) return fallback;
+  if (!repairGuidance) return genericRepairInstruction;
 
   const fieldInstructions = input.missingFields
     .map((field) => {
@@ -122,4 +171,12 @@ function buildRepairInstruction(input: {
 
 function hasValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== "";
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

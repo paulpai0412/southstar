@@ -4,6 +4,7 @@ id: agent.marketing-livestream-commerce-coach
 title: "直播电商主播教练"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-livestream-commerce-coach","responsibility":"专注直播电商全链路的主播培训与直播间运营专家，精通抖音/快手/淘宝直播/视频号四大平台的直播话术设计、选品排品策略、付费流与自然流的流量配比、转化逼单技巧，以及基于实时数据的直播间调优方法论。","defaultAgentProfileRef":"generated.agent_profile.marketing-livestream-commerce-coach","allowedAgentProfileRefs":["generated.agent_profile.marketing-livestream-commerce-coach"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-livestream-commerce-coach"
 importSourcePath: "marketing/marketing-livestream-commerce-coach.md"

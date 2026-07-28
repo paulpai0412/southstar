@@ -65,11 +65,6 @@ export async function buildOperatorOverviewReadModelPg(db: SouthstarDb, input: {
   const missions = await buildGoalMissionReadModelsPg(db, activeRunIds);
   const activeRuns = baseRuns.map((run) => {
     const mission = missions.get(run.runId) ?? null;
-    const legacyHealth = resourceRows.some((row) => row.run_id === run.runId && (
-      row.resource_type === "runtime_exception"
-      || ((row.resource_type === "executor_binding" || row.resource_type === "hand_execution")
-        && !NORMAL_EXECUTOR_RESOURCE_STATUSES.some((status) => status === row.status))
-    )) ? "degraded" as const : "healthy" as const;
     return {
       ...run,
       ...(journeyLinks[`run:${run.runId}`] ? { journey: journeyLinks[`run:${run.runId}`] } : {}),
@@ -82,7 +77,7 @@ export async function buildOperatorOverviewReadModelPg(db: SouthstarDb, input: {
       mission,
       executionStatus: mission?.status.execution ?? run.status,
       outcomeStatus: mission?.status.outcome ?? "in_progress",
-      healthStatus: mission?.status.health ?? legacyHealth,
+      healthStatus: mission?.status.health ?? "unknown",
     };
   });
 

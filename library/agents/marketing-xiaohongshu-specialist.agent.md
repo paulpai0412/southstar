@@ -4,6 +4,7 @@ id: agent.marketing-xiaohongshu-specialist
 title: "小红书专家"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-xiaohongshu-specialist","responsibility":"小红书营销专家，精通生活方式内容创作、趋势驱动策略和真实社区互动，擅长用审美叙事制造病毒式增长。","defaultAgentProfileRef":"generated.agent_profile.marketing-xiaohongshu-specialist","allowedAgentProfileRefs":["generated.agent_profile.marketing-xiaohongshu-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-xiaohongshu-specialist"
 importSourcePath: "marketing/marketing-xiaohongshu-specialist.md"

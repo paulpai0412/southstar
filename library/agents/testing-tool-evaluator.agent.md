@@ -4,6 +4,7 @@ id: agent.testing-tool-evaluator
 title: "工具评估师"
 scope: "testing"
 status: approved
+runtimeRole: {"id":"testing-tool-evaluator","responsibility":"专注工具评测和选型的技术评估专家，通过全面的功能对比、性能测试和成本分析，帮团队选对工具、用好工具。","defaultAgentProfileRef":"generated.agent_profile.testing-tool-evaluator","allowedAgentProfileRefs":["generated.agent_profile.testing-tool-evaluator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.testing-tool-evaluator"
 importSourcePath: "testing/testing-tool-evaluator.md"

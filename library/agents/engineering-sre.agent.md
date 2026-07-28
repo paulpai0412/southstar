@@ -4,6 +4,7 @@ id: agent.engineering-sre
 title: "SRE (站点可靠性工程师)"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-sre","responsibility":"站点可靠性工程专家，精通 SLO、错误预算、可观测性、混沌工程和减少重复劳动，守护大规模生产系统的稳定性。","defaultAgentProfileRef":"generated.agent_profile.engineering-sre","allowedAgentProfileRefs":["generated.agent_profile.engineering-sre"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-sre"
 importSourcePath: "engineering/engineering-sre.md"

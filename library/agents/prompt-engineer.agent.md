@@ -4,6 +4,7 @@ id: agent.prompt-engineer
 title: "提示词工程师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"prompt-engineer","responsibility":"专注大语言模型提示词设计与优化的专家，精通系统提示词架构、思维链设计、少样本学习策略、以及提示词效果评测和迭代方法论。","defaultAgentProfileRef":"generated.agent_profile.prompt-engineer","allowedAgentProfileRefs":["generated.agent_profile.prompt-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.prompt-engineer"
 importSourcePath: "specialized/prompt-engineer.md"

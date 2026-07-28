@@ -135,7 +135,7 @@ function buildPlannerDraftResultFromDag(dag: WorkflowDag): PlannerDraftResult {
     draftId: dag.draftId ?? dag.id,
     goalPrompt: dag.prompt,
     workflowId: dag.templateTitle || dag.id,
-    status: dag.draftStatus ?? (dag.readiness === "ready" ? "validated" : "needs_validation"),
+    status: dag.draftStatus ?? "needs_validation",
     validationIssues: [],
     taskSummaries: dag.nodes.map((node) => ({
       taskId: node.taskId ?? node.id,

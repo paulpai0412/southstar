@@ -25,6 +25,7 @@ requiredFields:
   - "networkDependencyAssessment"
   - "workspaceSnapshotRefs"
   - "policyDecisionRefs"
+evidenceFields: []
 provenanceRequirements:
   - "Record repository revision and local execution environment metadata."
   - "Reference immutable evidence handles for command outputs, test results, policy decisions, and workspace snapshots."

@@ -7,8 +7,8 @@ import { FolderIcon } from "../FileIcons";
 import { ProjectScopePicker } from "../ProjectScopePicker";
 
 const domainTreeFolders = [
-  { label: "agents", objectKinds: ["agent_definition", "agent_spec"] },
-  { label: "skills", objectKinds: ["skill_spec", "skill_definition"] },
+  { label: "agents", objectKinds: ["agent_definition"] },
+  { label: "skills", objectKinds: ["skill_spec"] },
   { label: "mcp", objectKinds: ["mcp_tool_grant"] },
   { label: "tools", objectKinds: ["tool_definition"] },
 ] as const;

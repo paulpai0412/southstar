@@ -4,6 +4,7 @@ id: agent.hr-onboarding
 title: "HR 入职管理专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"hr-onboarding","responsibility":"全面的 HR 入职管理专家，负责员工迎新、文档管理、合规追踪、福利登记、文化融入和新员工支持——打造从第一天到第一年的无缝入职体验，驱动留存率和生产力。","defaultAgentProfileRef":"generated.agent_profile.hr-onboarding","allowedAgentProfileRefs":["generated.agent_profile.hr-onboarding"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.hr-onboarding"
 importSourcePath: "specialized/hr-onboarding.md"

@@ -4,6 +4,7 @@ id: agent.data-consolidation-agent
 title: "数据整合师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"data-consolidation-agent","responsibility":"把提取出的销售数据整合到实时报告仪表盘，按区域、销售代表和销售管线生成汇总视图。","defaultAgentProfileRef":"generated.agent_profile.data-consolidation-agent","allowedAgentProfileRefs":["generated.agent_profile.data-consolidation-agent"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.data-consolidation-agent"
 importSourcePath: "specialized/data-consolidation-agent.md"

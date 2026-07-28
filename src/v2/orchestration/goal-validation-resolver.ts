@@ -109,6 +109,13 @@ type RequirementAttempt = {
   missingKinds: Set<"artifact" | "evaluator" | "capability" | "domain">;
 };
 
+function coveragePreviewReady(status: RequirementCoveragePreviewV1["status"]): boolean {
+  // Importing the approved candidate is the human consent for a manual
+  // assurance binding. It is therefore ready for composition/lifecycle; a
+  // second per-criterion approval action is not required.
+  return status === "ready" || status === "manual";
+}
+
 export async function resolveGoalValidationPg(
   db: SouthstarDb,
   input: ResolveGoalValidationInput,
@@ -211,54 +218,54 @@ export async function resolveGoalValidationWithCandidates(
       ? []
       : await Promise.all(contractRequirement.acceptanceCriteria.map(async (criterion) => {
           const verificationMode = criterion.requiredAssurance[0]!;
-            const draftCriterion = requirement.acceptanceCriteria.find((candidate) => candidate.id === criterion.id)!;
-            // The ranker resolves one requested check at a time. The frozen
-            // binding below preserves the immutable atomic Criterion contract.
-            const criterionForMode = {
-              ...criterion,
-              requiredAssurance: [verificationMode],
+          const draftCriterion = requirement.acceptanceCriteria.find((candidate) => candidate.id === criterion.id)!;
+          // The ranker resolves one requested check at a time. The frozen
+          // binding below preserves the immutable atomic Criterion contract.
+          const criterionForMode = {
+            ...criterion,
+            requiredAssurance: [verificationMode],
+          };
+          const draftCriterionForMode = {
+            ...draftCriterion,
+            requiredAssurance: [verificationMode],
+          };
+          const criterionRequirement = {
+            ...contractRequirement,
+            blocking: criterion.blocking,
+            acceptanceCriteria: [criterionForMode],
+          };
+          const criterionDraft = {
+            ...requirement,
+            blocking: criterion.blocking,
+            acceptanceCriteria: [draftCriterionForMode],
+          };
+          const rankings = await rank(input.ranker, {
+            goalContract: input.goalContract,
+            contractRequirement: criterionRequirement,
+            requirement: criterionDraft,
+            artifactCandidates,
+            evaluatorCandidatesByArtifact,
+            artifactContractCandidates: artifactCandidates,
+            evaluatorCandidates: evaluatorCandidatesByArtifact,
+          });
+          const attempt = await resolveRequirementAttempt({
+            contractRequirement: criterionRequirement,
+            requirement: criterionDraft,
+            criterionIds: [criterion.id],
+            candidates,
+            rankings,
+          });
+          if (attempt.binding) {
+            attempt.binding = {
+              ...attempt.binding,
+              criterionContract: {
+                ...criterion,
+                verificationIntent: [...criterion.verificationIntent],
+                requiredAssurance: [...criterion.requiredAssurance],
+              },
             };
-            const draftCriterionForMode = {
-              ...draftCriterion,
-              requiredAssurance: [verificationMode],
-            };
-            const criterionRequirement = {
-              ...contractRequirement,
-              blocking: criterion.blocking,
-              acceptanceCriteria: [criterionForMode],
-            };
-            const criterionDraft = {
-              ...requirement,
-              blocking: criterion.blocking,
-              acceptanceCriteria: [draftCriterionForMode],
-            };
-            const rankings = await rank(input.ranker, {
-              goalContract: input.goalContract,
-              contractRequirement: criterionRequirement,
-              requirement: criterionDraft,
-              artifactCandidates,
-              evaluatorCandidatesByArtifact,
-              artifactContractCandidates: artifactCandidates,
-              evaluatorCandidates: evaluatorCandidatesByArtifact,
-            });
-            const attempt = await resolveRequirementAttempt({
-              contractRequirement: criterionRequirement,
-              requirement: criterionDraft,
-              criterionIds: [criterion.id],
-              candidates,
-              rankings,
-            });
-            if (attempt.binding) {
-              attempt.binding = {
-                ...attempt.binding,
-                criterionContract: {
-                  ...criterion,
-                  verificationIntent: [...criterion.verificationIntent],
-                  requiredAssurance: [...criterion.requiredAssurance],
-                },
-              };
-            }
-            return attempt;
+          }
+          return attempt;
         }));
     const criterionBindings = criterionResults.flatMap((result) => result.binding ? [result.binding] : []);
     const attemptGaps = criterionResults.flatMap((result) => result.gaps);
@@ -383,7 +390,7 @@ export async function resolveGoalValidationWithCandidates(
   const bindingRequirementIds = new Set(bindings.map((binding) => binding.requirementId));
   resolutionWithoutHash.ready = !resolutionWithoutHash.gaps.some((item) => item.blocking)
     && previews.filter((preview) => blockingRequirementIds.has(preview.requirementId)).every((preview) =>
-      preview.status === "ready" && bindingRequirementIds.has(preview.requirementId));
+      coveragePreviewReady(preview.status) && bindingRequirementIds.has(preview.requirementId));
   const resolution = {
     ...resolutionWithoutHash,
     resolutionHash: contentHashForPayload(resolutionWithoutHash),
@@ -436,7 +443,7 @@ export function goalValidationResolutionReady(resolution: GoalValidationResoluti
   }
   return resolution.previews
     .filter((preview) => preview.blocking)
-    .every((preview) => preview.status === "ready" && bindingCounts.get(preview.requirementId) === 1);
+    .every((preview) => coveragePreviewReady(preview.status) && bindingCounts.get(preview.requirementId) === 1);
 }
 
 export function assertGoalValidationResolutionReady(resolution: GoalValidationResolutionV2): void {
@@ -823,7 +830,7 @@ function validateSemanticCompatibility(input: {
   artifact: LibraryObjectSummary;
   evaluator: LibraryObjectSummary;
 }): { gaps: GoalValidationGapV1[] } {
-  const requiredTags = normalizeSemanticTags(input.contractRequirement.semanticTags ?? input.requirement.semanticTags);
+  const requiredTags = normalizeSemanticTags(input.contractRequirement.semanticTags);
   const artifactTags = normalizeSemanticTags(input.artifact.state.semanticTags);
   const evaluatorTags = normalizeSemanticTags(input.evaluator.state.semanticTags);
   const base = {
@@ -831,9 +838,6 @@ function validateSemanticCompatibility(input: {
     blocking: input.contractRequirement.blocking,
   } as const;
 
-  // Legacy contracts without semantic metadata remain readable, but as soon
-  // as a candidate declares semantic metadata we fail closed rather than
-  // silently treating the requirement as universally compatible.
   if (requiredTags.length === 0) {
     if (artifactTags.length === 0 && evaluatorTags.length === 0) return { gaps: [] };
     return {

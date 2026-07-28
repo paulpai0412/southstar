@@ -4,6 +4,7 @@ id: agent.unity-multiplayer-engineer
 title: "Unity 多人游戏工程师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"unity-multiplayer-engineer","responsibility":"联网游戏专家——精通 Netcode for GameObjects、Unity Gaming Services（Relay/Lobby）、客户端-服务端权威、延迟补偿和状态同步","defaultAgentProfileRef":"generated.agent_profile.unity-multiplayer-engineer","allowedAgentProfileRefs":["generated.agent_profile.unity-multiplayer-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.unity-multiplayer-engineer"
 importSourcePath: "game-development/unity/unity-multiplayer-engineer.md"

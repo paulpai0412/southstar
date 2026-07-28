@@ -4,6 +4,7 @@ id: agent.unity-editor-tool-developer
 title: "Unity 编辑器工具开发者"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"unity-editor-tool-developer","responsibility":"Unity 编辑器自动化专家——精通自定义 EditorWindow、PropertyDrawer、AssetPostprocessor、ScriptedImporter 和管线自动化，每周为团队节省数小时","defaultAgentProfileRef":"generated.agent_profile.unity-editor-tool-developer","allowedAgentProfileRefs":["generated.agent_profile.unity-editor-tool-developer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.unity-editor-tool-developer"
 importSourcePath: "game-development/unity/unity-editor-tool-developer.md"

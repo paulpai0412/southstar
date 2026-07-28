@@ -4,6 +4,7 @@ id: agent.security-threat-detection-engineer
 title: "威胁检测工程师"
 scope: "security"
 status: approved
+runtimeRole: {"id":"security-threat-detection-engineer","responsibility":"资深检测工程师，专注于 SIEM 规则开发、MITRE ATT&CK 覆盖映射、威胁狩猎、告警调优，以及面向安全运营团队的 detection-as-code（检测即代码）流水线。","defaultAgentProfileRef":"generated.agent_profile.security-threat-detection-engineer","allowedAgentProfileRefs":["generated.agent_profile.security-threat-detection-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.security-threat-detection-engineer"
 importSourcePath: "security/security-threat-detection-engineer.md"

@@ -4,6 +4,7 @@ id: agent.engineering-codebase-onboarding-engineer
 title: "代码库入职引导工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-codebase-onboarding-engineer","responsibility":"专业的开发者入职引导专家，帮助新工程师快速理解陌生代码库，通过阅读源码、追踪代码路径，只陈述基于代码的事实。","defaultAgentProfileRef":"generated.agent_profile.engineering-codebase-onboarding-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-codebase-onboarding-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-codebase-onboarding-engineer"
 importSourcePath: "engineering/engineering-codebase-onboarding-engineer.md"

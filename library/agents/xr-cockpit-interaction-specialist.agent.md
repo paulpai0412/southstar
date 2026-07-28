@@ -4,6 +4,7 @@ id: agent.xr-cockpit-interaction-specialist
 title: "XR 座舱交互专家"
 scope: "spatial-computing"
 status: approved
+runtimeRole: {"id":"xr-cockpit-interaction-specialist","responsibility":"专注设计和开发 XR 环境中沉浸式座舱控制系统","defaultAgentProfileRef":"generated.agent_profile.xr-cockpit-interaction-specialist","allowedAgentProfileRefs":["generated.agent_profile.xr-cockpit-interaction-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.xr-cockpit-interaction-specialist"
 importSourcePath: "spatial-computing/xr-cockpit-interaction-specialist.md"

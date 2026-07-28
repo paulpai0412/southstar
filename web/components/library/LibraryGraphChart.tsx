@@ -385,7 +385,7 @@ function layoutGraphNodes(nodes: LibraryGraphChartNode[], width: number, height:
 function nodeRadius(node: LibraryGraphChartNode): number {
   if (node.objectKind === "agent_definition" || node.objectKind === "agent_profile") return 8;
   if (node.objectKind === "domain_taxonomy") return 9;
-  if (node.objectKind === "skill_spec" || node.objectKind === "skill_definition") return 7;
+  if (node.objectKind === "skill_spec") return 7;
   return 6;
 }
 
@@ -404,9 +404,7 @@ function nodeColor(node: LibraryGraphChartNode): string {
     producer: "#22c55e",
     agent_definition: "var(--accent, #4f46e5)",
     agent_profile: "var(--accent, #4f46e5)",
-    agent_spec: "var(--accent, #4f46e5)",
     skill_spec: "var(--success, #0f766e)",
-    skill_definition: "var(--success, #0f766e)",
     capability_spec: "var(--success, #0f766e)",
     tool_definition: "var(--warning, #b54708)",
     mcp_tool_grant: "var(--warning, #b54708)",

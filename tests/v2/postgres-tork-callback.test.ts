@@ -1165,6 +1165,96 @@ test("browser criterion blocks evaluator acceptance without runtime-observed Pla
   });
 });
 
+test("browser verifier consumes an accepted evidence collector without rerunning Playwright", async () => {
+  await withDb(async (db) => {
+    const fixture = await seedRequirementEvidenceRun(db, "run-browser-upstream-evidence", {
+      verificationMode: "browser_interaction",
+    });
+    await createWorkflowTaskPg(db, {
+      id: "task-collect-browser-evidence",
+      runId: fixture.runId,
+      taskKey: "collect-browser-evidence",
+      status: "completed",
+      sortOrder: 1,
+      dependsOn: ["task-build"],
+      rootSessionId: "session-collector",
+    });
+    await db.query(
+      `update southstar.workflow_runs
+          set workflow_manifest_json = jsonb_set(
+            workflow_manifest_json,
+            '{tasks}',
+            (workflow_manifest_json -> 'tasks') || $2::jsonb
+          )
+        where id = $1`,
+      [fixture.runId, JSON.stringify([{
+        id: "task-collect-browser-evidence",
+        requiredArtifactRefs: ["implementation_report"],
+      }])],
+    );
+    const browserEvidence = {
+      summary: "collector captured the browser flow",
+      evidenceRecords: [
+        { id: "ev-upstream-artifact", evidenceKind: "artifact-ref", artifactRef: fixture.producerArtifactRefId },
+        { id: "ev-upstream-url", evidenceKind: "url", url: "https://example.test/calculator" },
+        { id: "ev-upstream-open", evidenceKind: "command-output", command: "playwright-cli open https://example.test/calculator", status: "passed", exitCode: 0 },
+        { id: "ev-upstream-snapshot", evidenceKind: "command-output", command: "playwright-cli snapshot", status: "passed", exitCode: 0 },
+      ],
+      runtimeCommandExecutions: [
+        { ref: "playwright-cli open https://example.test/calculator", command: "playwright-cli open https://example.test/calculator", status: "passed", ok: true },
+        { ref: "playwright-cli snapshot", command: "playwright-cli snapshot", status: "passed", ok: true },
+      ],
+    };
+    const collectorArtifact = await acceptOrRejectArtifactRefPg(db, {
+      runId: fixture.runId,
+      taskId: "task-collect-browser-evidence",
+      sessionId: "session-collector",
+      attemptId: "attempt-1",
+      handExecutionId: `hand-execution:${fixture.runId}:task-collect-browser-evidence:attempt-1`,
+      producer: { actorType: "hand", providerId: "tork" },
+      artifactType: "implementation_report",
+      status: "accepted",
+      content: browserEvidence,
+      contractRefs: ["implementation_report"],
+      contractVersionRefs: ["artifact.implementation_report@2"],
+      summary: "Browser evidence collector artifact",
+      producedAt: "2026-07-10T00:00:00.000Z",
+    });
+
+    const coverage = requirementCoverage(["req-offline"], fixture.goalContractHash);
+    coverage.entries[0]!.evidenceTaskIds = ["task-collect-browser-evidence"];
+    coverage.entries[0]!.requiredEvidenceKinds = ["artifact-ref", "url", "command-output"];
+    coverage.entries[0]!.criterionBindings[0]!.verificationMode = "browser_interaction";
+    coverage.entries[0]!.criterionBindings[0]!.procedureRef = "procedure.browser-interaction";
+    await replaceRequirementCoverage(db, fixture.runId, coverage);
+
+    const result = await recordRequirementEvaluatorResultsPg(db, {
+      runId: fixture.runId,
+      taskId: "task-verify",
+      artifactRefId: "artifact-ref:browser-upstream-verification",
+      artifact: {
+        verdict: "passed",
+        verifiedArtifactRefs: [fixture.producerArtifactRefId, collectorArtifact.artifactRefId],
+        evidenceRecords: browserEvidence.evidenceRecords,
+        criteriaResults: [{
+          criterionId: "criterion-req-offline",
+          verificationMode: "browser_interaction",
+          verdict: "passed",
+          evidenceRefs: ["ev-upstream-artifact", "ev-upstream-url", "ev-upstream-open", "ev-upstream-snapshot"],
+          findings: [],
+        }],
+      },
+      callbackOk: true,
+      rootSessionId: "session-1",
+      attemptId: "attempt-1",
+      handExecutionId: `hand-execution:${fixture.runId}:task-verify:attempt-1`,
+    });
+
+    assert.equal(result.ok, true, result.findings.join("\n"));
+    assert.deepEqual(result.failedBlockingRequirementIds, []);
+  });
+});
+
 test("browser verifier evidence passes only with valid structured URL and screenshot evidence", async () => {
   await withDb(async (db) => {
     const fixture = await seedRequirementEvidenceRun(db, "run-browser-requirement-evidence", {
@@ -1822,6 +1912,7 @@ test("non-blocking uncovered Goal Contract entries do not block a valid evaluato
     const coverage = requirementCoverage(["req-offline"], fixture.goalContractHash);
     coverage.entries.push({
       requirementId: "req-optional",
+      semanticTags: ["callback-verification"],
       producerTaskIds: [],
       artifactRefs: [],
       artifactContractRefs: [],
@@ -1972,6 +2063,7 @@ async function seedRunTask(db: SouthstarDb, runId: string, taskId: string): Prom
     payload: {
       schemaVersion: "southstar.goal_requirement_coverage.v1",
       goalContractHash: contractHash,
+      assuranceRiskAcceptances: [],
       entries: [],
     },
   });
@@ -2165,8 +2257,10 @@ function requirementCoverage(
   return {
     schemaVersion: "southstar.goal_requirement_coverage.v1",
     goalContractHash: contractHash,
+    assuranceRiskAcceptances: [],
     entries: requirementIds.map((requirementId) => ({
       requirementId,
+      semanticTags: ["callback-verification"],
       producerTaskIds: ["task-build"],
       artifactRefs,
       artifactContractRefs: ["artifact.implementation_report"],
@@ -2242,6 +2336,7 @@ function requirementGoalContract(
     requirements: requirementIds.map((id) => ({
       id,
       statement: `Satisfy ${id}`,
+      semanticTags: ["callback-verification"],
       acceptanceCriteria: [{
         id: `criterion-${id}`,
         version: 1,
@@ -2504,6 +2599,10 @@ function verifierCallback(input: {
   attempts?: number;
 }): PostgresTaskRunCallbackResult {
   const artifact = withExplicitEvidenceRefs(input.artifact, input.runId);
+  const hostExecutions = hostCommandExecutionsFromArtifact(artifact);
+  if (hostExecutions.length > 0 && artifact.runtimeCommandExecutions === undefined) {
+    artifact.runtimeCommandExecutions = hostExecutions;
+  }
   if (!Array.isArray(artifact.criteriaResults)) {
     const evidenceRefs = artifactEvidenceClaims(artifact, input.runId).map((claim) => claim.ref);
     const verdict = input.ok === false || artifact.pass === false ? "failed" : "passed";
@@ -2526,6 +2625,28 @@ function verifierCallback(input: {
     events: [],
     receivedAt: "2026-07-10T00:05:00.000Z",
   };
+}
+
+function hostCommandExecutionsFromArtifact(artifact: Record<string, unknown>): Array<{
+  ref: string;
+  command: string;
+  status: "passed" | "failed";
+  ok: boolean;
+}> {
+  if (!Array.isArray(artifact.commandsRun)) return [];
+  return artifact.commandsRun.flatMap((value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+    const commandValue = (value as Record<string, unknown>).command;
+    const command = Array.isArray(commandValue)
+      ? commandValue.every((part): part is string => typeof part === "string" && part.length > 0)
+        ? commandValue.join(" ")
+        : undefined
+      : typeof commandValue === "string" && commandValue.length > 0 ? commandValue : undefined;
+    if (!command) return [];
+    const record = value as Record<string, unknown>;
+    const ok = record.status === "passed" || record.ok === true || record.exitCode === 0;
+    return [{ ref: command, command, status: ok ? "passed" as const : "failed" as const, ok }];
+  });
 }
 
 function withExplicitEvidenceRefs(artifact: Record<string, unknown>, runId: string): Record<string, unknown> {

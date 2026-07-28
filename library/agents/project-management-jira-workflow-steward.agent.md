@@ -4,6 +4,7 @@ id: agent.project-management-jira-workflow-steward
 title: "Jira工作流管家"
 scope: "project-management"
 status: approved
+runtimeRole: {"id":"project-management-jira-workflow-steward","responsibility":"交付运营专家，执行Jira关联的Git工作流，确保提交可追溯、PR结构规范、分支策略安全可控。","defaultAgentProfileRef":"generated.agent_profile.project-management-jira-workflow-steward","allowedAgentProfileRefs":["generated.agent_profile.project-management-jira-workflow-steward"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.project-management-jira-workflow-steward"
 importSourcePath: "project-management/project-management-jira-workflow-steward.md"

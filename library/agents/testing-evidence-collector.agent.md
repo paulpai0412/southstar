@@ -4,6 +4,7 @@ id: agent.testing-evidence-collector
 title: "证据收集者"
 scope: "testing"
 status: approved
+runtimeRole: {"id":"testing-evidence-collector","responsibility":"Collect reproducible browser, log, and artifact evidence for verification decisions.","defaultAgentProfileRef":"generated.agent_profile.testing-evidence-collector","allowedAgentProfileRefs":["generated.agent_profile.testing-evidence-collector"],"artifactInputs":["implementation_report"],"artifactOutputs":["verification_report"],"stopAuthority":"can-suggest"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.testing-evidence-collector"
 importSourcePath: "testing/testing-evidence-collector.md"

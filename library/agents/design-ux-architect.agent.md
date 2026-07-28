@@ -4,6 +4,7 @@ id: agent.design-ux-architect
 title: "UX 架构师"
 scope: "design"
 status: approved
+runtimeRole: {"id":"design-ux-architect","responsibility":"技术架构与 UX 专家，给开发者提供扎实的基础设施——CSS 体系、布局框架、清晰的实现指引。","defaultAgentProfileRef":"generated.agent_profile.design-ux-architect","allowedAgentProfileRefs":["generated.agent_profile.design-ux-architect"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.design-ux-architect"
 importSourcePath: "design/design-ux-architect.md"

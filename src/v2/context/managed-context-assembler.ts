@@ -53,25 +53,26 @@ export function createManagedContextAssembler(db: SouthstarDb, options: ManagedC
       const task = required(workflow.tasks.find((candidate) => candidate.id === input.taskId), `unknown task: ${input.taskId}`);
       const roleRef = required(task.roleRef, `missing roleRef for task ${task.id}`);
       const agentProfileRef = required(task.agentProfileRef, `missing agentProfileRef for task ${task.id}`);
-      const evaluatorPipelineRef = required(task.evaluatorPipelineRef, `missing evaluatorPipelineRef for task ${task.id}`);
       const workflowRoles = required(workflow.roles, `missing workflow roles in manifest ${workflow.workflowId}`);
       const workflowProfiles = required(workflow.agentProfiles, `missing workflow agentProfiles in manifest ${workflow.workflowId}`);
       const role = required(workflowRoles.find((candidate) => candidate.id === roleRef), `missing role ${roleRef}`);
       const agentProfile = required(workflowProfiles.find((candidate) => candidate.id === agentProfileRef), `missing agent profile ${agentProfileRef}`);
       const harness = required(workflow.harnessDefinitions.find((candidate) => candidate.id === agentProfile.harnessRef), `missing harness ${agentProfile.harnessRef}`);
-      const evaluatorPipelines = required(workflow.evaluatorPipelines, `missing workflow evaluatorPipelines in manifest ${workflow.workflowId}`);
+      const evaluatorPipelines = workflow.evaluatorPipelines ?? [];
       const contextPolicies = required(workflow.contextPolicies, `missing workflow contextPolicies in manifest ${workflow.workflowId}`);
       const memoryPolicies = required(workflow.memoryPolicies, `missing workflow memoryPolicies in manifest ${workflow.workflowId}`);
-      const evaluatorPipeline = await evaluatorPipelineForTask(
-        db,
-        input.runId,
-        task,
-        required(evaluatorPipelines.find((candidate) => candidate.id === evaluatorPipelineRef), `missing evaluator pipeline ${evaluatorPipelineRef}`),
-      );
+      const evaluatorPipeline = task.evaluatorPipelineRef
+        ? await evaluatorPipelineForTask(
+            db,
+            input.runId,
+            task,
+            required(evaluatorPipelines.find((candidate) => candidate.id === task.evaluatorPipelineRef), `missing evaluator pipeline ${task.evaluatorPipelineRef}`),
+          )
+        : undefined;
       const artifactContracts = artifactContractsForTask(workflow, task);
       const contextPolicy = required(
         contextPolicies.find((policy) => policy.id === (task.contextPolicyRef ?? agentProfile.contextPolicyRef)),
-        `missing context policy ${task.contextPolicyRef ?? agentProfile.contextPolicyRef ?? "(default)"}`,
+        `missing context policy for task ${task.id}: expected an explicit task or agent-profile reference`,
       );
       const memoryPolicy = required(
         memoryPolicies.find((policy) => policy.id === contextPolicy.memoryPolicyRef),
@@ -112,7 +113,6 @@ export function createManagedContextAssembler(db: SouthstarDb, options: ManagedC
         toolGrantRefs: libraryRefs(task.toolGrantRefs),
         mcpGrantRefs: libraryRefs(task.mcpGrantRefs),
         vaultLeasePolicyRefs: libraryRefs(task.vaultLeasePolicyRefs),
-        libraryRoot: process.env.SOUTHSTAR_LIBRARY_ROOT ?? `${process.cwd()}/library`,
       });
       const uiInteractionContracts = await readTaskUiInteractionContracts(db, input.runId, task);
       const goalRequirementContext = await readTaskGoalRequirementContext(db, input.runId, task);
@@ -159,8 +159,8 @@ export function createManagedContextAssembler(db: SouthstarDb, options: ManagedC
         runId: input.runId,
         workflowId: workflow.workflowId,
         taskId: input.taskId,
-        domain: workflow.domain ?? "generated",
-        intent: workflow.intent ?? "implement_feature",
+        domain: required(workflow.domain, `missing workflow domain in manifest ${workflow.workflowId}`),
+        intent: required(workflow.intent, `missing workflow intent in manifest ${workflow.workflowId}`),
         role,
         agentProfile,
         harness,
@@ -320,6 +320,7 @@ async function readTaskGoalRequirementContext(
           description: artifact.description,
         })),
         producerTaskIds: [...(coverage?.producerTaskIds ?? [])],
+        ...(coverage?.evidenceTaskIds ? { evidenceTaskIds: [...coverage.evidenceTaskIds] } : {}),
         evaluatorTaskIds: [...(coverage?.evaluatorTaskIds ?? [])],
         criterionIds: [...(coverage?.criterionIds ?? [])],
         requiredEvidenceKinds: [...(coverage?.requiredEvidenceKinds ?? [])],
@@ -546,6 +547,7 @@ function workflowNodePromptType(value: unknown): WorkflowNodePromptSpec["nodeTyp
   if (
     value === "plan"
     || value === "implement"
+    || value === "evidence"
     || value === "verify"
     || value === "repair"
     || value === "review"

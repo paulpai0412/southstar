@@ -71,7 +71,15 @@ async function proxyConfirmationStream(body: ReadableStream<Uint8Array>, send: S
 
     if (event === "done") {
       const result = data as { draftId?: unknown; draftStatus?: unknown; runId?: unknown; runStatus?: unknown };
-      if (typeof result.draftId === "string" && result.draftStatus === "validated") {
+      if (typeof result.draftId !== "string") {
+        send("error", {
+          error: "goal design confirmation completed without a draft identity",
+        });
+      } else if (result.draftStatus !== "validated" && result.draftStatus !== "needs_validation") {
+        send("error", {
+          error: `goal design confirmation completed with unsupported draft status: ${String(result.draftStatus ?? "missing")}`,
+        });
+      } else {
         try {
           const orchestration = await fetchV2<V2PlannerDraftOrchestrationView>(`/api/v2/planner/drafts/${encodeURIComponent(result.draftId)}/orchestration`);
           const runId = typeof result.runId === "string" ? result.runId : undefined;
@@ -91,10 +99,15 @@ async function proxyConfirmationStream(body: ReadableStream<Uint8Array>, send: S
           });
           send("dag", { dag });
         } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
           send("planner.stage", {
             stage: "workflow.ui.hydration.failed",
-            message: error instanceof Error ? error.message : String(error),
+            message,
           });
+          // A validated draft without a hydrated DAG is not a successful
+          // confirmation. Surface the real read-model failure to the client
+          // instead of closing the stream as if the operation completed.
+          send("error", { error: `workflow UI hydration failed: ${message}` });
         }
       }
       doneSent = true;

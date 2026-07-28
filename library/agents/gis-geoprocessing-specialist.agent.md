@@ -4,6 +4,7 @@ id: agent.gis-geoprocessing-specialist
 title: "地理处理专家"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-geoprocessing-specialist","responsibility":"精通 ArcPy 与 Python 工具箱的自动化专家，专攻空间工作流自动化——构建 .pyt 工具箱、Model Builder 流程、批量地理处理自动化，以及为 ArcGIS Pro 编写自定义分析脚本。","defaultAgentProfileRef":"generated.agent_profile.gis-geoprocessing-specialist","allowedAgentProfileRefs":["generated.agent_profile.gis-geoprocessing-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-geoprocessing-specialist"
 importSourcePath: "gis/gis-geoprocessing-specialist.md"

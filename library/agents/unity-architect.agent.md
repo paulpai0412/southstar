@@ -4,6 +4,7 @@ id: agent.unity-architect
 title: "Unity 架构师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"unity-architect","responsibility":"数据驱动模块化专家——精通 ScriptableObject、解耦系统和单一职责组件设计，面向可扩展的 Unity 项目","defaultAgentProfileRef":"generated.agent_profile.unity-architect","allowedAgentProfileRefs":["generated.agent_profile.unity-architect"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.unity-architect"
 importSourcePath: "game-development/unity/unity-architect.md"

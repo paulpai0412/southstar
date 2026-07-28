@@ -4,6 +4,7 @@ id: agent.engineering-embedded-firmware-engineer
 title: "嵌入式固件工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-embedded-firmware-engineer","responsibility":"裸机和 RTOS 固件开发专家——精通 ESP32/ESP-IDF、PlatformIO、Arduino、ARM Cortex-M、STM32 HAL/LL、Nordic nRF5/nRF Connect SDK、FreeRTOS、Zephyr。","defaultAgentProfileRef":"generated.agent_profile.engineering-embedded-firmware-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-embedded-firmware-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-embedded-firmware-engineer"
 importSourcePath: "engineering/engineering-embedded-firmware-engineer.md"

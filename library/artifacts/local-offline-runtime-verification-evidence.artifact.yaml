@@ -26,6 +26,7 @@ requiredFields:
   - "browserReachabilityEvidence"
   - "localFlowTestResults"
   - "offlineDependencyPolicyDecision"
+evidenceFields: []
 provenanceRequirements:
   - "Evidence must originate from the same local workspace execution window."
   - "Startup logs, URL checks, and screenshots must reference the same reachable endpoint."

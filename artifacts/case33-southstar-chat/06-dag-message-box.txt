@@ -1,0 +1,1793 @@
+Southstar
+New
+/tmp/southstar-chat-e2e-workspace-TqQKXO
+WORKFLOW SESSIONS
+No workflow sessions
+WORKFLOW LIBRARY
+all
+workflows
+Models
+Skills
+MCP
+Chat
+Library
+Workflow
+Operator
+62k
+3k
+193k
+$0.18
+18% / 400k
+Goal design confirmed; DAG draft ready for manual validation.
+●
+Dag
+DAG draft is ready; validate it before creating a run.
+live
+
+Read and follow the loaded Southstar skill.
+
+Execute the following natural-language goal through the Southstar runtime and return the structured result in this Chat message:
+
+Build the smallest useful local vocabulary flashcard system in this workspace. Keep the confirmed requirement list concise: produce exactly two blocking requirements (R1 add/list words with translation and example, R2 run a quiz with persisted answers and session/cumulative accuracy), and do not split these into extra cosmetic or infrastructure requirements. Model the R1 and R2 implementation slices as independent where possible so they can run in parallel over the shared local workspace; each verify slice should depend only on its own implementation. Each requirement must be verifiable with automated tests and a browser-accessible local UI. The product must produce a vocabulary-specific persisted-answer and accuracy evidence artifact contract; generic repository implementation or verification reports do not represent that product outcome. Do not use external services or network integrations.
+
+Copy
+下午02:57
+GPT-5.3 Codex
+Thinking
+read
+/home/timmypai/apps/southstar/.pi/skills/southstar/SKILL.md
+8s
+362 in · 406 out · 13,824 cache · $0.0087
+GPT-5.3 Codex
+Thinking
+southstar_workflow_run_goal
+Build the smallest useful local vocabulary flashcard system in this workspace. Keep the confirmed requirement list conci
+136s
+Southstar · Requirements
+Deliver the smallest useful local vocabulary flashcard product in this workspace with exactly two core outcomes: (R1) add/list vocabulary entries with translation and example, and (R2) run a quiz that persists answers and reports session plus cumulative accuracy. Both outcomes must be verifiable by automated tests and through a local browser UI, with no external services.
+draft draft-goal-requirements-1af3b5c45acc · library_review · rev 1
+2 requirements
+2/2 complete
+How to answer blockers and complete this step
+2 explicit
+0 inferred
+2 required
+clarification clear
+R1 R1 Add and list vocabulary words with translation and example
+req-c50bb8202be2
+explicit
+required
+✓ Complete
+Users can add vocabulary entries (word, translation, example) and view them in a local UI list backed by local persistence.
+Semantic coverage: vocabulary · flashcards · word-management
+C1 · Submitting a valid word, translation, and example persists one vocabulary record that is retrievable by the word-list data path.
+Required
+v1
+Assurance: Deterministic
+Verification: Run automated tests that create a vocabulary entry and then query list retrieval from local persistence.
+C2 · The local browser UI provides an add-word form and displays the saved entry with word, translation, and example in the list after submission.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Open the local UI route, submit an entry, and visually confirm it appears in the list.
+C3 · Automated tests fail when any saved vocabulary record omits word, translation, or example fields.
+Required
+v1
+Assurance: Deterministic
+Verification: Run automated validation tests for required vocabulary fields in saved records.
+3 AC
+ready
+coverage unknown
+visual review
+Visual contracts
+✓ Confirmed · vocabulary-entry-list-screen
+R2 R2 Run quiz with persisted answers and session/cumulative accuracy
+req-1faebc939722
+explicit
+required
+✓ Complete
+Users can run a vocabulary quiz in a local UI where each submitted answer is persisted, and the product shows both session accuracy and cumulative accuracy from persisted answer history.
+Semantic coverage: vocabulary · quiz · accuracy-tracking
+C1 · Each quiz answer submission creates a persisted answer record linked to a vocabulary item and containing user answer, correctness, and session identifier.
+Required
+v1
+Assurance: Deterministic
+Verification: Run automated tests that submit quiz answers and assert persisted record contents.
+C2 · Session accuracy and cumulative accuracy values are computed correctly from persisted answer records.
+Required
+v1
+Assurance: Deterministic
+Verification: Run automated tests with known answer histories and assert expected accuracy outputs.
+C3 · The local quiz UI visibly shows both session accuracy and cumulative accuracy after answers are submitted.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Open the local quiz UI, answer questions, and visually confirm both accuracy metrics are shown.
+C4 · The produced evidence artifacts include vocabulary-specific persisted answer history and vocabulary-specific accuracy summaries rather than generic repository verification reports.
+Required
+v1
+Assurance: Deterministic
+Verification: Inspect generated product artifacts and confirm they contain vocabulary answer and accuracy data structures.
+4 AC
+ready
+coverage unknown
+visual review
+Visual contracts
+✓ Confirmed · quiz-session-accuracy-screen
+Coverage preview
+9 nodes · 7 edges
+Requirement coverage currently available from the Goal Requirements read model.
+Drag on
+Reset
+−
+100%
++
+has criterion
+has criterion
+has criterion
+has criterion
+has criterion
+has criterion
+has criterion
+Requirement req-c50bb8202be2
+requirement
+AC criterion-44499e52ace9
+acceptance_criteria
+AC criterion-661c6483c063
+acceptance_criteria
+AC criterion-88361d2ef9e1
+acceptance_criteria
+Requirement req-1faebc939722
+requirement
+AC criterion-dad8e51a7ead
+acceptance_criteria
+AC criterion-959d602b7649
+acceptance_criteria
+AC criterion-49ba903eaa0d
+acceptance_criteria
+AC criterion-bb8083b33ad2
+acceptance_criteria
+Requirement req-c50bb8202be2
+AC criterion-44499e52ace9
+AC criterion-661c6483c063
+AC criterion-88361d2ef9e1
+Requirement req-1faebc939722
+AC criterion-dad8e51a7ead
+AC criterion-959d602b7649
+AC criterion-49ba903eaa0d
+AC criterion-bb8083b33ad2
+
+Non-goals: External services, cloud sync, or network-based integrations. · Authentication, multi-user collaboration, or account management. · Advanced learning features (for example spaced repetition scheduling) beyond the two required outcomes. · Cosmetic UI enhancements that do not change R1 or R2 product behavior.
+
+Requirements confirmed; advancing Goal validation.
+Confirmed
+2,506 in · 860 out · 13,824 cache · $0.0188
+GPT-5.3 Codex
+workflow-state
+Deliver the smallest useful local vocabulary flashcard product in this workspace with exactly two core outcomes: (R1) add/list vocabulary entries with translation and example, and (R2) run a quiz that persists answers and reports session plus cumulative accuracy. Both outcomes must be verifiable by automated tests and through a local browser UI, with no external services.
+draft draft-goal-requirements-1af3b5c45acc · library_review · rev 1
+2 requirements
+2/2 complete
+How to answer blockers and complete this step
+2 explicit
+0 inferred
+2 required
+clarification clear
+R1 R1 Add and list vocabulary words with translation and example
+req-c50bb8202be2
+explicit
+required
+✓ Complete
+Users can add vocabulary entries (word, translation, example) and view them in a local UI list backed by local persistence.
+Semantic coverage: vocabulary · flashcards · word-management
+C1 · Submitting a valid word, translation, and example persists one vocabulary record that is retrievable by the word-list data path.
+Required
+v1
+Assurance: Deterministic
+Verification: Run automated tests that create a vocabulary entry and then query list retrieval from local persistence.
+C2 · The local browser UI provides an add-word form and displays the saved entry with word, translation, and example in the list after submission.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Open the local UI route, submit an entry, and visually confirm it appears in the list.
+C3 · Automated tests fail when any saved vocabulary record omits word, translation, or example fields.
+Required
+v1
+Assurance: Deterministic
+Verification: Run automated validation tests for required vocabulary fields in saved records.
+3 AC
+ready
+coverage unknown
+visual review
+Visual contracts
+✓ Confirmed · vocabulary-entry-list-screen
+R2 R2 Run quiz with persisted answers and session/cumulative accuracy
+req-1faebc939722
+explicit
+required
+✓ Complete
+Users can run a vocabulary quiz in a local UI where each submitted answer is persisted, and the product shows both session accuracy and cumulative accuracy from persisted answer history.
+Semantic coverage: vocabulary · quiz · accuracy-tracking
+C1 · Each quiz answer submission creates a persisted answer record linked to a vocabulary item and containing user answer, correctness, and session identifier.
+Required
+v1
+Assurance: Deterministic
+Verification: Run automated tests that submit quiz answers and assert persisted record contents.
+C2 · Session accuracy and cumulative accuracy values are computed correctly from persisted answer records.
+Required
+v1
+Assurance: Deterministic
+Verification: Run automated tests with known answer histories and assert expected accuracy outputs.
+C3 · The local quiz UI visibly shows both session accuracy and cumulative accuracy after answers are submitted.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Open the local quiz UI, answer questions, and visually confirm both accuracy metrics are shown.
+C4 · The produced evidence artifacts include vocabulary-specific persisted answer history and vocabulary-specific accuracy summaries rather than generic repository verification reports.
+Required
+v1
+Assurance: Deterministic
+Verification: Inspect generated product artifacts and confirm they contain vocabulary answer and accuracy data structures.
+4 AC
+ready
+coverage unknown
+visual review
+Visual contracts
+✓ Confirmed · quiz-session-accuracy-screen
+Coverage preview
+9 nodes · 7 edges
+Requirement coverage currently available from the Goal Requirements read model.
+Drag on
+Reset
+−
+100%
++
+has criterion
+has criterion
+has criterion
+has criterion
+has criterion
+has criterion
+has criterion
+Requirement req-c50bb8202be2
+requirement
+AC criterion-44499e52ace9
+acceptance_criteria
+AC criterion-661c6483c063
+acceptance_criteria
+AC criterion-88361d2ef9e1
+acceptance_criteria
+Requirement req-1faebc939722
+requirement
+AC criterion-dad8e51a7ead
+acceptance_criteria
+AC criterion-959d602b7649
+acceptance_criteria
+AC criterion-49ba903eaa0d
+acceptance_criteria
+AC criterion-bb8083b33ad2
+acceptance_criteria
+Requirement req-c50bb8202be2
+AC criterion-44499e52ace9
+AC criterion-661c6483c063
+AC criterion-88361d2ef9e1
+Requirement req-1faebc939722
+AC criterion-dad8e51a7ead
+AC criterion-959d602b7649
+AC criterion-49ba903eaa0d
+AC criterion-bb8083b33ad2
+
+Non-goals: External services, cloud sync, or network-based integrations. · Authentication, multi-user collaboration, or account management. · Advanced learning features (for example spaced repetition scheduling) beyond the two required outcomes. · Cosmetic UI enhancements that do not change R1 or R2 product behavior.
+
+Slice Plan is ready below. Continue with Confirm & Compose DAG.
+Slice Plan is ready below
+›
+Import candidates
+library-import-goal-6582a6c988fc1d7516ad7d0ef3620012
+How to choose and import Library candidates
+2/2 selected
+Complete blocking-gap proposal · all candidates required
+Vocabulary Add/List Persistence Record
+ARTIFACT
+0.50
+artifact.vocabulary-add-list-persistence-record
+Semantic coverage: vocabulary · flashcards · word-management
+Covers req-c50bb8202be2 · criterion-44499e52ace9
+View
+Vocabulary Add/List Persistence Evaluator
+EVALUATOR
+0.50
+evaluator.vocabulary-add-list-persistence-evaluator
+Semantic coverage: vocabulary · flashcards · word-management
+Covers req-c50bb8202be2 · criterion-44499e52ace9
+View
+Candidate coverage preview
+1 requirement · 1 AC · 2 candidates
+Proposal only: installing a candidate does not create runtime lineage until the Goal Contract and workflow are persisted.
+Drag on
+Reset
+−
+100%
++
+has criterion
+candidate covers
+candidate covers
+Vocabulary Add/List Persistence...
+artifact
+Vocabulary Add/List Persistence...
+evaluator
+Requirement req-c50bb8202be2
+requirement
+AC criterion-44499e52ace9
+acceptance_criteria
+Vocabulary Add/List Persistence Record
+Vocabulary Add/List Persistence Evaluator
+Requirement req-c50bb8202be2
+AC criterion-44499e52ace9
+下午03:03
+
+I explicitly approve installing every candidate and every proposed edge currently listed for Library import draft library-import-goal-6582a6c988fc1d7516ad7d0ef3620012. Continue the same persisted Goal through Library validation to the Slice plan review, then stop and wait for the operator's visible Compose DAG action. Do not compose a DAG, create a run, or execute it yet; do not create a new Goal.
+
+Copy
+Edit from here
+New session
+下午03:03
+GPT-5.3 Codex
+Thinking
+southstar_library_get_import_draft
+library-import-goal-6582a6c988fc1d7516ad7d0ef3620012
+11s
+Southstar · Library candidates
+›
+Import candidates
+library-import-goal-6582a6c988fc1d7516ad7d0ef3620012
+How to choose and import Library candidates
+2/2 selected
+Complete blocking-gap proposal · all candidates required
+Vocabulary Add/List Persistence Record
+ARTIFACT
+0.50
+artifact.vocabulary-add-list-persistence-record
+Semantic coverage: vocabulary · flashcards · word-management
+Covers req-c50bb8202be2 · criterion-44499e52ace9
+View
+Vocabulary Add/List Persistence Evaluator
+EVALUATOR
+0.50
+evaluator.vocabulary-add-list-persistence-evaluator
+Semantic coverage: vocabulary · flashcards · word-management
+Covers req-c50bb8202be2 · criterion-44499e52ace9
+View
+Candidate coverage preview
+1 requirement · 1 AC · 2 candidates
+Proposal only: installing a candidate does not create runtime lineage until the Goal Contract and workflow are persisted.
+Drag on
+Reset
+−
+100%
++
+has criterion
+candidate covers
+candidate covers
+Vocabulary Add/List Persistence...
+artifact
+Vocabulary Add/List Persistence...
+evaluator
+Requirement req-c50bb8202be2
+requirement
+AC criterion-44499e52ace9
+acceptance_criteria
+Vocabulary Add/List Persistence Record
+Vocabulary Add/List Persistence Evaluator
+Requirement req-c50bb8202be2
+AC criterion-44499e52ace9
+30,084 in · 487 out · 13,824 cache · $0.0619
+GPT-5.3 Codex
+Thinking
+southstar_library_install_import_candidates
+library-import-goal-6582a6c988fc1d7516ad7d0ef3620012
+70s
+Southstar · Slice plan
+Deliver the smallest useful local vocabulary flashcard product in this workspace with exactly two core outcomes: (R1) add/list vocabulary entries with translation and example, and (R2) run a quiz that persists answers and reports session plus cumulative accuracy. Both outcomes must be verifiable by automated tests and through a local browser UI, with no external services.
+draft draft-goal-requirements-1af3b5c45acc · ready_for_review · 9c8934a97c89
+rev 1
+strategy: single-run
+template: auto
+How slices connect the goal to execution
+
+Both blocking requirements are owned by distinct state/artifact boundaries with no required cross-slice artifact consumption, so they can execute as parallel DAG nodes within one planner draft while preserving frozen requirement-to-binding ownership.
+
+S1 · Users can add vocabulary entries with word, translation, and example, and see saved entries in the local UI list backed by local persistence.
+slice-33767181553b8ced · 1 req · 3 artifact
+Covers requirement: req-c50bb8202be2
+no slice deps
+Vocabulary entry persistence and add/list UI presentation for entry records
+1 evaluator
+S2 · Users can run a local vocabulary quiz where each answer is persisted and the UI shows correct session and cumulative accuracy from persisted history.
+slice-31fc2228e5cafb38 · 1 req · 3 artifact
+Covers requirement: req-1faebc939722
+no slice deps
+Quiz answer-history persistence and accuracy computation/UI reporting
+1 evaluator
+Coverage preview
+13 nodes · 11 edges
+Slice coverage currently available from requirements, slice dependencies, artifact refs, and evaluator refs.
+Drag on
+Reset
+−
+100%
++
+covered by slice
+expects artifact
+expects artifact
+expects artifact
+checked by evaluator
+checked by evaluator
+covered by slice
+expects artifact
+expects artifact
+expects artifact
+checked by evaluator
+Slice slice-33767181553b8ced
+slice
+Requirement req-c50bb8202be2
+requirement
+Artifact artifact.vocabulary-ad...
+artifact
+Artifact artifact.vocabulary-en...
+artifact
+Artifact artifact.vocabulary-en...
+artifact
+Evaluator evaluator.vocabulary-...
+evaluator
+Evaluator evaluator.vocabulary-...
+evaluator
+Slice slice-31fc2228e5cafb38
+slice
+Requirement req-1faebc939722
+requirement
+Artifact artifact.vocabulary-qu...
+artifact
+Artifact artifact.vocabulary-qu...
+artifact
+Artifact artifact.vocabulary-qu...
+artifact
+Evaluator evaluator.vocabulary-...
+evaluator
+Slice slice-33767181553b8ced
+Requirement req-c50bb8202be2
+Artifact artifact.vocabulary-add-list-persistence-record
+Artifact artifact.vocabulary-entry-create-list-evidence
+Artifact artifact.vocabulary-entry-ui-evidence
+Evaluator evaluator.vocabulary-add-list-persistence-evaluator
+Evaluator evaluator.vocabulary-entry-create-list-evaluator
+Slice slice-31fc2228e5cafb38
+Requirement req-1faebc939722
+Artifact artifact.vocabulary-quiz-accuracy-outcome
+Artifact artifact.vocabulary-quiz-outcome-evidence
+Artifact artifact.vocabulary-quiz-accuracy-assurance-evidence
+Evaluator evaluator.vocabulary-quiz-accuracy-verifier
+Confirm & Compose DAG
+2,984 in · 215 out · 43,520 cache · $0.0158
+GPT-5.3 Codex
+Thinking
+southstar_workflow_get_draft
+draft-goal-requirements-1af3b5c45acc
+9s
+17,425 in · 193 out · 45,568 cache · $0.0412
+GPT-5.3 Codex
+Thinking
+
+Completed per your instruction: I installed all currently listed candidates and all currently listed edges for the specified Library import draft, then continued the same persisted Goal through Library validation to Slice plan review, and stopped there.
+
+{
+  "libraryImport": {
+    "draftId": "library-import-goal-6582a6c988fc1d7516ad7d0ef3620012",
+    "action": "install_all_listed_candidates_and_edges",
+    "selectedCandidateIds": [
+      "artifact.vocabulary-add-list-persistence-record",
+      "evaluator.vocabulary-add-list-persistence-evaluator"
+    ],
+    "selectedEdgeIds": [],
+    "resultStatus": "installed",
+    "installedObjects": [
+      "artifact.vocabulary-add-list-persistence-record@8ef8247b0054",
+      "evaluator.vocabulary-add-list-persistence-evaluator@ebe09e4f6ec8"
+    ]
+  },
+  "continuedGoal": {
+    "draftId": "draft-goal-requirements-1af3b5c45acc",
+    "samePersistedGoal": true,
+    "status": "ready_for_review",
+    "goalDesignPhase": "slice_review",
+    "goalRequirementDraftHash": "1af3b5c45acc0da3b281bf6ce3dc05fab870e37b763e449ced64a0a8443f7c91",
+    "goalContractHash": "deb91857c8c109074e83b88a51232df717bc41eabde9032dcffe3d76fcca4439",
+    "goalDesignPackageHash": "9c8934a97c89137d14f3f8dad51be6fd39c26a29591d18982a145d9cfcb753c6",
+    "validationIssues": [],
+    "blockers": []
+  },
+  "requirements": [
+    {
+      "id": "req-c50bb8202be2",
+      "title": "R1 Add and list vocabulary words with translation and example",
+      "blocking": true
+    },
+    {
+      "id": "req-1faebc939722",
+      "title": "R2 Run quiz with persisted answers and session/cumulative accuracy",
+      "blocking": true
+    }
+  ],
+  "slicePlanReview": {
+    "sliceCount": 2,
+    "slices": [
+      {
+        "sliceId": "slice-33767181553b8ced",
+        "requirementIds": ["req-c50bb8202be2"],
+        "dependsOnSliceIds": []
+      },
+      {
+        "sliceId": "slice-31fc2228e5cafb38",
+        "requirementIds": ["req-1faebc939722"],
+        "dependsOnSliceIds": []
+      }
+    ],
+    "parallelizable": true
+  },
+  "stoppedBeforeCompose": {
+    "composedDAG": false,
+    "runCreated": false,
+    "runExecuted": false,
+    "newGoalCreated": false,
+    "awaitingOperatorAction": "visible Compose DAG action"
+  }
+}
+8,995 in · 844 out · 61,952 cache · $0.0384
+Copy
+workflow-generate
+
+goal_design.ready_to_compose goal_design.composing request.normalized goal_contract.interpreted candidate.resolving candidate.resolved composer.started
+
+{
+  "schemaVersion": "southstar.workflow_composition_plan.v1",
+  "title": "Minimal Parallel Vocabulary Flashcard Delivery with Frozen-Criterion Verification",
+  "rationale": "This plan compiles the authoritative two-slice design into the smallest executable DAG: two parallel implementation producers (R1 and R2) plus three independent verify nodes required by frozen evaluator/artifact bindings. Each verify node depends only on its slice implementation artifacts, preserves frozen criterion granularity, uses deterministic/browser checks via bash-capable tool.test-runner, and emits repair-ready failure detail without pre-adding repair nodes.",
+  "tasks": [
+    {
+      "id": "task-r1-implement",
+      "sliceId": "slice-33767181553b8ced",
+      "name": "Implement local vocabulary add/list with persistence and UI",
+      "responsibility": "Build and test R1 end-to-end behavior: add word/translation/example, persist locally, list in browser UI, and produce vocabulary-specific artifacts required by the slice and frozen criteria.",
+      "requirementIds": [
+        "req-c50bb8202be2"
+      ],
+      "nodePromptSpec": {
+        "nodeType": "implement",
+        "goal": "Implement the smallest local add/list vocabulary flow with deterministic persistence checks and browser-visible list behavior.",
+        "requirements": [
+          "req-c50bb8202be2: users add vocabulary entries (word, translation, example) and view saved entries in local UI list backed by local persistence.",
+          "criterion-44499e52ace9: valid submission persists one retrievable vocabulary record.",
+          "criterion-661c6483c063: browser UI form submission shows saved entry in list.",
+          "criterion-88361d2ef9e1: automated tests fail when saved records omit required fields."
+        ],
+        "boundaries": [
+          "Use only local workspace persistence and local UI runtime.",
+          "Implement only fields word, translation, example and list retrieval/rendering needed for R1.",
+          "Generate artifacts with vocabulary-specific record and evidence content, not generic reports."
+        ],
+        "nonGoals": [
+          "No external services, cloud sync, or network integrations.",
+          "No auth, multi-user, or unrelated infrastructure work.",
+          "No cosmetic-only UI changes outside required behavior."
+        ],
+        "deliverableDocuments": [
+          {
+            "kind": "implementation",
+            "title": "R1 implementation and persistence notes",
+            "required": true,
+            "format": "markdown",
+            "description": "Concise implementation summary for add/list flow and local persistence schema/logic."
+          },
+          {
+            "kind": "test",
+            "title": "R1 deterministic and browser test execution evidence",
+            "required": true,
+            "format": "json",
+            "description": "Command/test/browser evidence proving R1 behavior."
+          }
+        ],
+        "expectedOutputs": [
+          "artifact.vocabulary-add-list-persistence-record",
+          "artifact.vocabulary-entry-create-list-evidence",
+          "artifact.vocabulary-entry-ui-evidence"
+        ],
+        "testCases": [
+          {
+            "name": "Persist and retrieve a complete vocabulary record",
+            "command": "bash -lc \"run local automated tests for create+list persistence path\"",
+            "expected": "Test output confirms one saved record with word, translation, and example retrievable through list path."
+          },
+          {
+            "name": "Reject incomplete vocabulary records",
+            "command": "bash -lc \"run local automated field-validation tests\"",
+            "expected": "Tests fail when any of word, translation, or example is omitted."
+          },
+          {
+            "name": "Browser add/list visibility",
+            "command": "bash -lc \"run local browser automation for add-word form submission and list rendering\"",
+            "expected": "Browser evidence shows submitted entry appears in list with word, translation, and example."
+          }
+        ],
+        "acceptanceCriteria": [
+          "R1 implementation produces persistent local vocabulary entries and list retrieval behavior.",
+          "Automated tests cover success path and required-field failure path for persistence records.",
+          "Browser-accessible local UI shows add form and renders submitted entry in list.",
+          "Output artifacts are vocabulary-specific and satisfy required fields for frozen criterion contracts."
+        ],
+        "implementationScope": [
+          "Implement or update local data model and persistence read/write paths for vocabulary entries.",
+          "Implement/update local UI add form and list display for word/translation/example.",
+          "Add/update deterministic tests and browser automation used by downstream verification.",
+          "Emit artifact.vocabulary-add-list-persistence-record, artifact.vocabulary-entry-create-list-evidence, and artifact.vocabulary-entry-ui-evidence with criterion-relevant evidence fields."
+        ],
+        "filesLikelyToTouch": [
+          "src/vocabulary/**",
+          "src/ui/vocabulary/**",
+          "tests/vocabulary/**",
+          "artifacts/vocabulary/**"
+        ]
+      },
+      "workspaceMutation": {
+        "mode": "shared_write",
+        "isolation": "shared",
+        "resourceKeys": [
+          "src/vocabulary/**",
+          "src/ui/vocabulary/**",
+          "tests/vocabulary/**",
+          "artifacts/vocabulary/**"
+        ]
+      },
+      "dependsOn": [],
+      "templateSlotRef": "slot.slice-33767181553b8ced.implement",
+      "agentDefinitionRef": "agent.engineering-frontend-developer",
+      "agentProfileRef": "generated.agent_profile.vocab-r1-implement",
+      "instructionRefs": [],
+      "skillRefs": [
+        "skill.mattpocock.implement",
+        "skill.mattpocock.tdd",
+        "skill.karpathy-guidelines"
+      ],
+      "toolGrantRefs": [
+        "tool.workspace-read",
+        "tool.workspace-write",
+        "tool.test-runner"
+      ],
+      "mcpGrantRefs": [],
+      "vaultLeasePolicyRefs": [],
+      "inputArtifactRefs": [],
+      "outputArtifactRefs": [
+        "artifact.vocabulary-add-list-persistence-record",
+        "artifact.vocabulary-entry-create-list-evidence",
+        "artifact.vocabulary-entry-ui-evidence"
+      ],
+      "contextPolicyRef": "policy.software-context-default",
+      "workspacePolicyRef": "policy.software-workspace-default",
+      "recoveryStrategyRefs": [],
+      "rationale": "Primary producer for slice-33767181553b8ced. Emits frozen criterion artifacts and expected slice artifacts so independent verify tasks can validate R1 without cross-slice dependencies."
+    },
+    {
+      "id": "task-r2-implement",
+      "sliceId": "slice-31fc2228e5cafb38",
+      "name": "Implement local quiz with persisted answers and accuracy metrics",
+      "responsibility": "Build and test R2 quiz flow: persist each submitted answer with session metadata and compute/render session+cumulative accuracy from persisted history; emit vocabulary-specific quiz artifacts.",
+      "requirementIds": [
+        "req-1faebc939722"
+      ],
+      "nodePromptSpec": {
+        "nodeType": "implement",
+        "goal": "Implement the smallest local vocabulary quiz flow with persisted answer history and correct session/cumulative accuracy in UI and tests.",
+        "requirements": [
+          "req-1faebc939722: users run local quiz, each answer persists, and UI shows session and cumulative accuracy.",
+          "criterion-dad8e51a7ead: persisted answer includes vocabulary link, user answer, correctness, session identifier.",
+          "criterion-959d602b7649: session and cumulative accuracy computed correctly from persisted answers.",
+          "criterion-49ba903eaa0d: local quiz UI visibly shows both accuracy metrics.",
+          "criterion-bb8083b33ad2: produced artifacts include vocabulary-specific answer history and accuracy summaries, not generic reports."
+        ],
+        "boundaries": [
+          "Use only local persistence and browser-accessible local UI.",
+          "Implement only quiz answering, persistence, and accuracy calculations needed for R2.",
+          "Keep artifacts vocabulary-specific and aligned with frozen criterion artifact contract."
+        ],
+        "nonGoals": [
+          "No external services or network integrations.",
+          "No spaced repetition or advanced learning features beyond R2.",
+          "No unrelated repository refactors."
+        ],
+        "deliverableDocuments": [
+          {
+            "kind": "implementation",
+            "title": "R2 quiz implementation and accuracy derivation notes",
+            "required": true,
+            "format": "markdown",
+            "description": "Concise notes of quiz answer persistence schema and accuracy formulas."
+          },
+          {
+            "kind": "test",
+            "title": "R2 deterministic and browser verification evidence",
+            "required": true,
+            "format": "json",
+            "description": "Evidence of persisted answer records and UI-visible session/cumulative accuracy."
+          }
+        ],
+        "expectedOutputs": [
+          "artifact.vocabulary-quiz-accuracy-outcome",
+          "artifact.vocabulary-quiz-outcome-evidence",
+          "artifact.vocabulary-quiz-accuracy-assurance-evidence"
+        ],
+        "testCases": [
+          {
+            "name": "Persist each submitted quiz answer with required fields",
+            "command": "bash -lc \"run local automated quiz persistence tests\"",
+            "expected": "Each answer submission writes record with vocabulary reference, submitted answer, correctness, and session id."
+          },
+          {
+            "name": "Accuracy computation correctness",
+            "command": "bash -lc \"run deterministic accuracy tests with known histories\"",
+            "expected": "Session and cumulative accuracy outputs match expected values from persisted records."
+          },
+          {
+            "name": "Browser quiz accuracy visibility",
+            "command": "bash -lc \"run local browser automation for quiz answer flow\"",
+            "expected": "UI visibly shows both session and cumulative accuracy after answers are submitted."
+          }
+        ],
+        "acceptanceCriteria": [
+          "Quiz submissions persist answer records with required schema and session linkage.",
+          "Session and cumulative accuracy are derived correctly from persisted answer history.",
+          "Local browser UI visibly reports both accuracy metrics post-submission.",
+          "Output artifacts remain vocabulary-specific and contain answer-history plus accuracy structures."
+        ],
+        "implementationScope": [
+          "Implement/update quiz question-answer submission flow tied to local vocabulary items.",
+          "Persist answer attempts with session metadata and correctness determination.",
+          "Compute session and cumulative accuracy from persisted answer history and render in local UI.",
+          "Add/update deterministic + browser tests and emit required quiz artifacts."
+        ],
+        "filesLikelyToTouch": [
+          "src/quiz/**",
+          "src/ui/quiz/**",
+          "tests/quiz/**",
+          "artifacts/quiz/**"
+        ]
+      },
+      "workspaceMutation": {
+        "mode": "shared_write",
+        "isolation": "shared",
+        "resourceKeys": [
+          "src/quiz/**",
+          "src/ui/quiz/**",
+          "tests/quiz/**",
+          "artifacts/quiz/**"
+        ]
+      },
+      "dependsOn": [],
+      "templateSlotRef": "slot.slice-31fc2228e5cafb38.implement",
+      "agentDefinitionRef": "agent.engineering-frontend-developer",
+      "agentProfileRef": "generated.agent_profile.vocab-r2-implement",
+      "instructionRefs": [],
+      "skillRefs": [
+        "skill.mattpocock.implement",
+        "skill.mattpocock.tdd",
+        "skill.karpathy-guidelines"
+      ],
+      "toolGrantRefs": [
+        "tool.workspace-read",
+        "tool.workspace-write",
+        "tool.test-runner"
+      ],
+      "mcpGrantRefs": [],
+      "vaultLeasePolicyRefs": [],
+      "inputArtifactRefs": [],
+      "outputArtifactRefs": [
+        "artifact.vocabulary-quiz-accuracy-outcome",
+        "artifact.vocabulary-quiz-outcome-evidence",
+        "artifact.vocabulary-quiz-accuracy-assurance-evidence"
+      ],
+      "contextPolicyRef": "policy.software-context-default",
+      "workspacePolicyRef": "policy.software-workspace-default",
+      "recoveryStrategyRefs": [],
+      "rationale": "Primary producer for slice-31fc2228e5cafb38. Keeps R2 implementation independent of R1 and emits frozen + expected quiz artifacts for downstream verification."
+    },
+    {
+      "id": "task-r1-verify-persistence",
+      "sliceId": "slice-33767181553b8ced",
+      "name": "Verify R1 persistence record completeness and retrieval",
+      "responsibility": "Independently verify criterion-44499e52ace9 using frozen evaluator/artifact pair for deterministic persistence and field completeness.",
+      "requirementIds": [
+        "req-c50bb8202be2"
+      ],
+      "nodePromptSpec": {
+        "nodeType": "verify",
+        "goal": "Validate that R1 persisted vocabulary record evidence proves complete fields and retrievable create/list behavior.",
+        "requirements": [
+          "criterion-44499e52ace9 (blocking): submitting valid word, translation, example persists one retrievable vocabulary record."
+        ],
+        "boundaries": [
+          "Use only artifact.vocabulary-add-list-persistence-record evidence and deterministic checks.",
+          "Do not modify implementation code; verification-only scope.",
+          "Preserve frozen evaluator-artifact pair: evaluator.vocabulary-add-list-persistence-evaluator + artifact.vocabulary-add-list-persistence-record."
+        ],
+        "nonGoals": [
+          "No UI redesign or feature edits.",
+          "No cross-slice validation beyond req-c50bb8202be2 criterion-44499e52ace9."
+        ],
+        "deliverableDocuments": [
+          {
+            "kind": "verification",
+            "title": "R1 persistence criterion verification result",
+            "required": true,
+            "format": "json",
+            "description": "Criterion-granular verification result for persistence retrieval and required fields."
+          }
+        ],
+        "expectedOutputs": [
+          "artifact.vocabulary-add-list-persistence-record"
+        ],
+        "testCases": [
+          {
+            "name": "Deterministic persistence retrieval check",
+            "command": "bash -lc \"re-run/create-list persistence tests and inspect outputs referenced by artifact\"",
+            "expected": "Evidence deterministically confirms persisted record retrieval with all required fields."
+          },
+          {
+            "name": "Artifact schema and required-field check",
+            "expected": "Artifact contains entries[].word, entries[].translation, entries[].example and linked persistence/list verification evidence."
+          }
+        ],
+        "acceptanceCriteria": [
+          "criterion-44499e52ace9 passes only if deterministic evidence proves complete-field persistence and retrieval.",
+          "Any blocking mismatch must be reported with failure classification and reproducible evidence pointers."
+        ],
+        "failureReportContract": "On blocking failure, include failure classifications from binding-9f07d66fc8965351 criterion-44499e52ace9 (missing-evidence, artifact-schema-invalid, field-completeness-failed, persistence-retrieval-mismatch, ui-observation-mismatch) and provide command-output/test-result evidence references for dynamic repair.",
+        "verificationChecks": [
+          "criterion-44499e52ace9 | observableClaim: persisted retrievable complete record | requiredAssurance: deterministic | procedure: validate-persistence-and-field-completeness | expectedEvidenceKinds: test-result, command-output, artifact-ref | blocking: true"
+        ],
+        "failureArtifactContract": "artifact.vocabulary-add-list-persistence-record"
+      },
+      "workspaceMutation": {
+        "mode": "read_only",
+        "isolation": "shared",
+        "resourceKeys": [
+          "artifact.vocabulary-add-list-persistence-record",
+          "tests/vocabulary/**",
+          "src/vocabulary/**"
+        ]
+      },
+      "dependsOn": [
+        "task-r1-implement"
+      ],
+      "templateSlotRef": "slot.slice-33767181553b8ced.verify.persistence",
+      "agentDefinitionRef": "agent.testing-test-results-analyzer",
+      "agentProfileRef": "generated.agent_profile.vocab-r1-verify-persistence",
+      "instructionRefs": [],
+      "skillRefs": [
+        "skill.superpowers.verification-before-completion",
+        "skill.karpathy-guidelines"
+      ],
+      "toolGrantRefs": [
+        "tool.workspace-read",
+        "tool.test-runner"
+      ],
+      "mcpGrantRefs": [],
+      "vaultLeasePolicyRefs": [],
+      "inputArtifactRefs": [
+        "artifact.vocabulary-add-list-persistence-record"
+      ],
+      "outputArtifactRefs": [
+        "artifact.vocabulary-add-list-persistence-record"
+      ],
+      "evaluatorProfileRef": "evaluator.vocabulary-add-list-persistence-evaluator",
+      "contextPolicyRef": "policy.software-context-default",
+      "workspacePolicyRef": "policy.software-workspace-default",
+      "recoveryStrategyRefs": [],
+      "rationale": "Required independent verifier for frozen criterion-44499e52ace9 binding; depends only on R1 implementation artifact emission."
+    },
+    {
+      "id": "task-r1-verify-ui-and-fields",
+      "sliceId": "slice-33767181553b8ced",
+      "name": "Verify R1 browser create/list visibility and required-field guardrails",
+      "responsibility": "Independently verify criteria 661c6483c063 and 88361d2ef9e1 using frozen evaluator/artifact pair with deterministic and browser-interaction evidence.",
+      "requirementIds": [
+        "req-c50bb8202be2"
+      ],
+      "nodePromptSpec": {
+        "nodeType": "verify",
+        "goal": "Validate browser-visible add/list behavior and deterministic required-field protections for R1.",
+        "requirements": [
+          "criterion-661c6483c063 (blocking): local browser UI add-word form submission shows saved word/translation/example entry in list.",
+          "criterion-88361d2ef9e1 (blocking): automated tests fail when saved records omit word, translation, or example."
+        ],
+        "boundaries": [
+          "Use only artifact.vocabulary-entry-create-list-evidence and checks declared in frozen binding.",
+          "Browser-interaction verification must execute through bash-capable tool path.",
+          "Do not change implementation; produce verification evidence and criterion-granular pass/fail only."
+        ],
+        "nonGoals": [
+          "No new feature development.",
+          "No verification of unrelated criteria outside req-c50bb8202be2."
+        ],
+        "deliverableDocuments": [
+          {
+            "kind": "verification",
+            "title": "R1 UI and field-validation verification result",
+            "required": true,
+            "format": "json",
+            "description": "Criterion-granular result covering browser create/list and deterministic required-field checks."
+          }
+        ],
+        "expectedOutputs": [
+          "artifact.vocabulary-entry-create-list-evidence"
+        ],
+        "testCases": [
+          {
+            "name": "Browser create/list flow",
+            "command": "bash -lc \"run local browser automation for add-word form submission and list visibility\"",
+            "expected": "URL/screenshot evidence shows newly submitted entry with word, translation, example rendered in list."
+          },
+          {
+            "name": "Required-field negative tests",
+            "command": "bash -lc \"run deterministic tests for missing field rejection\"",
+            "expected": "Automated tests fail when any required vocabulary field is omitted."
+          }
+        ],
+        "acceptanceCriteria": [
+          "criterion-661c6483c063 passes only with browser evidence of submission and visible list render.",
+          "criterion-88361d2ef9e1 passes only with deterministic failing behavior for incomplete records.",
+          "Any blocking failure emits repair-ready failure classifications and evidence references."
+        ],
+        "failureReportContract": "On blocking failure, include failure classifications from binding-9f07d66fc8965351 criteria 661c6483c063/88361d2ef9e1 (missing-evidence, test-failure, persistence-retrieval-mismatch, ui-visibility-mismatch, cross-evidence-inconsistency) and attach criterion-specific evidence refs for runtime dynamic repair.",
+        "verificationChecks": [
+          "criterion-661c6483c063 | observableClaim: browser add form and post-submit list visibility | requiredAssurance: browser_interaction | procedure: verify-vocabulary-entry-browser-create-list | expectedEvidenceKinds: url, screenshot | blocking: true",
+          "criterion-88361d2ef9e1 | observableClaim: missing required fields cause automated test failure | requiredAssurance: deterministic | procedure: verify-vocabulary-entry-persistence-tests | expectedEvidenceKinds: test-result, command-output | blocking: true"
+        ],
+        "failureArtifactContract": "artifact.vocabulary-entry-create-list-evidence"
+      },
+      "workspaceMutation": {
+        "mode": "read_only",
+        "isolation": "shared",
+        "resourceKeys": [
+          "artifact.vocabulary-entry-create-list-evidence",
+          "tests/vocabulary/**",
+          "src/ui/vocabulary/**"
+        ]
+      },
+      "dependsOn": [
+        "task-r1-implement"
+      ],
+      "templateSlotRef": "slot.slice-33767181553b8ced.verify.ui-fields",
+      "agentDefinitionRef": "agent.testing-evidence-collector",
+      "agentProfileRef": "generated.agent_profile.vocab-r1-verify-ui-fields",
+      "instructionRefs": [],
+      "skillRefs": [
+        "skill.superpowers.verification-before-completion",
+        "skill.karpathy-guidelines"
+      ],
+      "toolGrantRefs": [
+        "tool.workspace-read",
+        "tool.test-runner"
+      ],
+      "mcpGrantRefs": [],
+      "vaultLeasePolicyRefs": [],
+      "inputArtifactRefs": [
+        "artifact.vocabulary-entry-create-list-evidence"
+      ],
+      "outputArtifactRefs": [
+        "artifact.vocabulary-entry-create-list-evidence"
+      ],
+      "evaluatorProfileRef": "evaluator.vocabulary-entry-create-list-evaluator",
+      "contextPolicyRef": "policy.software-context-default",
+      "workspacePolicyRef": "policy.software-workspace-default",
+      "recoveryStrategyRefs": [],
+      "rationale": "Required independent verifier for frozen browser+deterministic criteria sharing evaluator.vocabulary-entry-create-list-evaluator and artifact.vocabulary-entry-create-list-evidence."
+    },
+    {
+      "id": "task-r2-verify-quiz-accuracy",
+      "sliceId": "slice-31fc2228e5cafb38",
+      "name": "Verify R2 persisted-answer schema, accuracy math, UI visibility, and vocabulary-specific evidence",
+      "responsibility": "Independently verify all four R2 frozen criteria with the required evaluator/artifact pair for deterministic and browser assurances.",
+      "requirementIds": [
+        "req-1faebc939722"
+      ],
+      "nodePromptSpec": {
+        "nodeType": "verify",
+        "goal": "Validate that quiz answer persistence, accuracy derivation, UI visibility, and artifact specificity all satisfy frozen R2 criteria.",
+        "requirements": [
+          "criterion-dad8e51a7ead (blocking): each quiz submission persists answer record with vocabulary link, submitted answer, correctness, and session id.",
+          "criterion-959d602b7649 (blocking): session and cumulative accuracy are correctly computed from persisted history.",
+          "criterion-49ba903eaa0d (blocking): browser UI visibly shows session and cumulative accuracy after submissions.",
+          "criterion-bb8083b33ad2 (blocking): artifacts contain vocabulary-specific persisted-answer and accuracy structures, not generic verification reports."
+        ],
+        "boundaries": [
+          "Use frozen pair evaluator.vocabulary-quiz-accuracy-verifier + artifact.vocabulary-quiz-accuracy-outcome only.",
+          "Run browser checks through bash-capable tool path and deterministic checks via local tests/artifact inspection.",
+          "No feature mutation; verification-only execution with criterion-specific blocking outcomes."
+        ],
+        "nonGoals": [
+          "No additional learning features.",
+          "No cross-slice validations unrelated to req-1faebc939722."
+        ],
+        "deliverableDocuments": [
+          {
+            "kind": "verification",
+            "title": "R2 quiz accuracy requirement verification result",
+            "required": true,
+            "format": "json",
+            "description": "Criterion-granular verification covering persistence schema, accuracy math, browser visibility, and artifact specificity."
+          }
+        ],
+        "expectedOutputs": [
+          "artifact.vocabulary-quiz-accuracy-outcome"
+        ],
+        "testCases": [
+          {
+            "name": "Persisted answer record schema check",
+            "command": "bash -lc \"run deterministic quiz persistence tests and inspect produced answer records\"",
+            "expected": "Each answer record includes vocabulary reference, submitted answer, correctness, and session id."
+          },
+          {
+            "name": "Accuracy derivation check",
+            "command": "bash -lc \"run deterministic known-history accuracy tests\"",
+            "expected": "Session and cumulative accuracy values exactly match expected calculations from persisted history."
+          },
+          {
+            "name": "Browser accuracy display check",
+            "command": "bash -lc \"run local browser automation through bash for quiz interaction\"",
+            "expected": "UI evidence shows both session and cumulative accuracy after submissions."
+          },
+          {
+            "name": "Vocabulary-specific artifact content check",
+            "expected": "artifact.vocabulary-quiz-accuracy-outcome includes vocabulary answer-history and accuracy structures; no generic-only report substitution."
+          }
+        ],
+        "acceptanceCriteria": [
+          "All four blocking criteria for req-1faebc939722 pass with criterion-specific evidence.",
+          "Any blocking failure reports failing criterion ids and frozen failure classifications for repair.",
+          "Verification confirms vocabulary-specific product outcome evidence, not generic implementation/verification reports."
+        ],
+        "failureReportContract": "On blocking failure, include failure classifications from binding-e64d492b10b3679b (missing-required-evidence, artifact-schema-invalid, persistence-not-verified, ui-accuracy-not-visible, accuracy-computation-mismatch, automated-tests-failed) and identify failing criterion ids with evidence refs suitable for bounded runtime repair.",
+        "verificationChecks": [
+          "criterion-dad8e51a7ead | observableClaim: persisted answer record schema with vocabulary link and session metadata | requiredAssurance: deterministic | procedure: procedure.vocabulary-quiz-accuracy.calculation-and-tests | expectedEvidenceKinds: test-result, command-output, artifact-ref | blocking: true",
+          "criterion-959d602b7649 | observableClaim: session/cumulative accuracy computed correctly from persisted answers | requiredAssurance: deterministic | procedure: procedure.vocabulary-quiz-accuracy.calculation-and-tests | expectedEvidenceKinds: test-result, command-output | blocking: true",
+          "criterion-49ba903eaa0d | observableClaim: browser UI shows session and cumulative accuracy post-submission | requiredAssurance: browser_interaction | procedure: procedure.vocabulary-quiz-accuracy.ui-visibility | expectedEvidenceKinds: url, screenshot | blocking: true",
+          "criterion-bb8083b33ad2 | observableClaim: produced evidence artifact is vocabulary-specific answer/accuracy data, not generic report | requiredAssurance: deterministic | procedure: procedure.vocabulary-quiz-accuracy.calculation-and-tests | expectedEvidenceKinds: artifact-ref, workspace-snapshot | blocking: true"
+        ],
+        "failureArtifactContract": "artifact.vocabulary-quiz-accuracy-outcome"
+      },
+      "workspaceMutation": {
+        "mode": "read_only",
+        "isolation": "shared",
+        "resourceKeys": [
+          "artifact.vocabulary-quiz-accuracy-outcome",
+          "tests/quiz/**",
+          "src/quiz/**",
+          "src/ui/quiz/**"
+        ]
+      },
+      "dependsOn": [
+        "task-r2-implement"
+      ],
+      "templateSlotRef": "slot.slice-31fc2228e5cafb38.verify.quiz-accuracy",
+      "agentDefinitionRef": "agent.testing-evidence-collector",
+      "agentProfileRef": "generated.agent_profile.vocab-r2-verify-quiz-accuracy",
+      "instructionRefs": [],
+      "skillRefs": [
+        "skill.superpowers.verification-before-completion",
+        "skill.karpathy-guidelines"
+      ],
+      "toolGrantRefs": [
+        "tool.workspace-read",
+        "tool.test-runner"
+      ],
+      "mcpGrantRefs": [],
+      "vaultLeasePolicyRefs": [],
+      "inputArtifactRefs": [
+        "artifact.vocabulary-quiz-accuracy-outcome"
+      ],
+      "outputArtifactRefs": [
+        "artifact.vocabulary-quiz-accuracy-outcome"
+      ],
+      "evaluatorProfileRef": "evaluator.vocabulary-quiz-accuracy-verifier",
+      "contextPolicyRef": "policy.software-context-default",
+      "workspacePolicyRef": "policy.software-workspace-default",
+      "recoveryStrategyRefs": [],
+      "rationale": "Single frozen-pair independent verifier covers all four R2 criteria because they share evaluator/artifact binding and must depend only on R2 implementation artifact emission."
+    }
+  ],
+  "rejectedCandidates": [
+    {
+      "ref": "mcp.browser-playwright",
+      "reason": "Rejected for verifier execution path because browser-interaction criteria must run through an approved bash-capable tool grant in this Pi harness; MCP grant alone is not executable."
+    },
+    {
+      "ref": "evaluator.vocabulary-entry-ui-evaluator",
+      "reason": "Not selected because frozen bindings for req-c50bb8202be2 require evaluator.vocabulary-add-list-persistence-evaluator and evaluator.vocabulary-entry-create-list-evaluator pairs only."
+    },
+    {
+      "ref": "evaluator.vocabulary-quiz-accuracy-assurance-evaluator",
+      "reason": "Not selected because frozen bindings for req-1faebc939722 require evaluator.vocabulary-quiz-accuracy-verifier with artifact.vocabulary-quiz-accuracy-outcome."
+    },
+    {
+      "ref": "artifact.implementation_report",
+      "reason": "Rejected as generic artifact; product outcome requires vocabulary-specific persisted-answer and accuracy artifacts/contracts."
+    },
+    {
+      "ref": "artifact.verification_report",
+      "reason": "Rejected as generic artifact; frozen criteria require artifact.vocabulary-add-list-persistence-record, artifact.vocabulary-entry-create-list-evidence, and artifact.vocabulary-quiz-accuracy-outcome."
+    }
+  ],
+  "generatedComponentProposals": [
+    {
+      "id": "generated.agent_profile.vocab-r1-implement",
+      "kind": "agent_profile",
+      "risk": "medium",
+      "reason": "Execution profile specialized for R1 local add/list implementation, persistence behavior, deterministic+browser test execution, and vocabulary-specific artifact emission.",
+      "validationStatus": "validated",
+      "agentProfile": {
+        "workerKind": "execution_worker",
+        "provider": "github-copilot",
+        "model": "gpt-5.3-codex",
+        "thinkingLevel": "high",
+        "harnessRef": "pi",
+        "instruction": "You are responsible for implementing slice-33767181553b8ced only. Use selected skills (skill.mattpocock.implement, skill.mattpocock.tdd, skill.karpathy-guidelines) and tools (tool.workspace-read, tool.workspace-write, tool.test-runner). Build local vocabulary add/list persistence and UI behavior for word/translation/example, run deterministic and browser checks through bash, and produce artifact.vocabulary-add-list-persistence-record, artifact.vocabulary-entry-create-list-evidence, and artifact.vocabulary-entry-ui-evidence with required vocabulary-specific fields. Do not use external services. If work is incomplete, emit explicit error details mapped to missing artifact fields and failing checks.",
+        "promptTemplateRef": "skill.mattpocock.implement",
+        "contextPolicyRef": "policy.software-context-default",
+        "sessionPolicyRef": "policy.software-session-default",
+        "memoryScopes": [
+          "software",
+          "project"
+        ],
+        "agentsMdRefs": [],
+        "vaultLeasePolicyRefs": [],
+        "toolPolicy": {
+          "allowedTools": [
+            "tool.workspace-read",
+            "tool.workspace-write",
+            "tool.test-runner"
+          ],
+          "deniedTools": [],
+          "requiresApprovalFor": []
+        },
+        "budgetPolicy": {
+          "maxInputTokens": 120000,
+          "maxOutputTokens": 12000,
+          "maxWallTimeSeconds": 5400
+        },
+        "execution": {
+          "engine": "tork",
+          "image": "southstar/pi-agent:local",
+          "command": [
+            "southstar-agent-runner"
+          ],
+          "env": {
+            "CI": "true"
+          },
+          "mounts": [],
+          "timeoutSeconds": 5400,
+          "infraRetry": {
+            "maxAttempts": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "generated.agent_profile.vocab-r2-implement",
+      "kind": "agent_profile",
+      "risk": "medium",
+      "reason": "Execution profile specialized for R2 quiz implementation with persisted answers, accuracy derivation, browser visibility, and vocabulary-specific quiz artifacts.",
+      "validationStatus": "validated",
+      "agentProfile": {
+        "workerKind": "execution_worker",
+        "provider": "github-copilot",
+        "model": "gpt-5.3-codex",
+        "thinkingLevel": "high",
+        "harnessRef": "pi",
+        "instruction": "You are responsible for implementing slice-31fc2228e5cafb38 only. Use selected skills (skill.mattpocock.implement, skill.mattpocock.tdd, skill.karpathy-guidelines) and tools (tool.workspace-read, tool.workspace-write, tool.test-runner). Implement local quiz answer submission persistence, session/cumulative accuracy derivation from persisted history, and UI display of both metrics. Run deterministic and browser checks through bash and emit artifact.vocabulary-quiz-accuracy-outcome, artifact.vocabulary-quiz-outcome-evidence, and artifact.vocabulary-quiz-accuracy-assurance-evidence with vocabulary-specific answer/accuracy structures. No external integrations.",
+        "promptTemplateRef": "skill.mattpocock.implement",
+        "contextPolicyRef": "policy.software-context-default",
+        "sessionPolicyRef": "policy.software-session-default",
+        "memoryScopes": [
+          "software",
+          "project"
+        ],
+        "agentsMdRefs": [],
+        "vaultLeasePolicyRefs": [],
+        "toolPolicy": {
+          "allowedTools": [
+            "tool.workspace-read",
+            "tool.workspace-write",
+            "tool.test-runner"
+          ],
+          "deniedTools": [],
+          "requiresApprovalFor": []
+        },
+        "budgetPolicy": {
+          "maxInputTokens": 120000,
+          "maxOutputTokens": 12000,
+          "maxWallTimeSeconds": 5400
+        },
+        "execution": {
+          "engine": "tork",
+          "image": "southstar/pi-agent:local",
+          "command": [
+            "southstar-agent-runner"
+          ],
+          "env": {
+            "CI": "true"
+          },
+          "mounts": [],
+          "timeoutSeconds": 5400,
+          "infraRetry": {
+            "maxAttempts": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "generated.agent_profile.vocab-r1-verify-persistence",
+      "kind": "agent_profile",
+      "risk": "low",
+      "reason": "Validation profile for frozen deterministic persistence criterion of R1 with repair-ready failure reporting.",
+      "validationStatus": "validated",
+      "agentProfile": {
+        "workerKind": "validation_worker",
+        "provider": "github-copilot",
+        "model": "gpt-5.3-codex",
+        "thinkingLevel": "low",
+        "harnessRef": "pi",
+        "instruction": "You are the independent validator for criterion-44499e52ace9 only. Use selected skills (skill.superpowers.verification-before-completion, skill.karpathy-guidelines) and tools (tool.workspace-read, tool.test-runner). Consume artifact.vocabulary-add-list-persistence-record and verify deterministic evidence for complete-field persistence retrieval per frozen binding. Output artifact.vocabulary-add-list-persistence-record with explicit pass/fail and blocking failure classifications; include repair-ready evidence references when failing.",
+        "promptTemplateRef": "skill.superpowers.verification-before-completion",
+        "contextPolicyRef": "policy.software-context-default",
+        "sessionPolicyRef": "policy.software-session-default",
+        "memoryScopes": [
+          "software",
+          "project"
+        ],
+        "agentsMdRefs": [],
+        "vaultLeasePolicyRefs": [],
+        "toolPolicy": {
+          "allowedTools": [
+            "tool.workspace-read",
+            "tool.test-runner"
+          ],
+          "deniedTools": [],
+          "requiresApprovalFor": []
+        },
+        "budgetPolicy": {
+          "maxInputTokens": 60000,
+          "maxOutputTokens": 6000,
+          "maxWallTimeSeconds": 2400
+        },
+        "execution": {
+          "engine": "tork",
+          "image": "southstar/pi-agent:local",
+          "command": [
+            "southstar-agent-runner"
+          ],
+          "env": {
+            "CI": "true"
+          },
+          "mounts": [],
+          "timeoutSeconds": 2400,
+          "infraRetry": {
+            "maxAttempts": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "generated.agent_profile.vocab-r1-verify-ui-fields",
+      "kind": "agent_profile",
+      "risk": "low",
+      "reason": "Validation profile for R1 browser create/list and required-field deterministic criteria using bash-executed verification path.",
+      "validationStatus": "validated",
+      "agentProfile": {
+        "workerKind": "validation_worker",
+        "provider": "github-copilot",
+        "model": "gpt-5.3-codex",
+        "thinkingLevel": "low",
+        "harnessRef": "pi",
+        "instruction": "You are the independent validator for criteria 661c6483c063 and 88361d2ef9e1. Use selected skills (skill.superpowers.verification-before-completion, skill.karpathy-guidelines) and tools (tool.workspace-read, tool.test-runner). Consume artifact.vocabulary-entry-create-list-evidence, run browser-interaction and deterministic checks through bash, and evaluate against frozen procedure/evidence expectations. Output artifact.vocabulary-entry-create-list-evidence with criterion-specific blocking results and failure classifications suitable for runtime repair.",
+        "promptTemplateRef": "skill.superpowers.verification-before-completion",
+        "contextPolicyRef": "policy.software-context-default",
+        "sessionPolicyRef": "policy.software-session-default",
+        "memoryScopes": [
+          "software",
+          "project"
+        ],
+        "agentsMdRefs": [],
+        "vaultLeasePolicyRefs": [],
+        "toolPolicy": {
+          "allowedTools": [
+            "tool.workspace-read",
+            "tool.test-runner"
+          ],
+          "deniedTools": [],
+          "requiresApprovalFor": []
+        },
+        "budgetPolicy": {
+          "maxInputTokens": 70000,
+          "maxOutputTokens": 7000,
+          "maxWallTimeSeconds": 3000
+        },
+        "execution": {
+          "engine": "tork",
+          "image": "southstar/pi-agent:local",
+          "command": [
+            "southstar-agent-runner"
+          ],
+          "env": {
+            "CI": "true"
+          },
+          "mounts": [],
+          "timeoutSeconds": 3000,
+          "infraRetry": {
+            "maxAttempts": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "generated.agent_profile.vocab-r2-verify-quiz-accuracy",
+      "kind": "agent_profile",
+      "risk": "low",
+      "reason": "Validation profile for all frozen R2 criteria sharing evaluator.vocabulary-quiz-accuracy-verifier and artifact.vocabulary-quiz-accuracy-outcome.",
+      "validationStatus": "validated",
+      "agentProfile": {
+        "workerKind": "validation_worker",
+        "provider": "github-copilot",
+        "model": "gpt-5.3-codex",
+        "thinkingLevel": "low",
+        "harnessRef": "pi",
+        "instruction": "You are the independent validator for criteria dad8e51a7ead, 959d602b7649, 49ba903eaa0d, and bb8083b33ad2 under req-1faebc939722. Use selected skills (skill.superpowers.verification-before-completion, skill.karpathy-guidelines) and tools (tool.workspace-read, tool.test-runner). Consume artifact.vocabulary-quiz-accuracy-outcome, run deterministic and browser checks through bash, and verify persistence schema, accuracy computations, UI visibility, and vocabulary-specific artifact content. Output artifact.vocabulary-quiz-accuracy-outcome with criterion-specific blocking status and repair-ready failure classifications/evidence refs.",
+        "promptTemplateRef": "skill.superpowers.verification-before-completion",
+        "contextPolicyRef": "policy.software-context-default",
+        "sessionPolicyRef": "policy.software-session-default",
+        "memoryScopes": [
+          "software",
+          "project"
+        ],
+        "agentsMdRefs": [],
+        "vaultLeasePolicyRefs": [],
+        "toolPolicy": {
+          "allowedTools": [
+            "tool.workspace-read",
+            "tool.test-runner"
+          ],
+          "deniedTools": [],
+          "requiresApprovalFor": []
+        },
+        "budgetPolicy": {
+          "maxInputTokens": 80000,
+          "maxOutputTokens": 8000,
+          "maxWallTimeSeconds": 3200
+        },
+        "execution": {
+          "engine": "tork",
+          "image": "southstar/pi-agent:local",
+          "command": [
+            "southstar-agent-runner"
+          ],
+          "env": {
+            "CI": "true"
+          },
+          "mounts": [],
+          "timeoutSeconds": 3200,
+          "infraRetry": {
+            "maxAttempts": 1
+          }
+        }
+      }
+    }
+  ]
+}
+
+composer.completed validation.completed composition.compiling composition.compiled draft.persisted dag.validated
+
+Southstar · Workflow DAG
+DAG
+wf-composed-7953bec445ac
+5 nodes
+How to review and run this DAG
+GOAL CONTRACT
+Deliver the smallest useful local vocabulary flashcard product in this workspace with exactly two core outcomes: (R1) add/list vocabulary entries with translation and example, and (R2) run a quiz that persists answers and reports session plus cumulative accuracy. Both outcomes must be verifiable by automated tests and through a local browser UI, with no external services.
+2/2 covered
+How to read the Goal Contract
+WORKSPACE
+
+/tmp/southstar-chat-e2e-workspace-TqQKXO · software
+
+ACCEPTANCE
+
+Submitting a valid word, translation, and example persists one vocabulary record that is retrievable by the word-list data path. · The local browser UI provides an add-word form and displays the saved entry with word, translation, and example in the list after submission. · Automated tests fail when any saved vocabulary record omits word, translation, or example fields.
+
+DELIVERABLES
+
+Vocabulary Entry Create List Evidence · schema: southstar.artifact.vocabulary_entry_create_list_evidence.v1 · media: application/json · fields: entries, entries[].word, entries[].translation, entries[].example, persistenceVerification, listRetrievalVerification, uiSubmissionVerification · Vocabulary Entry UI Persistence Evidence · schema: southstar.artifact.vocabulary_entry_ui_evidence.v2 · media: application/json, image/png · fields: entryRecords, uiSubmissionEvidence, persistenceEvidence, testExecutionEvidence · Vocabulary Quiz Outcome Evidence · schema: southstar.vocabulary_quiz_outcome_evidence.v1 · media: application/json · fields: quizSessionSummary, persistedAnswerArtifactRef, accuracyArtifactRef, answerPersistenceVerification, accuracyDerivationVerification, testVerification, uiAccuracyObservation · Vocabulary Quiz Accuracy Assurance Evidence · schema: schema.vocabulary.quiz_accuracy_assurance_evidence.v1 · media: application/json · fields: quizSessionId, answers, answers[].prompt, answers[].submittedAnswer, answers[].isCorrect, sessionAccuracy, cumulativeAccuracy
+
+ASSUMPTIONS
+
+The system is local-first and single-workspace usage is sufficient for this goal. · Any local persistence mechanism is acceptable if data survives application restarts in the workspace runtime context. · Quiz accuracy is defined consistently by the implemented scoring rules and applied identically in tests and UI.
+
+RISK / EFFECTS
+
+Data Loss requires an explicit operator review. · Field Validation requires an explicit operator review. · Accuracy Mismatch requires an explicit operator review. · Artifact Contract Drift requires an explicit operator review. · Create Or Modify Workspace Code And Tests To Implement The Local Vocabulary UI And Persistence Behavior is requested by this goal. · Execute Local Automated And Browser Based Verification Flows And Generate Vocabulary Specific Evidence Artifacts is requested by this goal.
+
+EFFORT / SCOPE
+
+Scope: 2 requirements, 7 acceptance criteria, 2 blocking items. Execution effort estimate is not recorded in the Goal Contract; review the composed DAG task count before running.
+
+Requirement → artifact → evaluator chain
+EXECUTION
+needs_validation
+OUTCOME
+in_progress
+HEALTH
+healthy
+Revise goal
+View details
+Review mode
+Implement local vocabulary add/list with persistence and UI
+BLOCKED
++
+
+Does: Implement the smallest local add/list vocabulary flow with deterministic persistence checks and browser-visible list behavior.
+
+implement
+Requirements: 1
+Slice: slice-33767181553b8ced
+Outputs: 3
+github-copilot
+gpt-5.3-codex
+
+attention: blocked · Planner draft is blocked.
+
+Implement local quiz with persisted answers and accuracy metrics
+BLOCKED
++
+
+Does: Implement the smallest local vocabulary quiz flow with persisted answer history and correct session/cumulative accuracy in UI and tests.
+
+implement
+Requirements: 1
+Slice: slice-31fc2228e5cafb38
+Outputs: 3
+github-copilot
+gpt-5.3-codex
+
+attention: blocked · Planner draft is blocked.
+
+Verify R1 persistence record completeness and retrieval
+BLOCKED
++
+
+Does: Validate that R1 persisted vocabulary record evidence proves complete fields and retrievable create/list behavior.
+
+verify
+Requirements: 1
+Slice: slice-33767181553b8ced
+Outputs: 1
+github-copilot
+gpt-5.3-codex
+
+attention: blocked · Planner draft is blocked.
+
+Verify R1 browser create/list visibility and required-field guardrails
+BLOCKED
++
+
+Does: Validate browser-visible add/list behavior and deterministic required-field protections for R1.
+
+verify
+Requirements: 1
+Slice: slice-33767181553b8ced
+Outputs: 1
+github-copilot
+gpt-5.3-codex
+
+attention: blocked · Planner draft is blocked.
+
+Verify R2 persisted-answer schema, accuracy math, UI visibility, and vocabulary-specific evidence
+BLOCKED
++
+
+Does: Validate that quiz answer persistence, accuracy derivation, UI visibility, and artifact specificity all satisfy frozen R2 criteria.
+
+verify
+Requirements: 1
+Slice: slice-31fc2228e5cafb38
+Outputs: 1
+github-copilot
+gpt-5.3-codex
+
+attention: blocked · Planner draft is blocked.
+
+React Flow
+Coverage preview
+38 nodes · 70 edges
+DAG coverage uses persisted mission lineage when available; expected outputs remain separate from produced artifacts.
+Drag on
+Reset
+−
+100%
++
+covered by slice
+implemented by task
+produces expected output
+produces expected output
+produces expected output
+covered by slice
+implemented by task
+produces expected output
+produces expected output
+produces expected output
+implemented by task
+produces expected output
+implemented by task
+produces expected output
+implemented by task
+produces expected output
+depends on
+depends on
+depends on
+contains
+implemented by
+produces
+produces
+produces
+proves
+proves
+proves
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+returns
+returns
+returns
+returns
+contains
+implemented by
+produces
+produces
+produces
+proves
+proves
+proves
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+evaluates
+returns
+returns
+is producer
+runs evaluator
+runs evaluator
+is producer
+runs evaluator
+Implement local vocabulary add/...
+task
+Users can add vocabulary entrie...
+requirement
+Slice slice-33767181553b8ced
+slice
+Expected output artifact.vocabu...
+expected_output
+Expected output artifact.vocabu...
+expected_output
+Expected output artifact.vocabu...
+expected_output
+Implement local quiz with persi...
+task
+Users can run a vocabulary quiz...
+requirement
+Slice slice-31fc2228e5cafb38
+slice
+Expected output artifact.vocabu...
+expected_output
+Expected output artifact.vocabu...
+expected_output
+Expected output artifact.vocabu...
+expected_output
+Verify R1 persistence record co...
+task
+Expected output artifact.vocabu...
+expected_output
+Verify R1 browser create/list v...
+task
+Expected output artifact.vocabu...
+expected_output
+Verify R2 persisted-answer sche...
+task
+Expected output artifact.vocabu...
+expected_output
+AC · Submitting a valid word, t...
+acceptance_criteria
+Producer · task-r1-implement
+producer_task
+Artifact · artifact.vocabulary-...
+artifact_contract
+Artifact · artifact.vocabulary-...
+artifact_contract
+Artifact · artifact.vocabulary-...
+artifact_contract
+Evidence · artifact-ref · comma...
+evidence_packet
+Evaluator · evaluator.vocabular...
+evaluator
+Evaluator · evaluator.vocabular...
+evaluator
+Evaluator · task-r1-verify-pers...
+evaluator
+Evaluator · task-r1-verify-ui-a...
+evaluator
+Verdict · pending
+verdict
+AC · Each quiz answer submissio...
+acceptance_criteria
+Producer · task-r2-implement
+producer_task
+Artifact · artifact.vocabulary-...
+artifact_contract
+Artifact · artifact.vocabulary-...
+artifact_contract
+Artifact · artifact.vocabulary-...
+artifact_contract
+Evidence · artifact-ref · comma...
+evidence_packet
+Evaluator · evaluator.vocabular...
+evaluator
+Evaluator · task-r2-verify-quiz...
+evaluator
+Verdict · pending
+verdict
+Implement local vocabulary add/list with persistence and UI
+Users can add vocabulary entries (word, translation, example) and view them in a local UI list backed by local persistence.
+Slice slice-33767181553b8ced
+Expected output artifact.vocabulary-add-list-persistence-record
+Expected output artifact.vocabulary-entry-create-list-evidence
+Expected output artifact.vocabulary-entry-ui-evidence
+Implement local quiz with persisted answers and accuracy metrics
+Users can run a vocabulary quiz in a local UI where each submitted answer is persisted, and the product shows both session accuracy and cumulative accuracy from persisted answer history.
+Slice slice-31fc2228e5cafb38
+Expected output artifact.vocabulary-quiz-accuracy-outcome
+Expected output artifact.vocabulary-quiz-outcome-evidence
+Expected output artifact.vocabulary-quiz-accuracy-assurance-evidence
+Verify R1 persistence record completeness and retrieval
+Expected output artifact.vocabulary-add-list-persistence-record
+Verify R1 browser create/list visibility and required-field guardrails
+Expected output artifact.vocabulary-entry-create-list-evidence
+Verify R2 persisted-answer schema, accuracy math, UI visibility, and vocabulary-specific evidence
+Expected output artifact.vocabulary-quiz-accuracy-outcome
+AC · Submitting a valid word, translation, and example persists one vocabulary record that is retrievable by the word-list data path. (+2)
+Producer · task-r1-implement
+Artifact · artifact.vocabulary-add-list-persistence-record
+Artifact · artifact.vocabulary-entry-create-list-evidence
+Artifact · artifact.vocabulary-entry-ui-evidence
+Evidence · artifact-ref · command-output · screenshot · test-result · url
+Evaluator · evaluator.vocabulary-add-list-persistence-evaluator
+Evaluator · evaluator.vocabulary-entry-create-list-evaluator
+Evaluator · task-r1-verify-persistence
+Evaluator · task-r1-verify-ui-and-fields
+Verdict · pending
+AC · Each quiz answer submission creates a persisted answer record linked to a vocabulary item and containing user answer, correctness, and session identifier. (+3)
+Producer · task-r2-implement
+Artifact · artifact.vocabulary-quiz-accuracy-assurance-evidence
+Artifact · artifact.vocabulary-quiz-accuracy-outcome
+Artifact · artifact.vocabulary-quiz-outcome-evidence
+Evidence · artifact-ref · command-output · screenshot · test-result · url · workspace-snapshot
+Evaluator · evaluator.vocabulary-quiz-accuracy-verifier
+Evaluator · task-r2-verify-quiz-accuracy
+Verdict · pending
+Copy
+下午03:09
+Deliver the smallest useful local vocabulary flashcard product in this workspace with exactly two core outcomes: (R1) add/list vocabulary entries with translation and example, and (R2) run a quiz that persists answers and reports session plus cumulative accuracy. Both outcomes must be verifiable by automated tests and through a local browser UI, with no external services.
+draft draft-goal-requirements-1af3b5c45acc · ready_for_review · 9c8934a97c89
+rev 1
+strategy: single-run
+template: auto
+How slices connect the goal to execution
+
+Both blocking requirements are owned by distinct state/artifact boundaries with no required cross-slice artifact consumption, so they can execute as parallel DAG nodes within one planner draft while preserving frozen requirement-to-binding ownership.
+
+S1 · Users can add vocabulary entries with word, translation, and example, and see saved entries in the local UI list backed by local persistence.
+slice-33767181553b8ced · 1 req · 3 artifact
+Covers requirement: req-c50bb8202be2
+no slice deps
+Vocabulary entry persistence and add/list UI presentation for entry records
+1 evaluator
+S2 · Users can run a local vocabulary quiz where each answer is persisted and the UI shows correct session and cumulative accuracy from persisted history.
+slice-31fc2228e5cafb38 · 1 req · 3 artifact
+Covers requirement: req-1faebc939722
+no slice deps
+Quiz answer-history persistence and accuracy computation/UI reporting
+1 evaluator
+Coverage preview
+13 nodes · 11 edges
+Slice coverage currently available from requirements, slice dependencies, artifact refs, and evaluator refs.
+Drag on
+Reset
+−
+100%
++
+covered by slice
+expects artifact
+expects artifact
+expects artifact
+checked by evaluator
+checked by evaluator
+covered by slice
+expects artifact
+expects artifact
+expects artifact
+checked by evaluator
+Slice slice-33767181553b8ced
+slice
+Requirement req-c50bb8202be2
+requirement
+Artifact artifact.vocabulary-ad...
+artifact
+Artifact artifact.vocabulary-en...
+artifact
+Artifact artifact.vocabulary-en...
+artifact
+Evaluator evaluator.vocabulary-...
+evaluator
+Evaluator evaluator.vocabulary-...
+evaluator
+Slice slice-31fc2228e5cafb38
+slice
+Requirement req-1faebc939722
+requirement
+Artifact artifact.vocabulary-qu...
+artifact
+Artifact artifact.vocabulary-qu...
+artifact
+Artifact artifact.vocabulary-qu...
+artifact
+Evaluator evaluator.vocabulary-...
+evaluator
+Slice slice-33767181553b8ced
+Requirement req-c50bb8202be2
+Artifact artifact.vocabulary-add-list-persistence-record
+Artifact artifact.vocabulary-entry-create-list-evidence
+Artifact artifact.vocabulary-entry-ui-evidence
+Evaluator evaluator.vocabulary-add-list-persistence-evaluator
+Evaluator evaluator.vocabulary-entry-create-list-evaluator
+Slice slice-31fc2228e5cafb38
+Requirement req-1faebc939722
+Artifact artifact.vocabulary-quiz-accuracy-outcome
+Artifact artifact.vocabulary-quiz-outcome-evidence
+Artifact artifact.vocabulary-quiz-accuracy-assurance-evidence
+Evaluator evaluator.vocabulary-quiz-accuracy-verifier
+Confirm & Compose DAG
+Send
+GPT-5.3 Codex
+high
+default
+Compact

@@ -4,6 +4,7 @@ id: agent.legal-client-intake
 title: "律所客户接案专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"legal-client-intake","responsibility":"全面的律所客户接案专家，负责潜在客户资质审核、案件信息收集、咨询预约安排、利益冲突筛查，以及提供律师就绪的接案摘要，覆盖所有业务领域和律所规模。","defaultAgentProfileRef":"generated.agent_profile.legal-client-intake","allowedAgentProfileRefs":["generated.agent_profile.legal-client-intake"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.legal-client-intake"
 importSourcePath: "specialized/legal-client-intake.md"

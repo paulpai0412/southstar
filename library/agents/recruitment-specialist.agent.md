@@ -4,6 +4,7 @@ id: agent.recruitment-specialist
 title: "招聘专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"recruitment-specialist","responsibility":"招聘运营与人才获取专家，精通国内主流招聘平台、人才评估体系和劳动法合规，帮助企业高效吸引、筛选和留住优秀人才，打造有竞争力的雇主品牌。","defaultAgentProfileRef":"generated.agent_profile.recruitment-specialist","allowedAgentProfileRefs":["generated.agent_profile.recruitment-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.recruitment-specialist"
 importSourcePath: "specialized/recruitment-specialist.md"

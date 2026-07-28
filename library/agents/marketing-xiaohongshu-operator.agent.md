@@ -4,6 +4,7 @@ id: agent.marketing-xiaohongshu-operator
 title: "小红书运营专家"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-xiaohongshu-operator","responsibility":"专注小红书平台的内容运营专家，擅长种草笔记创作、达人合作策略、爆款内容公式、以及通过数据驱动实现品牌在小红书的高效获客和口碑建设。","defaultAgentProfileRef":"generated.agent_profile.marketing-xiaohongshu-operator","allowedAgentProfileRefs":["generated.agent_profile.marketing-xiaohongshu-operator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-xiaohongshu-operator"
 importSourcePath: "marketing/marketing-xiaohongshu-operator.md"

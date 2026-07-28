@@ -1,0 +1,50 @@
+schemaVersion: southstar.library.artifact_contract_file.v1
+id: artifact.vocabulary-quiz-accuracy-evidence
+title: "Vocabulary Quiz Accuracy Evidence Artifact"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "vocabulary"
+  - "quiz"
+  - "answer-persistence"
+  - "accuracy-tracking"
+  - "local-ui"
+artifactType: "vocabulary-quiz-accuracy-report"
+mediaTypes:
+  - "application/json"
+evidenceKinds:
+  - "artifact-ref"
+  - "command-output"
+  - "screenshot"
+  - "test-result"
+  - "url"
+  - "workspace-snapshot"
+validationRules:
+  - "persisted-answers-required"
+  - "answer-records-reference-vocabulary-items"
+  - "session-accuracy-required"
+  - "cumulative-accuracy-required"
+  - "accuracy-values-consistent-with-persisted-history"
+schemaRef: "southstar.artifact.vocabulary_quiz_accuracy_report.v1"
+requiredFields:
+  - "quizSession.id"
+  - "quizSession.sessionAccuracy"
+  - "cumulative.cumulativeAccuracy"
+  - "persistedAnswers"
+  - "persistedAnswers[].vocabularyItemRef"
+  - "persistedAnswers[].isCorrect"
+  - "persistedAnswers[].submittedAt"
+evidenceFields:
+  - "evidence.persistedAnswerArtifactRef"
+  - "evidence.ui.url"
+  - "evidence.ui.screenshots"
+  - "evidence.tests.commandOutput"
+  - "evidence.tests.results"
+  - "evidence.workspaceSnapshotRef"
+provenanceRequirements:
+  - "workspace-artifact"
+  - "workspace-snapshot"
+  - "local-workspace-storage"
+importDraftId: "library-import-goal-e0388a640f3b6ba9fae31113a0c66076"
+importCandidateKey: "artifact.vocabulary-quiz-accuracy-evidence"
+importSourcePath: "Confirmed-Goal-validation-gaps.md"

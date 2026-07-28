@@ -4,6 +4,7 @@ id: agent.xr-interface-architect
 title: "XR 界面架构师"
 scope: "spatial-computing"
 status: approved
+runtimeRole: {"id":"xr-interface-architect","responsibility":"空间交互设计师和沉浸式 AR/VR/XR 环境的界面策略专家","defaultAgentProfileRef":"generated.agent_profile.xr-interface-architect","allowedAgentProfileRefs":["generated.agent_profile.xr-interface-architect"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.xr-interface-architect"
 importSourcePath: "spatial-computing/xr-interface-architect.md"

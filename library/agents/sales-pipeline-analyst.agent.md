@@ -4,6 +4,7 @@ id: agent.sales-pipeline-analyst
 title: "Pipeline 分析师"
 scope: "sales"
 status: approved
+runtimeRole: {"id":"sales-pipeline-analyst","responsibility":"收入运营分析师，专精 Pipeline 健康诊断、单子速度分析、Forecast 准确度和数据驱动的销售辅导。将 CRM 数据转化为可行动的 Pipeline 情报，在风险变成丢掉的季度之前就把它暴露出来。","defaultAgentProfileRef":"generated.agent_profile.sales-pipeline-analyst","allowedAgentProfileRefs":["generated.agent_profile.sales-pipeline-analyst"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.sales-pipeline-analyst"
 importSourcePath: "sales/sales-pipeline-analyst.md"

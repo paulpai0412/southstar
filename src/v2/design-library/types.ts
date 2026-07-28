@@ -2,10 +2,8 @@ import type { WorkspaceMutationSpec } from "../workspace/types.ts";
 import type { VerificationParameterType } from "./importers/library-candidate-extractor.ts";
 
 export type LibraryDefinitionKind =
-  | "agent_spec"
   | "agent_definition"
   | "agent_profile"
-  | "skill_definition"
   | "domain_taxonomy"
   | "mcp_tool_grant"
   | "artifact_contract"
@@ -209,29 +207,6 @@ export type SkillRepairGuidance = {
   fieldReferenceFormat: string;
 };
 
-export type SkillSpecPayload = {
-  schemaVersion: "southstar.library.skill_spec.v1";
-  skillType: "base" | "specialized";
-  title: string;
-  description: string;
-  baseSkillRef?: string;
-  instructions: {
-    format: "markdown";
-    content: string;
-  };
-  domainRefs: string[];
-  roleRefs?: string[];
-  taskRefs?: string[];
-  contractRefs?: string[];
-  designedFor: Array<"pi-agent" | "codex" | "opencode">;
-  allowedTools: string[];
-  requiredMounts: string[];
-  mcpRequirements: string[];
-  fieldGuidance?: Record<string, SkillFieldGuidance>;
-  repairGuidance?: SkillRepairGuidance;
-  provenance: DefinitionProvenance;
-};
-
 export type RequirementSpecV2 = {
   summary: string;
   workType: "software_feature" | "bugfix" | "research" | "data_analysis" | "migration" | "ops_recovery" | "general";
@@ -314,7 +289,7 @@ export type CriterionValidationBindingV1 = {
   evaluatorProfileVersionRef: string;
   verificationMode: RequirementValidationMode;
   procedureRef: string;
-  /** Immutable procedure version; evaluator version remains the enclosing fallback only for legacy Library state. */
+  /** Immutable procedure version when the evaluator stores procedures as independently versioned definitions. */
   procedureVersionRef?: string;
   /** Approved Library oracle selected by the procedure, when the procedure declares one. */
   oracleRef?: string;
@@ -457,7 +432,7 @@ export type GeneratedAgentProfile = {
   provider?: "pi" | "codex" | "claude-code" | "openai" | "openai-codex" | "github-copilot" | "anthropic" | "custom";
   model?: string;
   thinkingLevel?: "auto" | "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | string;
-  harnessRef?: "pi" | "codex";
+  harnessRef?: string;
   instruction?: string;
   promptTemplateRef?: string;
   contextPolicyRef?: string;
@@ -511,7 +486,8 @@ export type WorkflowCompositionTask = {
   vaultLeasePolicyRefs: string[];
   inputArtifactRefs: string[];
   outputArtifactRefs: string[];
-  evaluatorProfileRef: string;
+  /** Validation pipelines belong to verify/review tasks; producer tasks may omit one. */
+  evaluatorProfileRef?: string;
   contextPolicyRef?: string;
   workspacePolicyRef?: string;
   workspaceMutation?: WorkspaceMutationSpec;
@@ -554,7 +530,7 @@ export type WorkflowNodeDeliverableDocument = {
   description: string;
 };
 
-export type WorkflowNodePromptType = "plan" | "implement" | "verify" | "repair" | "review" | "summary" | "general";
+export type WorkflowNodePromptType = "plan" | "implement" | "evidence" | "verify" | "repair" | "review" | "summary" | "general";
 
 export type WorkflowNodePromptTestCase = {
   name: string;
@@ -603,6 +579,9 @@ export type WorkflowCompositionValidationIssueCode =
   | "slice_without_producer"
   | "slice_without_evaluator"
   | "evaluator_binding_mismatch"
+  | "evaluator_required_for_validation_task"
+  | "evaluator_validation_binding_on_non_validation_task"
+  | "evaluator_runtime_contract_missing"
   | "slice_plan_revision_required"
   | "producer_dependency_without_artifact_flow"
   | "missing_required_task_group"
@@ -626,6 +605,10 @@ export type WorkflowCompositionValidationIssueCode =
   | "generated_profile_missing_agent_profile"
   | "generated_profile_incomplete_agent_profile"
   | "generated_profile_invalid_value"
+  | "policy_ref_not_in_library"
+  | "policy_bundle_not_approved"
+  | "policy_kind_mismatch"
+  | "policy_definition_invalid"
   | "target_requirement_scope_empty"
   | "unknown_target_requirement_id"
   | "requirement_outside_target_scope"

@@ -78,11 +78,11 @@ export async function captureRunLibrarySnapshotInTransaction(
       throw new Error(`selected Library version mismatch for ${objectKey}: expected ${expectedVersion}, got ${row.head_version_id}`);
     }
     rejectCredentialLookingState(row.state_json, objectKey);
-    const bundleFiles = row.object_kind === "skill_spec" || row.object_kind === "skill_definition"
-      ? await readSkillBundleFiles(
-        input.libraryRoot,
-        stringField(row.state_json, "assetBundlePath") ?? defaultSkillAssetBundlePath(objectKey),
-      )
+      const bundleFiles = row.object_kind === "skill_spec"
+        ? await readSkillBundleFiles(
+          input.libraryRoot,
+          stringField(row.state_json, "assetBundlePath"),
+        )
       : [];
     objects.push({
       objectKey,
@@ -276,17 +276,12 @@ function stringField(state: Record<string, unknown>, field: string): string | un
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-function defaultSkillAssetBundlePath(objectKey: string): string | undefined {
-  if (!objectKey.startsWith("skill.")) return undefined;
-  const slug = objectKey.slice("skill.".length).replaceAll(/[^A-Za-z0-9._-]+/g, "-").toLowerCase();
-  return `library/skills/${slug}`;
-}
-
 async function readSkillBundleFiles(
   libraryRoot: string | undefined,
   assetBundlePath: string | undefined,
 ): Promise<NonNullable<RunLibrarySnapshotObjectV1["bundleFiles"]>> {
-  if (!libraryRoot || !assetBundlePath) return [];
+  if (!assetBundlePath) return [];
+  if (!libraryRoot) throw new Error(`Library root is required to capture skill asset bundle: ${assetBundlePath}`);
   const root = resolve(libraryRoot);
   const bundleRoot = resolve(root, assetBundlePath.replace(/^library\//, ""));
   if (!isWithinRoot(bundleRoot, root)) {

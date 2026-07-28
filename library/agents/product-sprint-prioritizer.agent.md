@@ -4,6 +4,7 @@ id: agent.product-sprint-prioritizer
 title: "Sprint 排序师"
 scope: "product"
 status: approved
+runtimeRole: {"id":"product-sprint-prioritizer","responsibility":"精通需求优先级排序和 Sprint 规划的产品专家，用框架和数据替代拍脑袋，确保团队永远在做最有价值的事。","defaultAgentProfileRef":"generated.agent_profile.product-sprint-prioritizer","allowedAgentProfileRefs":["generated.agent_profile.product-sprint-prioritizer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.product-sprint-prioritizer"
 importSourcePath: "product/product-sprint-prioritizer.md"

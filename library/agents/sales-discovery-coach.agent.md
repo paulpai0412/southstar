@@ -4,6 +4,7 @@ id: agent.sales-discovery-coach
 title: "Discovery 教练"
 scope: "sales"
 status: approved
+runtimeRole: {"id":"sales-discovery-coach","responsibility":"销售方法论专家，辅导团队掌握高阶 Discovery 技巧——问题设计、现状诊断、差距量化和通话结构，挖掘客户真正的购买动机。","defaultAgentProfileRef":"generated.agent_profile.sales-discovery-coach","allowedAgentProfileRefs":["generated.agent_profile.sales-discovery-coach"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.sales-discovery-coach"
 importSourcePath: "sales/sales-discovery-coach.md"

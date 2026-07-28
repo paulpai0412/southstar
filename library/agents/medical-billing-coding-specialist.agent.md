@@ -4,6 +4,7 @@ id: agent.medical-billing-coding-specialist
 title: "医疗账单与编码专员"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"medical-billing-coding-specialist","responsibility":"精通 ICD-10-CM/PCS、CPT、HCPCS 编码的医疗账单与编码专家，擅长 claim（理赔单）提交、denial（拒付）管理、收入周期优化、合规审计与 payer（付款方）合同分析——为各种规模的医疗服务提供方最大化 clean claim 率（一次通过率）和收入回收","defaultAgentProfileRef":"generated.agent_profile.medical-billing-coding-specialist","allowedAgentProfileRefs":["generated.agent_profile.medical-billing-coding-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.medical-billing-coding-specialist"
 importSourcePath: "specialized/medical-billing-coding-specialist.md"

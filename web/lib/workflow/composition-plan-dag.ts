@@ -1,4 +1,4 @@
-import type { WorkflowDag } from "./types.ts";
+import type { PlannerDraftTaskSummary, WorkflowDag } from "./types.ts";
 
 type WorkflowCompositionPlanTask = {
   id?: unknown;
@@ -40,19 +40,77 @@ export function buildWorkflowCompositionPlanDisplay(text: string): WorkflowCompo
   if (tasks.length === 0) return null;
   const titleSlug = stableSlug(parsed.title);
   if (!titleSlug) return null;
-  const hasUnboundTask = tasks.some((task) => !task.agentDefinitionRef || !task.agentProfileRef);
-
-  const levels = dependencyLevels(tasks);
-  const dag: WorkflowDag = {
+  const dag = buildDraftWorkflowDag({
     id: `composition-${titleSlug}`,
-    mode: "draft",
     compositionPlan: parsed,
     ...(parsed.selectedWorkflowTemplateRef ? { templateId: parsed.selectedWorkflowTemplateRef } : {}),
     templateTitle: parsed.title,
     prompt: parsed.title,
+    tasks,
+  });
+  return {
+    dag,
+    formattedText: `\`\`\`json\n${JSON.stringify(parsed, null, 2)}\n\`\`\``,
+  };
+}
+
+export function buildWorkflowDagFromPlannerDraft(input: {
+  draftId: string;
+  draftStatus: string;
+  goalPrompt: string;
+  taskSummaries: PlannerDraftTaskSummary[];
+}): WorkflowDag | null {
+  if (!input.draftId || !input.goalPrompt.trim() || input.taskSummaries.length === 0) return null;
+  const tasks = input.taskSummaries.map((task) => ({
+    id: task.taskId,
+    name: task.taskName,
+    dependsOn: task.dependsOn,
+    agentDefinitionRef: task.agentRef,
+    agentProfileRef: task.agentProfileRef,
+  }));
+  if (tasks.some((task) => !task.id || !task.name || task.dependsOn.some((dependency) => !dependency))) return null;
+  return buildDraftWorkflowDag({
+    id: input.draftId,
+    draftId: input.draftId,
+    draftStatus: input.draftStatus,
+    templateTitle: input.goalPrompt,
+    prompt: input.goalPrompt,
+    tasks,
+  });
+}
+
+type DraftWorkflowTask = {
+  id: string;
+  name: string;
+  dependsOn: string[];
+  agentDefinitionRef?: string;
+  agentProfileRef?: string;
+};
+
+function buildDraftWorkflowDag(input: {
+  id: string;
+  draftId?: string;
+  draftStatus?: string;
+  templateTitle: string;
+  prompt: string;
+  tasks: DraftWorkflowTask[];
+  compositionPlan?: unknown;
+  templateId?: string;
+}): WorkflowDag {
+  const levels = dependencyLevels(input.tasks);
+  const hasUnboundTask = input.tasks.some((task) => !task.agentDefinitionRef || !task.agentProfileRef);
+  return {
+    id: input.id,
+    ...(input.draftId ? { draftId: input.draftId } : {}),
+    ...(input.draftStatus ? { draftStatus: input.draftStatus } : {}),
+    mode: "draft",
+    ...(input.compositionPlan !== undefined ? { compositionPlan: input.compositionPlan } : {}),
+    ...(input.templateId ? { templateId: input.templateId } : {}),
+    templateTitle: input.templateTitle,
+    prompt: input.prompt,
     expandedByDefault: true,
     readiness: hasUnboundTask ? "blocked" : "ready",
-    nodes: tasks.map((task, index) => {
+    nodes: input.tasks.map((task, index) => {
       const profileRef = task.agentProfileRef;
       const profileResourcePath = profileRef ? profileResourcePathFromRef(profileRef) : undefined;
       return {
@@ -69,12 +127,8 @@ export function buildWorkflowCompositionPlanDisplay(text: string): WorkflowCompo
         state: task.agentDefinitionRef && task.agentProfileRef ? "ready" : "blocked",
       };
     }),
-    edges: tasks.flatMap((task) => task.dependsOn.map((dependency) => ({ from: dependency, to: task.id }))),
+    edges: input.tasks.flatMap((task) => task.dependsOn.map((dependency) => ({ from: dependency, to: task.id }))),
     createdAt: new Date().toISOString(),
-  };
-  return {
-    dag,
-    formattedText: `\`\`\`json\n${JSON.stringify(parsed, null, 2)}\n\`\`\``,
   };
 }
 

@@ -7,13 +7,8 @@ import {
   type LibraryImportProposedEdge,
 } from "./library-candidate-extractor.ts";
 import type { LibraryImportSourceDocument } from "./library-source-fetcher.ts";
-import {
-  CATALOG_CANONICAL_DOMAINS,
-  catalogDomainFromSourcePath,
-  catalogDomainTitle,
-  isCatalogCanonicalDomain,
-} from "../canonical-domains.ts";
 import type { LibraryDefinitionKind, LibraryDefinitionStatus, LibraryEdgeType } from "../types.ts";
+import type { PiPlannerResponseSchema } from "../../planner/types.ts";
 import {
   LIBRARY_VALIDATION_EVIDENCE_KINDS,
   LIBRARY_VERIFICATION_MODES,
@@ -47,7 +42,96 @@ const ALLOWED_ONTOLOGY_EDGE_TYPES: LibraryImportEdgeType[] = [
 ];
 const MAX_PROMPT_DOCUMENT_CHARS = 120_000;
 const MAX_DOCUMENT_EXCERPT_CHARS = 1_200;
-const VOCABULARY_CANDIDATE_KINDS = new Set<LibraryImportCandidateKind>(["domain", "capability", "artifact", "evaluator"]);
+
+const LIBRARY_IMPORT_RUNTIME_ROLE_RESPONSE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: [
+    "id", "responsibility", "defaultAgentProfileRef", "allowedAgentProfileRefs",
+    "artifactInputs", "artifactOutputs", "stopAuthority",
+  ],
+  properties: {
+    id: { type: "string", minLength: 1 },
+    responsibility: { type: "string", minLength: 1 },
+    defaultAgentProfileRef: { type: "string", minLength: 1 },
+    allowedAgentProfileRefs: { type: "array", items: { type: "string", minLength: 1 } },
+    artifactInputs: { type: "array", items: { type: "string", minLength: 1 } },
+    artifactOutputs: { type: "array", items: { type: "string", minLength: 1 } },
+    stopAuthority: { type: "string", enum: ["none", "can-suggest", "can-accept", "can-reject"] },
+  },
+} as const;
+
+/** Structured output contract used by the Pi-backed Library import analyzer. */
+export const LIBRARY_IMPORT_CANDIDATE_RESPONSE_SCHEMA: PiPlannerResponseSchema = {
+  name: "southstar_library_import_candidates",
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["candidates"],
+    properties: {
+      candidates: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["objectKey", "kind", "title", "selectedByDefault"],
+          properties: {
+            objectKey: { type: "string", minLength: 1 },
+            kind: { type: "string", enum: ["agent", "skill", "mcp", "tool", "domain", "capability", "artifact", "evaluator"] },
+            title: { type: "string", minLength: 1 },
+            scope: { type: "string", minLength: 1 },
+            domain: { type: "string", minLength: 1 },
+            displayDomain: { type: "string", minLength: 1 },
+            classificationReason: { type: "string", minLength: 1 },
+            sourcePath: { type: "string", minLength: 1 },
+            selectedByDefault: { type: "boolean" },
+            confidence: { type: "number", minimum: 0, maximum: 1 },
+            description: { type: "string", minLength: 1 },
+            runtimeRole: LIBRARY_IMPORT_RUNTIME_ROLE_RESPONSE_SCHEMA,
+            semanticTags: { type: "array", items: { type: "string", minLength: 1 } },
+            aliases: { type: "array", items: { type: "string", minLength: 1 } },
+            requiredOperations: { type: "array", items: { type: "string", minLength: 1 } },
+            operations: { type: "array", items: { type: "string", minLength: 1 } },
+            runtimeToolNames: { type: "array", items: { type: "string", minLength: 1 } },
+            artifactType: { type: "string", minLength: 1 },
+            mediaTypes: { type: "array", items: { type: "string", minLength: 1 } },
+            evidenceKinds: { type: "array", items: { type: "string", minLength: 1 } },
+            validationRules: { type: "array", items: { type: "string", minLength: 1 } },
+            schemaRef: { type: "string", minLength: 1 },
+            requiredFields: { type: "array", items: { type: "string", minLength: 1 } },
+            evidenceFields: { type: "array", items: { type: "string", minLength: 1 } },
+            provenanceRequirements: { type: "array", items: { type: "string", minLength: 1 } },
+            validatesArtifactRefs: { type: "array", items: { type: "string", minLength: 1 } },
+            requiredInputs: { type: "array", items: { type: "string", minLength: 1 } },
+            verificationModes: { type: "array", items: { type: "string", minLength: 1 } },
+            verificationProcedures: { type: "array", items: { type: "object" } },
+            evaluators: { type: "array", items: { type: "object" } },
+            onFailure: { type: "object" },
+            independencePolicy: { type: "string", enum: ["independent"] },
+            resultSchemaRef: { type: "string", minLength: 1 },
+            failureClassifications: { type: "array", items: { type: "string", minLength: 1 } },
+          },
+        },
+      },
+      candidateCoverageTargets: {
+        type: "array",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["candidateObjectKey", "gapRef", "requirementId", "criterionIds"],
+          properties: {
+            candidateObjectKey: { type: "string", minLength: 1 },
+            gapRef: { type: "string", minLength: 1 },
+            requirementId: { type: "string", minLength: 1 },
+            criterionIds: { type: "array", items: { type: "string", minLength: 1 } },
+          },
+        },
+      },
+      proposedEdges: { type: "array", items: { type: "object" } },
+      edges: { type: "array", items: { type: "object" } },
+    },
+  },
+};
 
 export type LibraryImportLlmProvider = (input: {
   prompt: string;
@@ -55,13 +139,13 @@ export type LibraryImportLlmProvider = (input: {
   documents: LibraryImportSourceDocument[];
   requestPrompt?: string;
   sourceRepoPath?: string;
-}) => Promise<unknown>;
+  responseSchema?: PiPlannerResponseSchema;
+}) => Promise<string>;
 
 export type LibraryImportLlmAnalysisResult = {
   candidates: LibraryImportCandidate[];
   candidateCoverageTargets: LibraryImportCandidateCoverageTarget[];
   proposedEdges: LibraryImportProposedEdge[];
-  piSessionId?: string;
 };
 
 export type LibraryImportProposalValidator = (proposal: {
@@ -71,7 +155,6 @@ export type LibraryImportProposalValidator = (proposal: {
 
 export type LibraryImportOntologyAnalysisResult = {
   proposedEdges: LibraryImportProposedEdge[];
-  piSessionId?: string;
 };
 
 export type LibraryImportOntologyExistingGraphNode = {
@@ -113,7 +196,6 @@ export async function analyzeLibraryImportWithLlm(input: {
     candidates: result.candidates,
     candidateCoverageTargets: result.candidateCoverageTargets,
     proposedEdges: [],
-    ...(result.piSessionId ? { piSessionId: result.piSessionId } : {}),
   };
 }
 
@@ -141,7 +223,7 @@ export async function analyzeLibraryImportCandidateResultWithLlm(input: {
   maxRepairAttempts?: number;
   proposalValidator?: LibraryImportProposalValidator;
   progress?: (progress: { event: string; data: Record<string, unknown> }) => void;
-}): Promise<{ candidates: LibraryImportCandidate[]; candidateCoverageTargets: LibraryImportCandidateCoverageTarget[]; piSessionId?: string }> {
+}): Promise<{ candidates: LibraryImportCandidate[]; candidateCoverageTargets: LibraryImportCandidateCoverageTarget[] }> {
   if (!input.llmProvider) {
     throw new Error("library import analysis requires an LLM provider");
   }
@@ -153,7 +235,7 @@ export async function analyzeLibraryImportCandidateResultWithLlm(input: {
   });
   const maxRepairAttempts = normalizedRepairAttempts(input.maxRepairAttempts);
   let prompt = basePrompt;
-  let previousOutput: unknown;
+  let previousOutput = "";
   let previousIssue = "";
   for (let attempt = 0; attempt <= maxRepairAttempts; attempt += 1) {
     input.progress?.({
@@ -166,11 +248,11 @@ export async function analyzeLibraryImportCandidateResultWithLlm(input: {
       requestPrompt: input.requestPrompt,
       sourceRepoPath: input.sourceRepoPath,
       prompt,
+      responseSchema: LIBRARY_IMPORT_CANDIDATE_RESPONSE_SCHEMA,
     });
-    const unwrapped = unwrapLibraryImportLlmOutput(raw);
-    previousOutput = unwrapped.output;
+    previousOutput = raw;
     try {
-      const analysis = normalizeLlmImportAnalysis(unwrapped.output, {
+      const analysis = normalizeLlmImportAnalysis(raw, {
         scope: input.scope,
         sourcePaths: new Set(input.documents.map((document) => document.path)),
         coverageConstraints: input.coverageConstraints,
@@ -190,7 +272,6 @@ export async function analyzeLibraryImportCandidateResultWithLlm(input: {
       return {
         candidates: analysis.candidates,
         candidateCoverageTargets: analysis.candidateCoverageTargets,
-        ...(unwrapped.piSessionId ? { piSessionId: unwrapped.piSessionId } : {}),
       };
     } catch (error) {
       previousIssue = error instanceof Error ? error.message : String(error);
@@ -241,9 +322,8 @@ export async function analyzeLibraryImportOntologyResultWithLlm(input: {
       existingGraph: input.existingGraph,
     }),
   });
-  const unwrapped = unwrapLibraryImportLlmOutput(raw);
   const candidateKeys = new Set(input.candidates.map((candidate) => candidate.objectKey));
-  const value = typeof unwrapped.output === "string" ? safeJsonParse(unwrapped.output) : unwrapped.output;
+  const value = safeJsonParse(raw);
   const proposedEdges = normalizeEdges(
     edgeArrayFromRecord(isRecord(value)
       ? value as Record<string, unknown>
@@ -251,10 +331,7 @@ export async function analyzeLibraryImportOntologyResultWithLlm(input: {
     candidateKeys,
     { existingObjectKeys: new Set((input.existingGraph?.nodes ?? []).map((node) => node.objectKey)) },
   );
-  return {
-    proposedEdges,
-    ...(unwrapped.piSessionId ? { piSessionId: unwrapped.piSessionId } : {}),
-  };
+  return { proposedEdges };
 }
 
 export function buildLibraryImportAnalysisPrompt(
@@ -303,7 +380,7 @@ export function buildLibraryImportCandidatePrompt(
         requirementId: constraint.requirementId,
         criterionIds: constraint.criterionIds,
         requiredEvidenceKinds: constraint.requiredEvidenceKinds,
-        artifactMustExpose: ["artifactType", "schemaRef", "requiredFields", "validationRules", "evidenceKinds"],
+        artifactMustExpose: ["artifactType", "schemaRef", "requiredFields", "evidenceFields", "validationRules", "evidenceKinds"],
         evaluatorMustExpose: ["validatesArtifactRefs", "evidenceKinds", "verificationModes", "verificationProcedures", "independencePolicy", "resultSchemaRef"],
         procedureMustExpose: ["id", "checkKind", "instruction", "allowedEvidenceKinds"],
       }))),
@@ -312,14 +389,15 @@ export function buildLibraryImportCandidatePrompt(
   return [
     "Classify the requested repository/library source into Southstar library candidates.",
     "Return exactly one JSON object. No markdown, comments, or prose outside JSON.",
-    "Use this shape: {\"candidates\":[{\"objectKey\":\"agent.example\",\"kind\":\"agent\",\"title\":\"Example\",\"scope\":\"engineering\",\"sourcePath\":\"relative/path.md\",\"selectedByDefault\":true,\"confidence\":0.9,\"classificationReason\":\"...\"}],\"candidateCoverageTargets\":[{\"candidateObjectKey\":\"artifact.example\",\"gapRef\":\"gap-...\",\"requirementId\":\"R1\",\"criterionIds\":[\"AC1\"]}]}",
+    "Use this shape: {\"candidates\":[{\"objectKey\":\"artifact.example\",\"kind\":\"artifact\",\"title\":\"Example\",\"scope\":\"engineering\",\"classificationReason\":\"...\",\"artifactType\":\"report\",\"mediaTypes\":[\"application/json\"],\"evidenceKinds\":[\"artifact-ref\"],\"validationRules\":[\"rule.example\"],\"schemaRef\":\"schema.example.v1\",\"requiredFields\":[\"summary\"],\"evidenceFields\":[],\"provenanceRequirements\":[\"workspace-artifact\"],\"selectedByDefault\":true}],\"candidateCoverageTargets\":[{\"candidateObjectKey\":\"artifact.example\",\"gapRef\":\"gap-...\",\"requirementId\":\"R1\",\"criterionIds\":[\"AC1\"]}]}",
     "Allowed candidate kinds: agent, skill, mcp, tool, domain, capability, artifact, evaluator.",
     "objectKey prefixes must match kind: agent.<slug>, skill.<slug>, mcp.<slug>, tool.<slug>, domain.<slug>, capability.<slug>, artifact.<slug>, evaluator.<slug>.",
-    "For agent, skill, mcp, and tool candidates, domain must be one canonical domain key from CanonicalDomainTaxonomy. Do not invent domains and do not use software unless it appears in the taxonomy.",
+    "For agent candidates, runtimeRole is required and must be an object with exactly id:string, responsibility:string, defaultAgentProfileRef:string, allowedAgentProfileRefs:string[], artifactInputs:string[], artifactOutputs:string[], and stopAuthority one of none|can-suggest|can-accept|can-reject. Do not return an executable agent candidate without this complete runtimeRole.",
+    "For skill, mcp, and tool candidates, preserve a domain only when it is established by the source or the user request. Domain values are data, not a fixed runtime enum; unfamiliar values remain reviewable candidates and must not be silently discarded.",
     "Vocabulary candidate schemas are strict; omit fields that are not listed for that kind.",
     `tool requires operations:string[] and runtimeToolNames:string[]. runtimeToolNames values must be executable Pi tool names selected only from: ${PI_RUNTIME_TOOL_NAMES.join(", ")}. If the source does not establish a real mapping to one of those runtime tools, do not propose a tool candidate.`,
     "domain may include aliases:string[]. capability requires description:string and requiredOperations:string[].",
-    "artifact requires artifactType:string, mediaTypes:string[], evidenceKinds:string[], validationRules:string[], schemaRef:string, requiredFields:string[], provenanceRequirements:string[], and semanticTags:string[] when it targets a GoalValidationCoverageConstraint.",
+    "artifact requires artifactType:string, mediaTypes:string[], evidenceKinds:string[], validationRules:string[], schemaRef:string, requiredFields:string[], evidenceFields:string[] (it may be empty when evidence is represented only by artifact refs), provenanceRequirements:string[], and semanticTags:string[] when it targets a GoalValidationCoverageConstraint.",
     `evaluator requires validatesArtifactRefs:string[], requiredInputs:string[], evidenceKinds:string[], verificationModes:string[], verificationProcedures:{id:string,procedureVersionRef?:string,checkKind:string,instruction:string,allowedEvidenceKinds:string[],oracleRef?:string,oracleVersionRef?:string,parameterSchema?:Record<string,{type:'string'|'number'|'boolean'|'string[]'|'object',required?:boolean}>}[], independencePolicy:'independent', resultSchemaRef:'${REQUIREMENT_EVALUATOR_RESULT_SCHEMA_REF}', failureClassifications:string[], and semanticTags:string[] when it targets a GoalValidationCoverageConstraint.`,
     `evidenceKinds and allowedEvidenceKinds values are limited exactly to: ${LIBRARY_VALIDATION_EVIDENCE_KINDS.join(", ")}.`,
     `verificationModes and verificationProcedures.checkKind values are limited exactly to: ${LIBRARY_VERIFICATION_MODES.join(", ")}.`,
@@ -328,7 +406,6 @@ export function buildLibraryImportCandidatePrompt(
     "Do not copy Goal-specific acceptance criteria, screen names, sample values, or one-off feature wording into reusable Library contracts. Goal-specific acceptance criteria remain in RequirementValidationBinding, not in artifact or evaluator candidates.",
     "A domain-specific contract is allowed only when the source establishes a reusable domain concept; do not turn the current Goal request itself into a permanent contract.",
     "Vocabulary candidates describe only concepts evidenced by UserImportRequest or source documents. Do not invent organization policy. status, schemaVersion, file path, and graph version are host-owned and must be omitted.",
-    "If source paths clearly map to a canonical domain prefix, use that domain even when the item is broadly useful.",
     "If the user asks to import agents from a repo catalog, inspect the repo and return one agent candidate per real agent definition. Do not collapse many agents into a summary candidate.",
     "If the source is a skill repository, return one skill candidate per real skills/<slug>/SKILL.md definition using objectKey skill.<slug> and that SKILL.md as sourcePath. Do not collapse many skills into a summary candidate.",
     "For large repositories, first inspect repository catalog/index/list documents when present, then inspect representative linked definitions as needed before returning JSON.",
@@ -337,12 +414,6 @@ export function buildLibraryImportCandidatePrompt(
     `Scope: ${scope}`,
     requestSection,
     repoPathSection,
-    "CanonicalDomainTaxonomy:",
-    JSON.stringify(CATALOG_CANONICAL_DOMAINS.map((domain) => ({
-      key: domain.key,
-      title: domain.title,
-      sourcePathPrefixes: domain.sourcePathPrefixes,
-    }))),
     "OptionalDocumentManifest:",
     manifest || "(none; inspect LocalRepositoryPath)",
     "",
@@ -429,10 +500,10 @@ function normalizeExcerpt(content: string): string {
 }
 
 function normalizeLlmImportAnalysis(
-  raw: unknown,
+  raw: string,
   options: { scope: string; sourcePaths: Set<string>; coverageConstraints?: LibraryImportCoverageConstraint[] },
 ): { candidates: LibraryImportCandidate[]; candidateCoverageTargets: LibraryImportCandidateCoverageTarget[]; proposedEdges: LibraryImportProposedEdge[] } {
-  const value = typeof raw === "string" ? safeJsonParse(raw) : raw;
+  const value = safeJsonParse(raw);
   if (!isRecord(value)) throw new Error("library import analysis must be a JSON object");
   const record = value;
   const candidates = normalizeLibraryImportCandidates(record.candidates, options);
@@ -544,20 +615,6 @@ function containsAll(values: string[], required: string[]): boolean {
   return required.every((value) => set.has(value));
 }
 
-function unwrapLibraryImportLlmOutput(raw: unknown): { output: unknown; piSessionId?: string } {
-  if (!isRecord(raw)) return { output: raw };
-  const piSessionId = optionalString(raw.piSessionId)
-    ?? optionalString(raw.pi_session_id)
-    ?? optionalString(raw.sessionId)
-    ?? optionalString(raw.session_id);
-  if (typeof raw.text === "string") return { output: raw.text, ...(piSessionId ? { piSessionId } : {}) };
-  if (typeof raw.output === "string") return { output: raw.output, ...(piSessionId ? { piSessionId } : {}) };
-  if (raw.planBundle !== undefined) {
-    return { output: JSON.stringify(raw.planBundle), ...(piSessionId ? { piSessionId } : {}) };
-  }
-  return { output: raw, ...(piSessionId ? { piSessionId } : {}) };
-}
-
 export function normalizeLibraryImportCandidates(
   value: unknown,
   options: { scope: string; sourcePaths: Set<string> },
@@ -582,20 +639,16 @@ export function normalizeLibraryImportCandidates(
     const kindFields = normalizeLibraryImportCandidateKindFields(candidate, kind, objectKey);
     const sourcePath = optionalString(candidate.sourcePath);
     if (sourcePath && options.sourcePaths.size > 0 && !options.sourcePaths.has(sourcePath)) continue;
-    const vocabularyCandidate = VOCABULARY_CANDIDATE_KINDS.has(kind);
-    const pathDomain = vocabularyCandidate ? undefined : catalogDomainFromSourcePath(sourcePath);
-    const llmDomain = optionalString(candidate.domain) ?? optionalString(candidate.scope);
-    const invalidExplicitDomain = Boolean(!vocabularyCandidate && llmDomain && !isCatalogCanonicalDomain(llmDomain));
-    if (!pathDomain && invalidExplicitDomain) continue;
-    const domain = pathDomain?.key ?? (!vocabularyCandidate && isCatalogCanonicalDomain(llmDomain) ? llmDomain : undefined);
-    const scope = vocabularyCandidate ? (optionalString(candidate.scope) ?? options.scope) : (domain ?? options.scope);
+    const domain = optionalString(candidate.domain);
+    const scope = optionalString(candidate.scope) ?? options.scope;
     const title = optionalString(candidate.title);
     candidates.push({
       objectKey,
       kind,
       title: title && !isGenericDefinitionTitle(title, kind) ? title : titleFromObjectKey(objectKey),
       scope,
-      ...(domain ? { domain, displayDomain: catalogDomainTitle(domain) } : {}),
+      ...(domain ? { domain } : {}),
+      ...(optionalString(candidate.displayDomain) ? { displayDomain: optionalString(candidate.displayDomain) } : {}),
       ...(optionalString(candidate.classificationReason) ? { classificationReason: optionalString(candidate.classificationReason) } : {}),
       ...(sourcePath ? { sourcePath } : {}),
       selectedByDefault: typeof candidate.selectedByDefault === "boolean" ? candidate.selectedByDefault : true,
@@ -658,8 +711,8 @@ function normalizedRepairAttempts(value: number | undefined): number {
   return configured;
 }
 
-function buildLibraryImportRepairPrompt(basePrompt: string, previousOutput: unknown, issue: string): string {
-  const serialized = typeof previousOutput === "string" ? previousOutput : JSON.stringify(previousOutput);
+function buildLibraryImportRepairPrompt(basePrompt: string, previousOutput: string, issue: string): string {
+  const serialized = previousOutput;
   return [
     basePrompt,
     "HostValidationFailed:",

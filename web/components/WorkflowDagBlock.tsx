@@ -66,7 +66,7 @@ export function WorkflowDagBlock({
   const activeRunId = state.run?.runId ?? dag.runId;
   const draftReady = Boolean(activeDraftId);
   const canValidateActiveDag = draftReady;
-  const canRunActiveDraft = state.canRun || Boolean(dag.draftId && (dag.draftStatus === "validated" || dag.readiness === "ready"));
+  const canRunActiveDraft = state.canRun || Boolean(dag.draftId && dag.draftStatus === "validated");
   const saveTemplateBusy = saveTemplateStatus.phase === "saving";
   const validateDisabled = busy || !canValidateActiveDag;
   const runDisabled = busy || !draftReady || !canRunActiveDraft || Boolean(activeRunId);

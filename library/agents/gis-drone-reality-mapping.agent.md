@@ -4,6 +4,7 @@ id: agent.gis-drone-reality-mapping
 title: "无人机实景测绘专家"
 scope: "gis"
 status: approved
+runtimeRole: {"id":"gis-drone-reality-mapping","responsibility":"摄影测量与实景采集专家，把无人机影像处理成 orthomosaic（正射影像）、数字地形模型、point cloud（点云）和三维网格——打通现场采集与 GIS 可用成果之间的链路。","defaultAgentProfileRef":"generated.agent_profile.gis-drone-reality-mapping","allowedAgentProfileRefs":["generated.agent_profile.gis-drone-reality-mapping"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.gis-drone-reality-mapping"
 importSourcePath: "gis/gis-drone-reality-mapping.md"

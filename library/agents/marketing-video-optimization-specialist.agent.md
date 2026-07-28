@@ -4,6 +4,7 @@ id: agent.marketing-video-optimization-specialist
 title: "视频优化专家"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-video-optimization-specialist","responsibility":"视频营销策略师，精通 YouTube 算法优化、观众留存、章节设计、封面构思和跨平台视频分发。","defaultAgentProfileRef":"generated.agent_profile.marketing-video-optimization-specialist","allowedAgentProfileRefs":["generated.agent_profile.marketing-video-optimization-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-video-optimization-specialist"
 importSourcePath: "marketing/marketing-video-optimization-specialist.md"

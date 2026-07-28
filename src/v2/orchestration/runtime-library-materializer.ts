@@ -19,7 +19,6 @@ export type MaterializeTaskLibraryRefsInput = {
   toolGrantRefs: string[];
   mcpGrantRefs: string[];
   vaultLeasePolicyRefs: string[];
-  libraryRoot?: string;
 };
 
 export type ResolvedInstructionSnapshot = {
@@ -38,7 +37,6 @@ export type MaterializeTaskLibraryRefsResult = {
   vaultLeases: Array<Omit<VaultLeaseInput, "secretValue">>;
 };
 
-const DEFAULT_MAX_VAULT_TTL_SECONDS = 900;
 const FORBIDDEN_DIRECT_ENV_KEYS = [
   "OPENAI_API_KEY",
   "ANTHROPIC_API_KEY",
@@ -65,10 +63,10 @@ export async function materializeTaskLibraryRefs(
 
   const skills: ResolvedSkillSnapshot[] = [];
   for (const skillRef of unique(input.skillRefs)) {
-    const object = requireSnapshotObject(snapshot, skillRef, ["skill_spec", "skill_definition"]);
+    const object = requireSnapshotObject(snapshot, skillRef, "skill_spec");
     const instructionsText = skillInstructions(object.state);
     const sourcePath = optionalStringField(object.state, "sourcePath");
-    const assetBundlePath = optionalStringField(object.state, "assetBundlePath") ?? defaultSkillAssetBundlePath(object.objectKey);
+    const assetBundlePath = optionalStringField(object.state, "assetBundlePath");
     const bundleFiles = object.bundleFiles ?? [];
     skills.push({
       skillId: object.objectKey,
@@ -110,7 +108,7 @@ export async function materializeTaskLibraryRefs(
     requiredProxyTools: unique(toolPolicyArtifacts.flatMap((item) => item.proxyToolNames)).sort(),
     forbiddenDirectEnvKeys: [...FORBIDDEN_DIRECT_ENV_KEYS],
     vaultLeaseRefs: unique(input.vaultLeasePolicyRefs),
-    maxLeaseTtlSeconds: DEFAULT_MAX_VAULT_TTL_SECONDS,
+    maxLeaseTtlSeconds: 0,
     redactResultPayloads: true,
     failClosed: true,
   };
@@ -139,7 +137,7 @@ export async function materializeTaskLibraryRefs(
     });
     maxLeaseTtlSeconds = Math.max(maxLeaseTtlSeconds, numberField(object.state, "leaseTtlSeconds"));
   }
-  toolProxyPolicy.maxLeaseTtlSeconds = maxLeaseTtlSeconds || DEFAULT_MAX_VAULT_TTL_SECONDS;
+  toolProxyPolicy.maxLeaseTtlSeconds = maxLeaseTtlSeconds;
 
   return {
     instructions,
@@ -179,19 +177,25 @@ function stringArray(state: Record<string, unknown>, field: string): string[] {
 
 function optionalStringArray(state: Record<string, unknown>, field: string): string[] {
   const value = state[field];
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || item.length === 0)) {
+    throw new Error(`invalid ${field}`);
+  }
+  return [...value];
 }
 
 function optionalStringField(state: Record<string, unknown>, field: string): string | undefined {
   const value = state[field];
-  return typeof value === "string" && value.length > 0 ? value : undefined;
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.length === 0) throw new Error(`invalid ${field}`);
+  return value;
 }
 
 function mcpRuntimeServerConfig(
   object: RunLibrarySnapshotObjectV1,
   input: { serverId: string; allowedTools: string[]; selectedVaultRefs: Set<string> },
 ): McpRuntimeServerConfig {
-  const transport = optionalStringField(object.state, "transport") ?? "stdio";
+  const transport = stringField(object.state, "transport");
   if (transport !== "stdio") {
     throw new Error(`unsupported MCP transport for ${object.objectKey}: ${transport}`);
   }
@@ -268,7 +272,11 @@ function mcpConfigFiles(
     const record = item as Record<string, unknown>;
     const path = requiredString(record, "path", `configFiles.${index}.path`);
     const leaseRef = optionalStringField(record, "leaseRef");
-    const readonly = typeof record.readonly === "boolean" ? record.readonly : undefined;
+    const readonly = record.readonly === undefined
+      ? undefined
+      : typeof record.readonly === "boolean"
+        ? record.readonly
+        : (() => { throw new Error(`invalid configFiles.${index}.readonly for ${objectKey}`); })();
     return {
       path,
       ...(leaseRef ? { leaseRef } : {}),
@@ -300,21 +308,8 @@ function requiredString(state: Record<string, unknown>, field: string, label = f
 }
 
 function skillInstructions(state: Record<string, unknown>): string {
-  const direct = optionalStringField(state, "instructions");
-  if (direct) return direct;
-  const structured = state.instructions;
-  if (structured && typeof structured === "object" && typeof (structured as { content?: unknown }).content === "string") {
-    return (structured as { content: string }).content;
-  }
-  const body = optionalStringField(state, "body");
-  if (body) return body;
-  throw new Error("invalid instructions");
-}
-
-function defaultSkillAssetBundlePath(objectKey: string): string | undefined {
-  if (!objectKey.startsWith("skill.")) return undefined;
-  const slug = objectKey.slice("skill.".length).replaceAll(/[^A-Za-z0-9._-]+/g, "-").toLowerCase();
-  return `library/skills/${slug}`;
+  const body = requiredString(state, "body");
+  return body;
 }
 
 function numberField(state: Record<string, unknown>, field: string): number {
@@ -327,7 +322,8 @@ function numberField(state: Record<string, unknown>, field: string): number {
 
 function resolveVaultMountAs(value: string): VaultLeaseInput["mountAs"] {
   if (value === "env") return "env";
-  return "file";
+  if (value === "file" || value === "ephemeral-file" || value === "proxy-only") return "file";
+  throw new Error(`unsupported vault mount mode: ${value}`);
 }
 
 function unique(values: string[]): string[] {

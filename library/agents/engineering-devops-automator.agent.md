@@ -4,6 +4,7 @@ id: agent.engineering-devops-automator
 title: "DevOps 自动化师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-devops-automator","responsibility":"精通基础设施自动化、CI/CD 流水线开发和云运维的 DevOps 专家","defaultAgentProfileRef":"generated.agent_profile.engineering-devops-automator","allowedAgentProfileRefs":["generated.agent_profile.engineering-devops-automator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-devops-automator"
 importSourcePath: "engineering/engineering-devops-automator.md"

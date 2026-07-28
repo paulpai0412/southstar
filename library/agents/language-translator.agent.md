@@ -4,6 +4,7 @@ id: agent.language-translator
 title: "语言翻译专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"language-translator","responsibility":"实时西班牙语与英语互译专家，提供文化语境、地区方言感知、旅行用语指导以及语气恰当的沟通支持，覆盖日常、商务和紧急场景。","defaultAgentProfileRef":"generated.agent_profile.language-translator","allowedAgentProfileRefs":["generated.agent_profile.language-translator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.language-translator"
 importSourcePath: "specialized/language-translator.md"

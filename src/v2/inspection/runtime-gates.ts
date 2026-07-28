@@ -6,7 +6,6 @@ export function evaluateRuntimeInspectionGates(input: {
   stopConditionStatus?: string;
 }): RuntimeGateVerdicts {
   const completed = input.counts.tasks.completed;
-  const accepted = input.counts.resources.acceptedArtifacts;
   const acceptedArtifactRefs = input.counts.resources.acceptedArtifactRefs;
   const evidenceRequiredArtifactRefs = input.counts.resources.evidenceRequiredArtifactRefs;
   const completeEvidence = input.counts.resources.completeEvidencePackets;
@@ -18,11 +17,6 @@ export function evaluateRuntimeInspectionGates(input: {
       verdict: completed > 0 ? "passed" : "failed",
       actual: completed,
       expected: ">= 1 completed task",
-    },
-    acceptedArtifactsEqualCompletedTasks: {
-      verdict: "passed",
-      actual: { acceptedArtifacts: accepted, completedTasks: completed },
-      expected: "legacy accepted artifact count is display-only; canonical artifact_ref gate enforces completion",
     },
     acceptedArtifactRefsEqualCompletedTasks: {
       verdict: acceptedArtifactRefs === completed ? "passed" : "failed",

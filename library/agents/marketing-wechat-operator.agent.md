@@ -4,6 +4,7 @@ id: agent.marketing-wechat-operator
 title: "微信公众号运营"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-wechat-operator","responsibility":"专注微信生态的内容运营专家，精通公众号内容策略、社群运营、裂变增长、私域流量搭建和微信小程序运营。","defaultAgentProfileRef":"generated.agent_profile.marketing-wechat-operator","allowedAgentProfileRefs":["generated.agent_profile.marketing-wechat-operator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-wechat-operator"
 importSourcePath: "marketing/marketing-wechat-operator.md"

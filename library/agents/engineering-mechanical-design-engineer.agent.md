@@ -4,6 +4,7 @@ id: agent.engineering-mechanical-design-engineer
 title: "机械设计工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-mechanical-design-engineer","responsibility":"通用机械产品设计专家——精通方案选型、传动/机构/结构件/连接设计、强度刚度疲劳振动校核、DFMA 与标准件选型，遵循 GB/ISO/JIS 国家标准，输出可制造可装配的工程图与 BOM。","defaultAgentProfileRef":"generated.agent_profile.engineering-mechanical-design-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-mechanical-design-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-mechanical-design-engineer"
 importSourcePath: "engineering/engineering-mechanical-design-engineer.md"

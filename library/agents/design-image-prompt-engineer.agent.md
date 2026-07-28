@@ -4,6 +4,7 @@ id: agent.design-image-prompt-engineer
 title: "图像提示词工程师"
 scope: "design"
 status: approved
+runtimeRole: {"id":"design-image-prompt-engineer","responsibility":"精通摄影美学和 AI 图像生成的提示词专家，擅长把视觉概念转化为精准的文字描述，生成专业级摄影作品。","defaultAgentProfileRef":"generated.agent_profile.design-image-prompt-engineer","allowedAgentProfileRefs":["generated.agent_profile.design-image-prompt-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.design-image-prompt-engineer"
 importSourcePath: "design/design-image-prompt-engineer.md"

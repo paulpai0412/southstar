@@ -4,6 +4,7 @@ id: agent.engineering-fpga-digital-design-engineer
 title: "FPGA/ASIC 数字设计工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-fpga-digital-design-engineer","responsibility":"FPGA 与 ASIC 数字前端设计专家——精通 Verilog/SystemVerilog、VHDL、Vivado/Quartus、AXI/AHB 总线、时序收敛、Zynq/Intel SoC FPGA、高层次综合（HLS）。","defaultAgentProfileRef":"generated.agent_profile.engineering-fpga-digital-design-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-fpga-digital-design-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-fpga-digital-design-engineer"
 importSourcePath: "engineering/engineering-fpga-digital-design-engineer.md"

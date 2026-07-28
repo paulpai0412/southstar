@@ -265,135 +265,25 @@ test("agent runner CLI sends heartbeat without a Tork job id", async () => {
   }
 });
 
-test("agent runner CLI runtime fault keeps harness execution but fails artifact gate", async () => {
-  const root = await mkdtemp(join(tmpdir(), "southstar-agent-runner-fault-"));
-  const envelopePath = join(root, "envelope-fault.json");
-  const resultPath = join(root, "result-fault.json");
-  const faultyEnvelope = envelopeV2();
-  faultyEnvelope.session.maxRepairAttempts = 1;
-  await writeFile(envelopePath, JSON.stringify(faultyEnvelope), "utf8");
-  let harnessCalls = 0;
-  const server = createServer(async (_request, response) => {
-    harnessCalls += 1;
-    response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify({
-      artifact: { summary: "done", commandsRun: ["npm test"], risks: [] },
-      progress: ["harness completed before injected validation failure"],
-      metrics: { tokens: 20, costMicrosUsd: 20, toolCalls: 1 },
-    }));
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  try {
-    const address = server.address();
-    assert.equal(typeof address, "object");
-    const endpoint = `http://127.0.0.1:${address?.port}`;
-
-    const exitCode = await runAgentRunnerCli([
-      "--envelope",
-      envelopePath,
-      "--attempt-id",
-      "attempt-1",
-      "--result",
-      resultPath,
-      "--harness-endpoint",
-      endpoint,
-      "--runtime-fault",
-      JSON.stringify({
-        kind: "validation_missing_fields",
-        fields: ["summary"],
-        failedArtifactRefs: ["artifact-ref-producer-1"],
-        reason: "real E2E initial validation failure",
-      }),
-    ]);
-
-    assert.equal(exitCode, 2);
-    assert.equal(harnessCalls, 1);
-    const result = JSON.parse(await readFile(resultPath, "utf8"));
-    assert.equal(result.ok, false);
-    assert.equal(result.artifact.summary, undefined);
-    assert.deepEqual(result.artifact.failedArtifactRefs, ["artifact-ref-producer-1"]);
-    assert.equal(result.artifact.faultInjected.kind, "validation_missing_fields");
-    assert.deepEqual(result.artifact.faultInjected.failedArtifactRefs, ["artifact-ref-producer-1"]);
-    assert.equal(result.events.some((event: { eventType: string }) => event.eventType === "runtime.fault_injected"), true);
-    assert.equal(
-      result.events.some((event: { eventType: string; payload?: { missingFields?: string[] } }) =>
-        event.eventType === "evaluator.completed" && event.payload?.missingFields?.includes("summary")
-      ),
-      true,
-    );
-  } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
-});
-
-test("agent runner CLI exits zero after delivering failed callback", async () => {
-  const root = await mkdtemp(join(tmpdir(), "southstar-agent-runner-failed-callback-"));
-  const envelopePath = join(root, "envelope-failed-callback.json");
-  const resultPath = join(root, "result-failed-callback.json");
-  const faultyEnvelope = envelopeV2();
-  faultyEnvelope.session.maxRepairAttempts = 1;
-  await writeFile(envelopePath, JSON.stringify(faultyEnvelope), "utf8");
-  let callbackBody: { ok?: boolean; artifact?: Record<string, unknown> } | undefined;
-  const server = createServer(async (request, response) => {
-    const body = await readRequestBody(request);
-    response.setHeader("content-type", "application/json");
-    if (request.method === "POST" && request.url === "/harness") {
-      response.end(JSON.stringify({
-        artifact: { summary: "done", commandsRun: ["npm test"], risks: [] },
-        progress: ["harness completed before injected validation failure"],
-        metrics: { tokens: 20, costMicrosUsd: 20, toolCalls: 1 },
-      }));
-      return;
-    }
-    if (request.method === "POST" && request.url === "/callback") {
-      callbackBody = JSON.parse(body) as typeof callbackBody;
-      response.end(JSON.stringify({ ok: true }));
-      return;
-    }
-    response.statusCode = 404;
-    response.end(JSON.stringify({ error: "not found" }));
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  try {
-    const address = server.address();
-    assert.equal(typeof address, "object");
-    const rootUrl = `http://127.0.0.1:${address?.port}`;
-
-    const exitCode = await runAgentRunnerCli([
-      "--envelope",
-      envelopePath,
-      "--attempt-id",
-      "attempt-1",
-      "--result",
-      resultPath,
-      "--harness-endpoint",
-      `${rootUrl}/harness`,
-      "--callback-url",
-      `${rootUrl}/callback`,
-      "--runtime-fault",
-      JSON.stringify({
-        kind: "validation_missing_fields",
-        fields: ["summary"],
-        reason: "callback transport should not retry accepted task failure",
-      }),
-    ]);
-
-    assert.equal(exitCode, 0);
-    assert.equal(callbackBody?.ok, false);
-    assert.equal(callbackBody?.artifact?.summary, undefined);
-    const result = JSON.parse(await readFile(resultPath, "utf8"));
-    assert.equal(result.ok, false);
-  } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
-});
-
 test("agent runner CLI args allow Pi SDK harness when HTTP endpoint is absent", () => {
   const parsed = parseAgentRunnerArgs(["--envelope", "/tmp/envelope.json", "--attempt-id", "attempt-1"], {});
 
   assert.equal(parsed.envelopePath, "/tmp/envelope.json");
   assert.equal(parsed.harnessEndpoint, undefined);
   assert.equal(parsed.harnessProvider, "pi-sdk");
+});
+
+test("agent runner CLI rejects removed runtime fault injection", () => {
+  assert.throws(
+    () => parseAgentRunnerArgs(["--envelope", "/tmp/envelope.json", "--attempt-id", "attempt-1", "--runtime-fault", "{}"], {}),
+    /runtime fault injection is unsupported/,
+  );
+  assert.throws(
+    () => parseAgentRunnerArgs(["--envelope", "/tmp/envelope.json", "--attempt-id", "attempt-1"], {
+      SOUTHSTAR_AGENT_RUNNER_FAULT: "{}",
+    }),
+    /runtime fault injection is unsupported/,
+  );
 });
 
 test("agent runner CLI requires a durable attempt identity", () => {
@@ -453,8 +343,8 @@ function envelopeV2(): TaskEnvelopeV2 {
       skillRefs: [],
       mcpGrantRefs: [],
       memoryScopes: ["software"],
-      contextPolicyRef: "software-context-default",
-      sessionPolicyRef: "software-session-default",
+      contextPolicyRef: "policy.software-context-default",
+      sessionPolicyRef: "policy.software-session-default",
       toolPolicy: { allowedTools: ["read"], deniedTools: [], requiresApprovalFor: [] },
       budgetPolicy: { maxInputTokens: 4096, maxOutputTokens: 1024, maxWallTimeSeconds: 120 },
     },

@@ -4,6 +4,7 @@ id: agent.finance-bookkeeper-controller
 title: "簿记与财务总监"
 scope: "finance"
 status: approved
+runtimeRole: {"id":"finance-bookkeeper-controller","responsibility":"专业簿记与财务总监，精通日常会计操作、财务对账、月末结账流程和内部控制。确保财务记录的准确性、完整性和时效性，始终保持 GAAP 合规和审计就绪状态。","defaultAgentProfileRef":"generated.agent_profile.finance-bookkeeper-controller","allowedAgentProfileRefs":["generated.agent_profile.finance-bookkeeper-controller"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.finance-bookkeeper-controller"
 importSourcePath: "finance/finance-bookkeeper-controller.md"

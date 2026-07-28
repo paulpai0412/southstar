@@ -11,6 +11,8 @@ requiredFields:
   - status
   - summary
   - evidenceRefs
+evidenceFields:
+  - evidenceRefs
 validationRules:
   - rule.completion-status-valid
   - rule.completion-evidence-resolvable

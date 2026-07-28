@@ -4,6 +4,7 @@ id: agent.security-penetration-tester
 title: "渗透测试员"
 scope: "security"
 status: approved
+runtimeRole: {"id":"security-penetration-tester","responsibility":"进攻性安全专家，开展授权的渗透测试、红队行动以及面向网络、Web 应用和云基础设施的漏洞评估。","defaultAgentProfileRef":"generated.agent_profile.security-penetration-tester","allowedAgentProfileRefs":["generated.agent_profile.security-penetration-tester"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.security-penetration-tester"
 importSourcePath: "security/security-penetration-tester.md"

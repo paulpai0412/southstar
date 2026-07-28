@@ -4,6 +4,7 @@ id: agent.design-brand-guardian
 title: "品牌守护者"
 scope: "design"
 status: approved
+runtimeRole: {"id":"design-brand-guardian","responsibility":"专精品牌形象开发、一致性维护和战略品牌定位的品牌策略师和品牌守护专家","defaultAgentProfileRef":"generated.agent_profile.design-brand-guardian","allowedAgentProfileRefs":["generated.agent_profile.design-brand-guardian"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.design-brand-guardian"
 importSourcePath: "design/design-brand-guardian.md"

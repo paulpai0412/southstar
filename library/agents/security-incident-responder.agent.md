@@ -4,6 +4,7 @@ id: agent.security-incident-responder
 title: "事件响应专家"
 scope: "security"
 status: approved
+runtimeRole: {"id":"security-incident-responder","responsibility":"数字取证与事件响应专家，主导数据泄露调查、遏制活跃威胁、协调危机响应，并撰写能防止问题复发的事后复盘报告。","defaultAgentProfileRef":"generated.agent_profile.security-incident-responder","allowedAgentProfileRefs":["generated.agent_profile.security-incident-responder"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.security-incident-responder"
 importSourcePath: "security/security-incident-responder.md"

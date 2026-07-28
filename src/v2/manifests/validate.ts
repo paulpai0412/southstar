@@ -11,6 +11,12 @@ export function validateWorkflowManifest(workflow: SouthstarWorkflowManifest) {
   if (workflow.schemaVersion !== "southstar.v2") {
     issues.push({ path: "workflow.schemaVersion", message: "must be southstar.v2" });
   }
+  if (typeof workflow.domain !== "string" || workflow.domain.trim().length === 0) {
+    issues.push({ path: "workflow.domain", message: "must be a non-empty domain" });
+  }
+  if (typeof workflow.intent !== "string" || workflow.intent.trim().length === 0) {
+    issues.push({ path: "workflow.intent", message: "must be a non-empty intent" });
+  }
   if (!Array.isArray(workflow.tasks)) {
     issues.push({ path: "workflow.tasks", message: "must be an array" });
   }
@@ -20,14 +26,15 @@ export function validateWorkflowManifest(workflow: SouthstarWorkflowManifest) {
   if (!Array.isArray(workflow.evaluators)) {
     issues.push({ path: "workflow.evaluators", message: "must be an array" });
   }
+  validateRuntimePolicyClosure(workflow, issues);
   if (workflow.compiledFrom) {
-    const sourceKind = workflow.compiledFrom.sourceKind ?? "workflow_template";
+    const sourceKind = workflow.compiledFrom.sourceKind;
     const hasTemplateFields = "templateDefinitionId" in workflow.compiledFrom || "templateVersionId" in workflow.compiledFrom;
     if (sourceKind === "library_primitives" && hasTemplateFields) {
       issues.push({ path: "workflow.compiledFrom.sourceKind", message: "library_primitives provenance must not include template fields" });
     }
     if (sourceKind === "workflow_template") {
-      const templateCompiledFrom = workflow.compiledFrom as Extract<SouthstarWorkflowManifest["compiledFrom"], { sourceKind?: "workflow_template" }>;
+      const templateCompiledFrom = workflow.compiledFrom as Extract<SouthstarWorkflowManifest["compiledFrom"], { sourceKind: "workflow_template" }>;
       if (!templateCompiledFrom.templateDefinitionId) {
         issues.push({ path: "workflow.compiledFrom.templateDefinitionId", message: "is required when compiledFrom is present" });
       }
@@ -59,7 +66,7 @@ export function validateWorkflowManifest(workflow: SouthstarWorkflowManifest) {
         validLibraryVersionRefs.push(ref);
       }
       if (sourceKind === "workflow_template") {
-        const templateCompiledFrom = workflow.compiledFrom as Extract<SouthstarWorkflowManifest["compiledFrom"], { sourceKind?: "workflow_template" }>;
+        const templateCompiledFrom = workflow.compiledFrom as Extract<SouthstarWorkflowManifest["compiledFrom"], { sourceKind: "workflow_template" }>;
         if (!validLibraryVersionRefs.includes(templateCompiledFrom.templateVersionId)) {
           issues.push({ path: "workflow.compiledFrom.templateVersionId", message: "must be included in compiledFrom.libraryVersionRefs" });
         }
@@ -83,7 +90,7 @@ export function validateWorkflowManifest(workflow: SouthstarWorkflowManifest) {
         validObjectVersionRefs.push(pair);
       }
       if (sourceKind === "workflow_template") {
-        const templateCompiledFrom = workflow.compiledFrom as Extract<SouthstarWorkflowManifest["compiledFrom"], { sourceKind?: "workflow_template" }>;
+        const templateCompiledFrom = workflow.compiledFrom as Extract<SouthstarWorkflowManifest["compiledFrom"], { sourceKind: "workflow_template" }>;
         const templatePair = validObjectVersionRefs.find((pair) => pair.objectKey === templateCompiledFrom.templateDefinitionId);
         if (templatePair?.versionRef !== templateCompiledFrom.templateVersionId) {
           issues.push({ path: "workflow.compiledFrom.templateDefinitionId", message: "must map to templateVersionId in libraryObjectVersionRefs" });
@@ -142,6 +149,84 @@ export function validateWorkflowManifest(workflow: SouthstarWorkflowManifest) {
   }
 
   return { ok: issues.length === 0, issues };
+}
+
+function validateRuntimePolicyClosure(
+  workflow: SouthstarWorkflowManifest,
+  issues: ValidationIssue[],
+): void {
+  const requiresPolicyClosure = Boolean(
+    workflow.compiledFrom
+      || workflow.contextPolicies
+      || workflow.sessionPolicies
+      || workflow.memoryPolicies
+      || workflow.workspacePolicies,
+  );
+  if (!requiresPolicyClosure) return;
+
+  const contextPolicies = workflow.contextPolicies;
+  const sessionPolicies = workflow.sessionPolicies;
+  const memoryPolicies = workflow.memoryPolicies;
+  const workspacePolicies = workflow.workspacePolicies;
+  for (const [field, value] of [
+    ["contextPolicies", contextPolicies],
+    ["sessionPolicies", sessionPolicies],
+    ["memoryPolicies", memoryPolicies],
+    ["workspacePolicies", workspacePolicies],
+  ] as const) {
+    if (!Array.isArray(value)) {
+      issues.push({ path: `workflow.${field}`, message: "must be an array for a compiled workflow" });
+    }
+  }
+
+  const ids = (value: unknown, path: string): Set<string> => {
+    if (!Array.isArray(value)) return new Set();
+    const seen = new Set<string>();
+    for (const [index, item] of value.entries()) {
+      const id = isRecord(item) && typeof item.id === "string" ? item.id : "";
+      if (!id) {
+        issues.push({ path: `workflow.${path}.${index}.id`, message: "must be a non-empty policy id" });
+        continue;
+      }
+      if (seen.has(id)) issues.push({ path: `workflow.${path}.${index}.id`, message: "must be unique" });
+      seen.add(id);
+    }
+    return seen;
+  };
+  const contextIds = ids(contextPolicies, "contextPolicies");
+  const sessionIds = ids(sessionPolicies, "sessionPolicies");
+  const memoryIds = ids(memoryPolicies, "memoryPolicies");
+  const workspaceIds = ids(workspacePolicies, "workspacePolicies");
+
+  if (Array.isArray(contextPolicies)) {
+    for (const [index, policy] of contextPolicies.entries()) {
+      if (!isRecord(policy) || typeof policy.memoryPolicyRef !== "string" || !memoryIds.has(policy.memoryPolicyRef)) {
+        issues.push({ path: `workflow.contextPolicies.${index}.memoryPolicyRef`, message: "must reference an existing memory policy" });
+      }
+    }
+  }
+  for (const [index, profile] of (workflow.agentProfiles ?? []).entries()) {
+    if (!isRecord(profile)) continue;
+    if (typeof profile.contextPolicyRef !== "string" || !contextIds.has(profile.contextPolicyRef)) {
+      issues.push({ path: `workflow.agentProfiles.${index}.contextPolicyRef`, message: "must reference an existing context policy" });
+    }
+    if (typeof profile.sessionPolicyRef !== "string" || !sessionIds.has(profile.sessionPolicyRef)) {
+      issues.push({ path: `workflow.agentProfiles.${index}.sessionPolicyRef`, message: "must reference an existing session policy" });
+    }
+  }
+  for (const [index, task] of workflow.tasks.entries()) {
+    if (!isRecord(task)) continue;
+    if (task.contextPolicyRef !== undefined && (typeof task.contextPolicyRef !== "string" || !contextIds.has(task.contextPolicyRef))) {
+      issues.push({ path: `workflow.tasks.${index}.contextPolicyRef`, message: "must reference an existing context policy" });
+    }
+    if (task.workspacePolicyRef !== undefined && (typeof task.workspacePolicyRef !== "string" || !workspaceIds.has(task.workspacePolicyRef))) {
+      issues.push({ path: `workflow.tasks.${index}.workspacePolicyRef`, message: "must reference an existing workspace policy" });
+    }
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function validatePinnedArtifactContracts(

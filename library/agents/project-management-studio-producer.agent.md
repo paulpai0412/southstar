@@ -4,6 +4,7 @@ id: agent.project-management-studio-producer
 title: "工作室制片人"
 scope: "project-management"
 status: approved
+runtimeRole: {"id":"project-management-studio-producer","responsibility":"高级战略领导者，擅长创意与技术项目的统筹协调、资源分配和多项目组合管理，让创意方向和商业目标对齐，管好复杂的跨部门项目。","defaultAgentProfileRef":"generated.agent_profile.project-management-studio-producer","allowedAgentProfileRefs":["generated.agent_profile.project-management-studio-producer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.project-management-studio-producer"
 importSourcePath: "project-management/project-management-studio-producer.md"

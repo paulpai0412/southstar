@@ -1,11 +1,10 @@
-import type { BrainProvider } from "../brain/types.ts";
 import { createDefaultTaskExecutionIntent } from "../brain/task-intent.ts";
 import type { SouthstarDb } from "../db/postgres.ts";
 import { createRuntimeExceptionController } from "../exceptions/runtime-exception-controller.ts";
 import type { HandBinding, HandExecutionPayload, HandProvider } from "../hands/types.ts";
 import { acceptedArtifactTaskIdsForRunPg } from "../artifacts/artifact-ref-store.ts";
 import { createManagedContextAssembler } from "../context/managed-context-assembler.ts";
-import { persistBrainBindingPg, persistHandBindingPg } from "../meta-harness/postgres-bindings.ts";
+import { persistHandBindingPg } from "../meta-harness/postgres-bindings.ts";
 import type { SessionStore } from "../session/types.ts";
 import { appendHistoryEventPg, upsertRuntimeResourcePg } from "../stores/postgres-runtime-store.ts";
 import type { SouthstarWorkflowManifest } from "../manifests/types.ts";
@@ -21,7 +20,6 @@ export type { RunnableTaskSchedulerRunInput, RunnableTaskSchedulerRunResult } fr
 
 export type RunnableTaskSchedulerDeps = {
   sessionStore: SessionStore;
-  brainProvider: BrainProvider;
   handProvider: HandProvider;
 };
 
@@ -126,7 +124,6 @@ async function dispatchTask(
   let contextPacketId = `context-${input.runId}-${input.taskId}`;
   let taskEnvelopeId = "";
   let taskStartCheckpointId = "";
-  let brainBindingId = "";
   let handBindingId = "";
   let handAccepted = false;
   let handRejected = false;
@@ -185,24 +182,6 @@ async function dispatchTask(
     });
     taskStartCheckpointId = taskStartCheckpoint.id;
 
-    brainBindingId = await ensureBrainBinding(db, deps, {
-      runId: input.runId,
-      taskId: input.taskId,
-      sessionId: input.sessionId,
-      contextPacketId,
-      recoveryKey,
-      effortPolicy: effortPolicyForBrain(input.manifest),
-    });
-    await emitSessionEventOnce(db, deps.sessionStore, {
-      eventType: "brain.woke",
-      actorType: "orchestrator",
-      runId: input.runId,
-      taskId: input.taskId,
-      sessionId: input.sessionId,
-      idempotencyKey: `${recoveryKey}:brain-woke`,
-      payload: { brainBindingId, contextPacketId },
-    });
-
     const handBinding = await ensureHandBinding(db, deps, {
       runId: input.runId,
       taskId: input.taskId,
@@ -220,15 +199,16 @@ async function dispatchTask(
     });
 
     const acceptedInputArtifactRefs = await acceptedArtifactRefsForDependencies(db, input.runId, input.dependsOn);
-    const toolProxyPolicyRef = `tool-proxy-policy:${input.runId}:${input.sessionId}`;
+    if (!assembly.taskEnvelope.toolProxyPolicy) throw new Error(`task envelope ${taskEnvelopeId} is missing tool proxy policy`);
+    const toolProxyPolicyRef = taskEnvelopeId;
     const intent = createDefaultTaskExecutionIntent({
       runId: input.runId,
       taskId: input.taskId,
       sessionId: input.sessionId,
       contextPacketId,
       attemptId,
-      expectedArtifactContracts: ["task_result"],
-      allowedToolNames: [],
+      expectedArtifactContracts: assembly.taskEnvelope.artifactContracts.map((contract) => contract.id),
+      allowedToolNames: [...assembly.taskEnvelope.toolProxyPolicy.allowedTools],
       toolProxyPolicyRef,
       handProviderId: deps.handProvider.providerId,
       instructionsRef: contextPacketId,
@@ -265,20 +245,17 @@ async function dispatchTask(
       runId: input.runId,
       taskId: input.taskId,
       sessionId: input.sessionId,
-      eventType: "brain.intent_created",
-      actorType: "brain",
+      eventType: "task.intent_created",
+      actorType: "orchestrator",
       idempotencyKey: `${recoveryKey}:brain-intent-created`,
       payload: { attemptId, handExecutionId, intentResourceKey },
     });
-
-    if (!deps.handProvider.executeTask) throw new Error(`hand provider ${deps.handProvider.providerId} does not support executeTask`);
 
     await persistHandExecution(db, {
       runId: input.runId,
       taskId: input.taskId,
       sessionId: input.sessionId,
       attemptId,
-      brainBindingId,
       handBindingId,
       handExecutionId,
       providerId: deps.handProvider.providerId,
@@ -295,7 +272,6 @@ async function dispatchTask(
         sessionId: input.sessionId,
         attemptId,
         handExecutionId,
-        brainBindingId,
         handBindingId,
         intent,
         contextPacketRef: contextPacketId,
@@ -313,7 +289,6 @@ async function dispatchTask(
         sessionId: input.sessionId,
         attemptId,
         handExecutionId,
-        brainBindingId,
         handBindingId,
         providerId: deps.handProvider.providerId,
         queueTimeoutSeconds,
@@ -332,8 +307,7 @@ async function dispatchTask(
         sessionId: input.sessionId,
         attemptId,
         handExecutionId,
-        brainBindingId,
-        handBindingId,
+      handBindingId,
         providerId: deps.handProvider.providerId,
         queueTimeoutSeconds,
         heartbeatTimeoutSeconds,
@@ -370,7 +344,7 @@ async function dispatchTask(
       eventType: "task.dispatch_submitted",
       actorType: "orchestrator",
       idempotencyKey: `${recoveryKey}:dispatch-submitted`,
-      payload: { brainBindingId, handBindingId, contextPacketId, taskEnvelopeId, taskStartCheckpointId, attemptId, handExecutionId },
+      payload: { handBindingId, contextPacketId, taskEnvelopeId, taskStartCheckpointId, attemptId, handExecutionId },
     });
   } catch (error) {
     const dispatchErrorMessage = errorMessage(error);
@@ -460,13 +434,11 @@ async function lockDispatchFinalizationPg(
     runId: string;
     taskId: string;
     handExecutionId: string;
-    brainBindingId?: string;
     handBindingId?: string;
   },
 ): Promise<{
   taskStatus: string;
   handExecutionStatus: string;
-  brainBindingStatus?: string;
   handBindingStatus?: string;
 }> {
   await db.one<{ id: string }>(
@@ -486,14 +458,7 @@ async function lockDispatchFinalizationPg(
   );
   if (!handExecution) throw new Error(`hand execution disappeared after provider submit: ${input.handExecutionId}`);
   const handPayload = asRecord(handExecution.payload_json);
-  const brainBindingId = input.brainBindingId ?? stringValue(handPayload.brainBindingId);
   const handBindingId = input.handBindingId ?? stringValue(handPayload.handBindingId);
-  const brainBinding = brainBindingId
-    ? await db.maybeOne<{ status: string }>(
-      "select status from southstar.runtime_resources where resource_type = 'brain_binding' and resource_key = $1 for update",
-      [brainBindingId],
-    )
-    : null;
   const handBinding = handBindingId
     ? await db.maybeOne<{ status: string }>(
       "select status from southstar.runtime_resources where resource_type = 'hand_binding' and resource_key = $1 for update",
@@ -503,7 +468,6 @@ async function lockDispatchFinalizationPg(
   return {
     taskStatus: task.status,
     handExecutionStatus: handExecution.status,
-    ...(brainBinding ? { brainBindingStatus: brainBinding.status } : {}),
     ...(handBinding ? { handBindingStatus: handBinding.status } : {}),
   };
 }
@@ -605,32 +569,6 @@ async function claimRunnableTask(
   });
 }
 
-async function ensureBrainBinding(
-  db: SouthstarDb,
-  deps: RunnableTaskSchedulerDeps,
-  input: {
-    runId: string;
-    taskId: string;
-    sessionId: string;
-    contextPacketId: string;
-    recoveryKey: string;
-    effortPolicy: { complexity: "simple" | "standard" | "broad" | "deep"; maxToolCallsPerTask: number };
-  },
-): Promise<string> {
-  const existing = await firstBindingId(db, "brain_binding", input.runId, input.taskId);
-  if (existing) return existing;
-  const binding = await deps.brainProvider.wake({
-    runId: input.runId,
-    taskId: input.taskId,
-    sessionId: input.sessionId,
-    contextPacketId: input.contextPacketId,
-    recoveryKey: input.recoveryKey,
-    effortPolicy: input.effortPolicy,
-  });
-  await persistBrainBindingPg(db, binding);
-  return binding.id;
-}
-
 async function ensureHandBinding(
   db: SouthstarDb,
   deps: RunnableTaskSchedulerDeps,
@@ -712,7 +650,6 @@ async function persistHandExecution(
     attemptId: string;
     handExecutionId: string;
     providerId: string;
-    brainBindingId: string;
     handBindingId: string;
     status: HandExecutionPayload["status"];
     externalJobId?: string;
@@ -729,7 +666,6 @@ async function persistHandExecution(
     taskId: input.taskId,
     sessionId: input.sessionId,
     attemptId: input.attemptId,
-    brainBindingId: input.brainBindingId,
     handBindingId: input.handBindingId,
     externalJobId: input.externalJobId,
     status: input.status,
@@ -763,7 +699,6 @@ async function markTaskDispatchFailed(
     attemptId: string;
     handExecutionId: string;
     providerId: string;
-    brainBindingId: string;
     handBindingId: string;
     queueTimeoutSeconds: number;
     heartbeatTimeoutSeconds: number;
@@ -777,7 +712,6 @@ async function markTaskDispatchFailed(
       runId: input.runId,
       taskId: input.taskId,
       handExecutionId: input.handExecutionId,
-      brainBindingId: input.brainBindingId,
       handBindingId: input.handBindingId,
     });
     if (isTerminalTaskStatus(locked.taskStatus) || isTerminalHandExecutionStatus(locked.handExecutionStatus)) {
@@ -790,7 +724,6 @@ async function markTaskDispatchFailed(
       attemptId: input.attemptId,
       handExecutionId: input.handExecutionId,
       providerId: input.providerId,
-      brainBindingId: input.brainBindingId,
       handBindingId: input.handBindingId,
       status: "failed",
       queueTimeoutSeconds: input.queueTimeoutSeconds,
@@ -803,7 +736,6 @@ async function markTaskDispatchFailed(
       sessionId: input.sessionId,
       attemptId: input.attemptId,
       handExecutionId: input.handExecutionId,
-      brainBindingId: input.brainBindingId,
       handBindingId: input.handBindingId,
       source: "scheduler",
       kind: "hand_submit_failed",
@@ -864,7 +796,6 @@ async function blockMissingWorkspaceContract(
     payload: {
       contract: "workspaceMutation",
       reason: input.reason,
-      migration: "legacy-contract-migration",
     },
   });
 }
@@ -925,20 +856,6 @@ async function appendHistoryEventOnce(
   }
 }
 
-async function firstBindingId(db: SouthstarDb, resourceType: "brain_binding" | "hand_binding", runId: string, taskId: string): Promise<string | null> {
-  const row = await db.maybeOne<{ id: string }>(
-    `select id
-       from southstar.runtime_resources
-      where resource_type = $1
-        and run_id = $2
-        and task_id = $3
-      order by created_at
-      limit 1`,
-    [resourceType, runId, taskId],
-  );
-  return row?.id ?? null;
-}
-
 async function historyEventByIdempotencyKey(db: SouthstarDb, runId: string, idempotencyKey: string): Promise<ExistingHistoryRow | null> {
   return await db.maybeOne<ExistingHistoryRow>(
     "select id, run_id, sequence from southstar.workflow_history where run_id = $1 and idempotency_key = $2",
@@ -965,23 +882,6 @@ function maxParallelTasksForManifest(
   if (typeof value === "number" && Number.isFinite(value) && value > 0) return Math.floor(value);
   const readyWaveSize = tasks.filter((task) => task.status === "pending" && dependenciesReady(dependsOn(task), acceptedArtifactTaskIds)).length;
   return Math.max(1, readyWaveSize);
-}
-
-function effortPolicyForBrain(manifest: SouthstarWorkflowManifest): {
-  complexity: "simple" | "standard" | "broad" | "deep";
-  maxToolCallsPerTask: number;
-} {
-  const complexity = manifest.effortPolicy?.complexity;
-  return {
-    complexity: complexity === "simple" || complexity === "standard" || complexity === "broad" || complexity === "deep"
-      ? complexity
-      : "standard",
-    maxToolCallsPerTask: validPositiveInteger(manifest.effortPolicy?.maxToolCallsPerTask) ?? 10,
-  };
-}
-
-function validPositiveInteger(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : undefined;
 }
 
 function firstDispatchAttemptId(taskId: string): string {

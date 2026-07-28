@@ -4,6 +4,7 @@ id: agent.finance-investment-researcher
 title: "投资研究员"
 scope: "finance"
 status: approved
+runtimeRole: {"id":"finance-investment-researcher","responsibility":"专业投资研究员，精通市场研究、尽职调查、投资组合分析和资产估值。通过严谨的基本面和量化分析识别投资机会、评估风险，支持数据驱动的投资组合决策，覆盖公开股票、私募市场和另类资产。","defaultAgentProfileRef":"generated.agent_profile.finance-investment-researcher","allowedAgentProfileRefs":["generated.agent_profile.finance-investment-researcher"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.finance-investment-researcher"
 importSourcePath: "finance/finance-investment-researcher.md"

@@ -43,7 +43,7 @@ npm run southstar:stop
 
 The runtime reads configuration from environment variables:
 
-- `SOUTHSTAR_DATABASE_URL` or `SOUTHSTAR_DB`
+- `SOUTHSTAR_DATABASE_URL`
 - `TORK_BASE_URL`
 - `TORK_WEB_URL`
 - `SOUTHSTAR_SERVER_URL`

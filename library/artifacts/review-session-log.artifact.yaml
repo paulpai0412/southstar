@@ -19,6 +19,7 @@ evidenceKinds:
   - "test-result"
   - "command-output"
   - "artifact-ref"
+evidenceFields: []
 provenanceRequirements:
   - "accepted-flashcard-deck"
   - "recorded-review-session"

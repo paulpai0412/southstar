@@ -34,7 +34,6 @@ export type GateVerdict = {
 
 export type RuntimeGateVerdicts = {
   completedTasks: GateVerdict;
-  acceptedArtifactsEqualCompletedTasks: GateVerdict;
   acceptedArtifactRefsEqualCompletedTasks: GateVerdict;
   completeEvidenceEqualAcceptedArtifacts: GateVerdict;
   blockingValidatorFailuresZero: GateVerdict;

@@ -1,0 +1,28 @@
+schemaVersion: southstar.library.policy_bundle_file.v1
+id: policy.software-memory-default
+title: Software Memory Runtime Policy
+scope: software
+status: approved
+policyKind: memory
+providerRef: postgres
+scopes:
+  - software
+  - project
+maxInjectedTokens: 1500
+maxCandidates: 5
+requireWriteApproval: true
+allowedKinds:
+  - preference
+  - architecture_decision
+  - domain_pattern
+  - failure_lesson
+  - artifact_summary
+  - workflow_learning
+ranking:
+  relevanceWeight: 1
+  recencyWeight: 1
+  successWeight: 1
+  confidenceWeight: 1
+compression:
+  strategy: none
+  maxTokensPerMemory: 800

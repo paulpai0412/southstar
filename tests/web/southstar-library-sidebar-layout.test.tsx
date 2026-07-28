@@ -25,9 +25,9 @@ test("LibrarySidebar renders project scope, sessions, and domain tree selections
           scope: "software",
           counts: {
             agent_definition: 1,
-            agent_spec: 1,
+            agent_definition: 2,
             skill_spec: 1,
-            skill_definition: 1,
+            skill_spec: 2,
             mcp_tool_grant: 1,
             tool_definition: 1,
           },
@@ -45,11 +45,11 @@ test("LibrarySidebar renders project scope, sessions, and domain tree selections
               }],
             },
             {
-              objectKind: "agent_spec",
+              objectKind: "agent_definition",
               objects: [{
                 id: "agent.researcher",
                 objectKey: "agent.researcher",
-                objectKind: "agent_spec",
+                objectKind: "agent_definition",
                 status: "approved",
                 title: "Agent Spec",
                 scope: "software",
@@ -69,11 +69,11 @@ test("LibrarySidebar renders project scope, sessions, and domain tree selections
               }],
             },
             {
-              objectKind: "skill_definition",
+              objectKind: "skill_spec",
               objects: [{
                 id: "skill.codegen",
                 objectKey: "skill.codegen",
-                objectKind: "skill_definition",
+                objectKind: "skill_spec",
                 status: "approved",
                 title: "Skill Definition",
                 scope: "software",

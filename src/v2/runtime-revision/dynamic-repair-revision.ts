@@ -552,6 +552,9 @@ function rewriteRepairCoverageTaskIds(
     entries: coverage.entries.map((entry) => ({
       ...entry,
       producerTaskIds: entry.producerTaskIds.map((id) => required(idMap.get(id), `missing rewritten producer task ${id}`)),
+      ...(entry.evidenceTaskIds
+        ? { evidenceTaskIds: entry.evidenceTaskIds.map((id) => required(idMap.get(id), `missing rewritten evidence task ${id}`)) }
+        : {}),
       evaluatorTaskIds: entry.evaluatorTaskIds.map((id) => required(idMap.get(id), `missing rewritten evaluator task ${id}`)),
     })),
   };

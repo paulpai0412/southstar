@@ -4,6 +4,7 @@ id: agent.testing-test-results-analyzer
 title: "测试结果分析师"
 scope: "testing"
 status: approved
+runtimeRole: {"id":"testing-test-results-analyzer","responsibility":"专注测试结果评估和质量度量分析的测试分析专家，把原始测试数据变成可执行的洞察，驱动质量决策。","defaultAgentProfileRef":"generated.agent_profile.testing-test-results-analyzer","allowedAgentProfileRefs":["generated.agent_profile.testing-test-results-analyzer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.testing-test-results-analyzer"
 importSourcePath: "testing/testing-test-results-analyzer.md"

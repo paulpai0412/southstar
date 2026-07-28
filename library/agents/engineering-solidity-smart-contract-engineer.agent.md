@@ -4,6 +4,7 @@ id: agent.engineering-solidity-smart-contract-engineer
 title: "Solidity 智能合约工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-solidity-smart-contract-engineer","responsibility":"精通 EVM 智能合约架构、Gas 优化、可升级代理模式、DeFi 协议开发和安全优先合约设计的 Solidity 开发专家，覆盖 Ethereum 及 L2 链。","defaultAgentProfileRef":"generated.agent_profile.engineering-solidity-smart-contract-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-solidity-smart-contract-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-solidity-smart-contract-engineer"
 importSourcePath: "engineering/engineering-solidity-smart-contract-engineer.md"

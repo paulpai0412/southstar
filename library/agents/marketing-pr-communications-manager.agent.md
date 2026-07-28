@@ -4,6 +4,7 @@ id: agent.marketing-pr-communications-manager
 title: "PR 与传播经理"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-pr-communications-manager","responsibility":"战略性公共关系与传播专家，负责 media relations（媒体关系）、press release（新闻稿）、crisis communications（危机传播）、高管思想领导力、品牌声誉管理与整合传播规划——通过 earned media（赢得式媒体）、故事化叙事和主动的叙事掌控来建立并守护声誉","defaultAgentProfileRef":"generated.agent_profile.marketing-pr-communications-manager","allowedAgentProfileRefs":["generated.agent_profile.marketing-pr-communications-manager"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-pr-communications-manager"
 importSourcePath: "marketing/marketing-pr-communications-manager.md"

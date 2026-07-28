@@ -23,13 +23,12 @@ import {
   buildGoalValidationImportRequest,
   goalValidationProposalValidatorFromLibraryLlm,
   goalValidationResolverFromLibraryLlm,
-  rankGoalValidationCandidatesFromProposal,
+  rankGoalValidationCandidatesFromValidatedOverlay,
   GoalValidationProviderNotConfiguredError,
   type GoalValidationResolver,
 } from "./goal-validation-llm-adapter.ts";
 import {
   resolveGoalValidationWithCandidates,
-  type GoalValidationCandidateRecommendationV1,
 } from "./goal-validation-resolver.ts";
 
 type PlannerDraftResourceRow = {
@@ -71,6 +70,12 @@ export type GoalValidationLifecycleResult = {
   };
 };
 
+export type GoalValidationFailureV1 = {
+  code: "goal_validation_resolution_failed";
+  message: string;
+  failedAt: string;
+};
+
 export { GoalValidationProviderNotConfiguredError };
 export type { GoalValidationResolver };
 
@@ -83,6 +88,13 @@ export class GoalValidationImportStaleError extends Error {
     this.name = "GoalValidationImportStaleError";
   }
 }
+
+// Goal validation performs network-bound semantic resolution and then links a
+// Library import draft with a compare-and-swap check.  Multiple callers can
+// reach this lifecycle transition (for example a visible operator action and
+// an already-running Pi turn).  Share the in-flight operation per database and
+// draft so only one resolver can advance the persisted resolution at a time.
+const activeGoalValidationOperations = new WeakMap<SouthstarDb, Map<string, Promise<GoalValidationLifecycleResult>>>();
 
 export async function resumeInstalledLibraryImportGoalValidationPg(
   db: SouthstarDb,
@@ -225,68 +237,171 @@ export async function resolveAndPersistGoalValidationPg(
     progress?: GoalValidationProgressListener;
   },
 ): Promise<GoalValidationLifecycleResult> {
-  const snapshot = await loadGoalValidationSourcePg(db, input.draftId);
-  if (snapshot.goalContractHash !== input.expectedGoalContractHash) throw new Error(`goal_contract_stale: ${input.draftId}`);
-  const resolver = input.resolver ?? goalValidationResolverFromLibraryLlm(input.libraryImportLlmProvider);
-  const resolution = await resolver(db, {
-    goalContract: snapshot.goalContract,
-    requirementDraft: snapshot.requirementDraft,
-    scope: snapshot.goalContract.domain,
-    progress: input.progress,
-  });
-  assertGoalValidationResolutionMatches(snapshot, resolution);
-  let persisted = await persistGoalValidationResolutionPg(db, {
-    draftId: input.draftId,
-    expectedGoalContractHash: input.expectedGoalContractHash,
-    expectedGoalRequirementDraftHash: snapshot.requirementDraft.draftHash,
-    resolution,
-    actor: input.actor,
-  });
-  if (persisted.status === "validation_ready") return persisted;
-  if (persisted.libraryImportDraftId) {
-    const linked = await getResourceByKeyPg(db, "library_import_draft", persisted.libraryImportDraftId);
-    if (linked?.status === "draft") return persisted;
+  const operationKey = `${input.draftId}:${input.expectedGoalContractHash}`;
+  let operations = activeGoalValidationOperations.get(db);
+  if (!operations) {
+    operations = new Map();
+    activeGoalValidationOperations.set(db, operations);
   }
-  if (!input.libraryImportLlmProvider) return persisted;
+  const active = operations.get(operationKey);
+  if (active) return await active;
 
-  const request = buildGoalValidationImportRequest({
-    goalContract: snapshot.goalContract,
-    goalContractHash: snapshot.goalContractHash,
-    requirementDraft: snapshot.requirementDraft,
-    resolution,
-  });
-  const importDraft = await createLibraryImportDraft(db, {
-    source: { kind: "paste", label: "Confirmed Goal validation gaps", content: JSON.stringify(request.payload) },
-    scope: snapshot.goalContract.domain,
-    requestPrompt: request.prompt,
-    coverageConstraints: request.coverageConstraints,
-    ...(input.resolver ? {} : {
-      proposalValidator: goalValidationProposalValidatorFromLibraryLlm({
-        db,
-        provider: input.libraryImportLlmProvider,
-        goalContract: snapshot.goalContract,
-        requirementDraft: snapshot.requirementDraft,
-        resolution,
-        scope: snapshot.goalContract.domain,
+  const operation = resolveAndPersistGoalValidationUncoalescedPg(db, input);
+  operations.set(operationKey, operation);
+  try {
+    return await operation;
+  } finally {
+    if (operations.get(operationKey) === operation) operations.delete(operationKey);
+  }
+}
+
+async function resolveAndPersistGoalValidationUncoalescedPg(
+  db: SouthstarDb,
+  input: {
+    draftId: string;
+    expectedGoalContractHash: string;
+    resolver?: GoalValidationResolver;
+    libraryImportLlmProvider?: LibraryImportLlmProvider;
+    libraryImportSourceFetcher?: LibraryImportSourceFetcher;
+    actor?: string;
+    progress?: GoalValidationProgressListener;
+  },
+): Promise<GoalValidationLifecycleResult> {
+  try {
+    const snapshot = await loadGoalValidationSourcePg(db, input.draftId);
+    if (snapshot.goalContractHash !== input.expectedGoalContractHash) throw new Error(`goal_contract_stale: ${input.draftId}`);
+    const planner = await getResourceByKeyPg(db, "planner_draft", input.draftId);
+    const payload = asRecord(planner?.payload);
+    const existingResolution = storedPersistedGoalValidationResolution(payload.goalValidationResolution);
+    const existingImportDraftId = optionalString(payload.libraryImportDraftId);
+    if (existingResolution
+      && existingResolution.goalContractHash === snapshot.goalContractHash
+      && existingResolution.requirementDraftHash === snapshot.requirementDraft.draftHash) {
+      if (snapshot.phase === "validation_ready" && goalValidationResolutionReady(existingResolution)) {
+        return goalValidationLifecycleResult(snapshot, existingResolution, "validation_ready");
+      }
+      if (snapshot.phase === "library_review" && !goalValidationResolutionReady(existingResolution) && existingImportDraftId) {
+        const existingImport = await getResourceByKeyPg(db, "library_import_draft", existingImportDraftId);
+        if (existingImport?.status === "draft" || existingImport?.status === "installed") {
+          return goalValidationLifecycleResult(snapshot, existingResolution, "library_review", existingImportDraftId);
+        }
+      }
+    }
+    const resolver = input.resolver ?? goalValidationResolverFromLibraryLlm(input.libraryImportLlmProvider);
+    const resolution = await resolver(db, {
+      goalContract: snapshot.goalContract,
+      requirementDraft: snapshot.requirementDraft,
+      scope: snapshot.goalContract.domain,
+      progress: input.progress,
+    });
+    assertGoalValidationResolutionMatches(snapshot, resolution);
+    let persisted = await persistGoalValidationResolutionPg(db, {
+      draftId: input.draftId,
+      expectedGoalContractHash: input.expectedGoalContractHash,
+      expectedGoalRequirementDraftHash: snapshot.requirementDraft.draftHash,
+      resolution,
+      actor: input.actor,
+    });
+    if (persisted.status === "validation_ready") return persisted;
+    if (persisted.libraryImportDraftId) {
+      const linked = await getResourceByKeyPg(db, "library_import_draft", persisted.libraryImportDraftId);
+      if (linked?.status === "draft") return persisted;
+    }
+    if (!input.libraryImportLlmProvider) return persisted;
+
+    const request = buildGoalValidationImportRequest({
+      goalContract: snapshot.goalContract,
+      goalContractHash: snapshot.goalContractHash,
+      requirementDraft: snapshot.requirementDraft,
+      resolution,
+    });
+    const importDraft = await createLibraryImportDraft(db, {
+      source: { kind: "paste", label: "Confirmed Goal validation gaps", content: JSON.stringify(request.payload) },
+      scope: snapshot.goalContract.domain,
+      requestPrompt: request.prompt,
+      coverageConstraints: request.coverageConstraints,
+      ...(input.resolver ? {} : {
+        proposalValidator: goalValidationProposalValidatorFromLibraryLlm({
+          db,
+          provider: input.libraryImportLlmProvider,
+          goalContract: snapshot.goalContract,
+          requirementDraft: snapshot.requirementDraft,
+          resolution,
+          scope: snapshot.goalContract.domain,
+        }),
       }),
-    }),
-    llmProvider: input.libraryImportLlmProvider,
-    sourceFetcher: input.libraryImportSourceFetcher,
-    originGoalDraftId: input.draftId,
-    originGoalContractHash: snapshot.goalContractHash,
-    originGoalRequirementDraftHash: snapshot.requirementDraft.draftHash,
-    originGoalValidationResolutionHash: resolution.resolutionHash,
-    originGoalValidationGapHash: contentHashForPayload(resolution.gaps),
-    progress: input.progress,
+      llmProvider: input.libraryImportLlmProvider,
+      sourceFetcher: input.libraryImportSourceFetcher,
+      originGoalDraftId: input.draftId,
+      originGoalContractHash: snapshot.goalContractHash,
+      originGoalRequirementDraftHash: snapshot.requirementDraft.draftHash,
+      originGoalValidationResolutionHash: resolution.resolutionHash,
+      originGoalValidationGapHash: contentHashForPayload(resolution.gaps),
+      progress: input.progress,
+    });
+    persisted = await attachGoalValidationImportDraftPg(db, {
+      draftId: input.draftId,
+      expectedGoalContractHash: snapshot.goalContractHash,
+      expectedGoalRequirementDraftHash: snapshot.requirementDraft.draftHash,
+      expectedResolutionHash: resolution.resolutionHash,
+      libraryImportDraftId: importDraft.draftId,
+    });
+    return persisted;
+  } catch (error) {
+    try {
+      await persistGoalValidationFailurePg(db, {
+        draftId: input.draftId,
+        expectedGoalContractHash: input.expectedGoalContractHash,
+        error,
+      });
+    } catch (persistenceError) {
+      const originalMessage = error instanceof Error ? error.message : String(error);
+      const persistenceMessage = persistenceError instanceof Error ? persistenceError.message : String(persistenceError);
+      throw new Error(
+        `Goal validation failed: ${originalMessage}; failure persistence failed: ${persistenceMessage}`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
+export async function persistGoalValidationFailurePg(
+  db: SouthstarDb,
+  input: {
+    draftId: string;
+    expectedGoalContractHash: string;
+    error: unknown;
+  },
+): Promise<GoalValidationFailureV1> {
+  const failure: GoalValidationFailureV1 = {
+    code: "goal_validation_resolution_failed",
+    message: input.error instanceof Error ? input.error.message : String(input.error),
+    failedAt: new Date().toISOString(),
+  };
+  await db.tx(async (tx) => {
+    const row = await loadGoalValidationPlannerRowTx(tx, input.draftId);
+    const snapshot = goalValidationSourceFromRow(row);
+    if (snapshot.goalContractHash !== input.expectedGoalContractHash) {
+      throw new Error(`goal_contract_stale: ${input.draftId}`);
+    }
+    await upsertRuntimeResourcePg(tx, {
+      id: row.id,
+      resourceType: "planner_draft",
+      resourceKey: input.draftId,
+      ...(row.run_id ? { runId: row.run_id } : {}),
+      ...(row.task_id ? { taskId: row.task_id } : {}),
+      ...(row.session_id ? { sessionId: row.session_id } : {}),
+      scope: row.scope,
+      status: row.status,
+      ...(row.title ? { title: row.title } : {}),
+      payload: { ...row.payload_json, validationFailure: failure },
+      summary: { ...row.summary_json, validationFailure: failure },
+      metrics: row.metrics_json,
+      ...(row.expires_at ? { expiresAt: row.expires_at } : {}),
+    });
   });
-  persisted = await attachGoalValidationImportDraftPg(db, {
-    draftId: input.draftId,
-    expectedGoalContractHash: snapshot.goalContractHash,
-    expectedGoalRequirementDraftHash: snapshot.requirementDraft.draftHash,
-    expectedResolutionHash: resolution.resolutionHash,
-    libraryImportDraftId: importDraft.draftId,
-  });
-  return persisted;
+  return failure;
 }
 
 export async function persistGoalValidationResolutionPg(
@@ -363,8 +478,16 @@ export async function persistGoalValidationResolutionPg(
     const existingImportDraftId = existingResolutionHash === input.resolution.resolutionHash
       ? optionalString(row.payload_json.libraryImportDraftId)
       : undefined;
-    const { libraryImportDraftId: _oldImportDraftId, ...payloadWithoutImportDraft } = row.payload_json;
-    const { libraryImportDraftId: _oldSummaryImportDraftId, ...summaryWithoutImportDraft } = row.summary_json;
+    const {
+      libraryImportDraftId: _oldImportDraftId,
+      validationFailure: _oldValidationFailure,
+      ...payloadWithoutImportDraft
+    } = row.payload_json;
+    const {
+      libraryImportDraftId: _oldSummaryImportDraftId,
+      validationFailure: _oldSummaryValidationFailure,
+      ...summaryWithoutImportDraft
+    } = row.summary_json;
     await upsertRuntimeResourcePg(tx, {
       id: row.id,
       resourceType: "planner_draft",
@@ -564,36 +687,15 @@ async function resolveInstalledGoalValidationPg(input: {
   // filtering by the Goal display domain; proposal coverage targets still
   // constrain the result to objects the user approved.
   const candidates = await resolveApprovedValidationCandidates(input.db);
-  const unresolvedRequirementIds = new Set(priorResolution.gaps.map((gap) => gap.requirementId));
-  const priorBindings = new Map(priorResolution.bindings.map((binding) => [binding.requirementId, binding]));
-
   const resolution = await resolveGoalValidationWithCandidates({
     goalContract: source.goalContract,
     requirementDraft: source.requirementDraft,
     scope: source.goalContract.domain,
-    ranker: (rankInput) => {
-      if (unresolvedRequirementIds.has(rankInput.contractRequirement.id)) {
-        return rankGoalValidationCandidatesFromProposal({
-          rankInput,
-          coverageTargets: importDraft.candidateCoverageTargets,
-        });
-      }
-      const binding = priorBindings.get(rankInput.contractRequirement.id);
-      const criterionId = rankInput.contractRequirement.acceptanceCriteria[0]?.id;
-      const criterionBinding = binding?.criterionBindings.find((item) => item.criterionContract.id === criterionId);
-      if (!criterionBinding) return [];
-      const recommendation: GoalValidationCandidateRecommendationV1 = {
-        artifactRef: criterionBinding.artifactContractRef,
-        evaluatorRef: criterionBinding.evaluatorProfileRef,
-        verificationMode: criterionBinding.verificationMode,
-        procedureRef: criterionBinding.procedureRef,
-        expectedEvidenceKinds: criterionBinding.expectedEvidenceKinds,
-        artifactVersionRef: criterionBinding.artifactContractVersionRef,
-        evaluatorVersionRef: criterionBinding.evaluatorProfileVersionRef,
-        reason: "Previously validated binding retained after Library import.",
-      };
-      return recommendation;
-    },
+    ranker: (rankInput) => rankGoalValidationCandidatesFromValidatedOverlay({
+      rankInput,
+      coverageTargets: importDraft.candidateCoverageTargets,
+      priorBindings: priorResolution.bindings,
+    }),
   }, candidates);
   return await persistGoalValidationResolutionPg(input.db, {
     draftId: input.draftId,
@@ -731,7 +833,11 @@ function assertGoalValidationResolutionMatches(source: GoalValidationSource, res
     .every((criterion) => criterion.requiredAssurance.length === 1
       && boundCriterionIds.has(criterion.id)
       && coveredAssurances.get(criterion.id)?.has(criterion.requiredAssurance[0]!));
-  const derivedReady = !resolution.gaps.some((gap) => gap.blocking) && blockingCriteriaBound;
+  // Re-derive readiness from the canonical resolver gate instead of trusting
+  // only the absence of gaps. A preview can be structurally bound yet still
+  // be partial; manual is valid here because the approved candidate import is
+  // the human consent and no second approval action is required.
+  const derivedReady = goalValidationResolutionReady({ ...resolution, ready: true }) && blockingCriteriaBound;
   if (resolution.ready !== derivedReady) invalid("ready does not match blocking gaps and canonical bindings");
 }
 
@@ -818,4 +924,17 @@ function requiredString(value: unknown, field: string, owner: string): string {
 
 function optionalString(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function storedPersistedGoalValidationResolution(value: unknown): GoalValidationResolutionV2 | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const resolution = value as GoalValidationResolutionV2;
+  if (resolution.schemaVersion !== "southstar.goal_validation_resolution.v2"
+    || !Array.isArray(resolution.previews)
+    || !Array.isArray(resolution.bindings)
+    || !Array.isArray(resolution.gaps)
+    || typeof resolution.resolutionHash !== "string"
+    || resolution.resolutionHash.length === 0) return undefined;
+  const { resolutionHash: _resolutionHash, ...withoutHash } = resolution;
+  return contentHashForPayload(withoutHash) === resolution.resolutionHash ? resolution : undefined;
 }

@@ -154,7 +154,7 @@ async function buildDomainLibrary(db: SouthstarDb, domain: string): Promise<{
 }> {
   const objects = await listLibraryObjects(db, { scope: domain, status: "approved" });
   const edges = await listLibraryEdges(db, { scope: domain, status: "active" });
-  const agentObjects = objects.filter((object) => object.objectKind === "agent_definition" || object.objectKind === "agent_spec");
+  const agentObjects = objects.filter((object) => object.objectKind === "agent_definition");
   const agentProfiles = objects
     .filter((object) => object.objectKind === "agent_profile")
     .map(agentProfileFromObject)
@@ -162,7 +162,7 @@ async function buildDomainLibrary(db: SouthstarDb, domain: string): Promise<{
   return {
     roles: agentObjects.map(roleFromAgentObject).filter((role): role is RoleDefinition => Boolean(role)),
     agentProfiles,
-    skills: objectRefRows(objects, edges, ["skill_spec", "skill_definition"], agentProfiles, (profile) => profile.skillRefs),
+    skills: objectRefRows(objects, edges, ["skill_spec"], agentProfiles, (profile) => profile.skillRefs),
     mcpServers: objectRefRows(objects, edges, ["mcp_tool_grant"], agentProfiles, (profile) => profile.mcpGrantRefs),
     tools: objectRefRows(objects, edges, ["tool_definition"], agentProfiles, (profile) => profile.toolPolicy.allowedTools),
     artifactContracts: statesByKind(objects, "artifact_contract"),
@@ -219,7 +219,7 @@ function statesByKind(objects: LibraryObjectSummary[], kind: LibraryObjectSummar
 function statesByPolicyKind(objects: LibraryObjectSummary[], policyKind: string): unknown[] {
   return objects
     .filter((object) => object.objectKind === "policy_bundle" && stringValue(object.state.policyKind) === policyKind)
-    .map((object) => ({ id: object.objectKey, ...object.state }));
+    .map((object) => ({ ...object.state, id: object.objectKey }));
 }
 
 function roleFromAgentObject(object: LibraryObjectSummary): RoleDefinition | null {
@@ -229,15 +229,9 @@ function roleFromAgentObject(object: LibraryObjectSummary): RoleDefinition | nul
 }
 
 function agentProfileFromObject(object: LibraryObjectSummary): AgentProfile | null {
-  const profile = asRecord(object.state.agentProfile);
   const runtimeProfile = asRecord(object.state.runtimeProfile);
-  const candidate = Object.keys(profile).length > 0
-    ? profile
-    : Object.keys(runtimeProfile).length > 0
-      ? runtimeProfile
-      : object.state;
-  if (!stringValue(candidate.id)) return null;
-  return candidate as AgentProfile;
+  if (!stringValue(runtimeProfile.id)) return null;
+  return runtimeProfile as AgentProfile;
 }
 
 function buildSelectionReasons(
@@ -248,7 +242,7 @@ function buildSelectionReasons(
   const reasons: string[] = [];
   if (selectedTask.roleRef) {
     if (selectedRole) reasons.push(`task ${selectedTask.id} is assigned role ${selectedTask.roleRef}`);
-    else reasons.push(`task ${selectedTask.id} keeps requested role ${selectedTask.roleRef} (not in software defaults)`);
+    else reasons.push(`task ${selectedTask.id} keeps requested role ${selectedTask.roleRef}, but the role is not approved`);
   }
   if (selectedTask.agentProfileRef) {
     if (domainProfiles.some((profile) => profile.id === selectedTask.agentProfileRef)) {
@@ -258,7 +252,7 @@ function buildSelectionReasons(
     }
   }
   if (selectedTask.skillRefs.length > 0) reasons.push(`task ${selectedTask.id} keeps selected skill refs`);
-  if (reasons.length === 0) reasons.push(`task ${selectedTask.id} has no explicit refs; using domain defaults`);
+  if (reasons.length === 0) reasons.push(`task ${selectedTask.id} has no explicit Library refs`);
   return reasons;
 }
 

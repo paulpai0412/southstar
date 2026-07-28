@@ -7,6 +7,9 @@ validatesArtifactRefs:
   - "artifact.flashcard-deck-contract"
 requiredInputs:
   - "accepted-artifact"
+semanticTags:
+  - "flashcard"
+  - "deck"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 verificationModes:
   - "deterministic"

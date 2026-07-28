@@ -1,5 +1,6 @@
 import type { SouthstarDb } from "../../db/postgres.ts";
 import { unsupportedPiRuntimeToolNames } from "../../harness/pi-runtime-tools.ts";
+import { isRuntimeRoleDefinition } from "../importers/library-import-candidate-schema.ts";
 import { listLibraryObjects } from "../library-graph-store.ts";
 import type { LibraryObjectSummary } from "../types.ts";
 
@@ -17,7 +18,7 @@ export async function resolveGraphProfileCandidates(
   void input;
   const objects = await listLibraryObjects(db, { status: "approved" });
   return {
-    agents: objects.filter((object) => object.objectKind === "agent_definition").map((object) => object.objectKey),
+    agents: objects.filter((object) => object.objectKind === "agent_definition" && isRuntimeProfilePrimitiveCandidate(object)).map((object) => object.objectKey),
     skills: objects.filter((object) => object.objectKind === "skill_spec" && isRuntimeProfilePrimitiveCandidate(object)).map((object) => object.objectKey),
     tools: objects.filter((object) => object.objectKind === "tool_definition" && isRuntimeProfilePrimitiveCandidate(object)).map((object) => object.objectKey),
     mcpGrants: objects.filter((object) => object.objectKind === "mcp_tool_grant" && isRuntimeProfilePrimitiveCandidate(object)).map((object) => object.objectKey),
@@ -27,11 +28,12 @@ export async function resolveGraphProfileCandidates(
 export function isRuntimeProfilePrimitiveCandidate(object: LibraryObjectSummary): boolean {
   const state = object.state;
   switch (object.objectKind) {
+    case "agent_definition":
+      return isRuntimeRoleDefinition(state.runtimeRole);
     case "skill_spec":
-    case "skill_definition":
       if (stringValue(state.purpose) === "goal_design") return false;
       if (stringValue(state.purpose) === "composer_guidance") return false;
-      return stringValue(state.body) !== undefined || stringValue(state.instructions) !== undefined;
+      return stringValue(state.body) !== undefined;
     case "tool_definition":
       return stringArray(state.runtimeToolNames).length > 0
         && unsupportedPiRuntimeToolNames(stringArray(state.runtimeToolNames)).length === 0;

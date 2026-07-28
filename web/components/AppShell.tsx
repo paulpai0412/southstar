@@ -369,6 +369,16 @@ export function AppShell() {
       return;
     }
 
+    const preferredRunId = defaultSelection?.runId && runs.some((run) => run.runId === defaultSelection.runId)
+      ? defaultSelection.runId
+      : null;
+    if (preferredRunId) {
+      setOperatorSelectedRunId(preferredRunId);
+      setOperatorSelectedTaskId(defaultSelection?.taskId ?? null);
+      setOperatorSelectedIncidentId(defaultSelection?.attentionItemId ?? null);
+      return;
+    }
+
     setOperatorSelectedRunId(null);
     setOperatorSelectedTaskId(null);
     setOperatorSelectedIncidentId(null);
@@ -799,7 +809,7 @@ export function AppShell() {
   }, [persistGoalWorkflowState]);
 
   const handleGoalDesignComposed = useCallback((selection: GoalSliceSelection) => {
-    handleGoalSlicePackageChange({ ...selection, goalDesignPhase: "dag_validated" });
+    handleGoalSlicePackageChange({ ...selection, goalDesignPhase: "dag_composed" });
   }, [handleGoalSlicePackageChange]);
 
   const handleCreateGoalSliceRevision = useCallback(async (selection: GoalSliceSelection) => {

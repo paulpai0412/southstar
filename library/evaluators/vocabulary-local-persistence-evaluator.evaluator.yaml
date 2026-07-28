@@ -1,0 +1,54 @@
+schemaVersion: southstar.library.evaluator_profile_file.v1
+id: evaluator.vocabulary-local-persistence-evaluator
+title: "Vocabulary Local Persistence Evaluator"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "vocabulary"
+  - "flashcards"
+  - "local-persistence"
+validatesArtifactRefs:
+  - "artifact.vocabulary-local-persistence-evidence"
+requiredInputs:
+  - "artifact.vocabulary-local-persistence-evidence"
+evidenceKinds:
+  - "screenshot"
+  - "test-result"
+  - "url"
+  - "command-output"
+verificationModes:
+  - "browser_interaction"
+  - "deterministic"
+  - "semantic_review"
+verificationProcedures:
+  - id: "browser-add-list-visibility"
+    checkKind: "browser_interaction"
+    instruction: "Verify browser execution evidence shows that submitting valid vocabulary values creates a visible list row containing matching word, translation, and example sentence values."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "test-result"
+      - "url"
+  - id: "deterministic-local-persistence"
+    checkKind: "deterministic"
+    instruction: "Verify deterministic test and command evidence confirms vocabulary entries persist locally and are retrievable after reload or restart boundaries."
+    allowedEvidenceKinds:
+      - "command-output"
+      - "test-result"
+  - id: "local-persistence-coverage-review"
+    checkKind: "semantic_review"
+    instruction: "Review the combined browser and deterministic evidence set for full requirement-level coverage of add/list behavior and local persistence assurance."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "test-result"
+      - "url"
+      - "command-output"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-evidence"
+  - "schema-nonconformance"
+  - "ui-regression"
+  - "persistence-regression"
+importDraftId: "library-import-goal-0bd7f99f3cab8493ba3e0d5c17b05e8a"
+importCandidateKey: "evaluator.vocabulary-local-persistence-evaluator"
+importSourcePath: "Confirmed-Goal-validation-gaps.md"

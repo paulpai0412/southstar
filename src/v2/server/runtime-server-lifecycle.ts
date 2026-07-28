@@ -3,7 +3,6 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
 import { dirname, resolve } from "node:path";
-import { createPiBrainProvider } from "../brain/pi-brain-provider.ts";
 import { loadSouthstarEnv, type SouthstarEnv } from "../config/env.ts";
 import { openSouthstarDb } from "../db/postgres.ts";
 import { createGithubLibraryImportSourceFetcher } from "../design-library/importers/library-source-fetcher.ts";
@@ -400,15 +399,24 @@ async function createRuntime(
   const libraryPlannerClient = env.piPlannerEndpoint
     ? createHttpPiPlannerClient({ endpoint: env.piPlannerEndpoint, sessionKind: "library" })
     : createPiSdkPlannerClient({ timeoutMs: env.piPlannerTimeoutMs, sessionKind: "library" });
+  const plannerModel = process.env.SOUTHSTAR_WORKFLOW_COMPOSER_MODEL?.trim()
+    ?? (await resolvePiDefaultRuntimeProfileBinding())?.model;
   const workflowComposer = new LlmWorkflowComposer({
-    model: process.env.SOUTHSTAR_WORKFLOW_COMPOSER_MODEL ?? "southstar-runtime-workflow-composer",
+    ...(plannerModel ? { model: plannerModel } : {}),
     composerSop: () => loadWorkflowComposerSopPg(db),
     runtimeProfileBinding: resolvePiDefaultRuntimeProfileBinding,
     runtimeBindingCapabilities: runtimeBindingCapabilitiesFromEnv(),
     client: {
-      generateText: (input) => workflowPlannerClientForInput(input.cwd).generate(input.prompt),
+      generateText: (input) => workflowPlannerClientForInput(input.cwd).generate(
+        input.prompt,
+        input.responseSchema ? { responseSchema: input.responseSchema } : undefined,
+      ),
       generateTextStream: plannerClient.generateStream
-        ? (input, handlers) => workflowPlannerClientForInput(input.cwd).generateStream!(input.prompt, { onDelta: handlers.onDelta })
+        ? (input, handlers) => workflowPlannerClientForInput(input.cwd).generateStream!(
+          input.prompt,
+          { onDelta: handlers.onDelta },
+          input.responseSchema ? { responseSchema: input.responseSchema } : undefined,
+        )
         : undefined,
     },
   });
@@ -421,6 +429,7 @@ async function createRuntime(
     port,
     db,
     plannerClient,
+    ...(plannerModel ? { plannerModel } : {}),
     workflowComposer,
     executorProvider,
     torkObservationClient: {
@@ -432,21 +441,20 @@ async function createRuntime(
     callbackUrl: `${baseUrl}/api/v2/tork/callback`,
     libraryRoot: options.libraryRoot,
     libraryImportSourceFetcher: createGithubLibraryImportSourceFetcher(),
-    libraryImportLlmProvider: async ({ prompt, sourceRepoPath }) => {
+    libraryImportLlmProvider: async ({ prompt, sourceRepoPath, responseSchema }) => {
       if (!env.piPlannerEndpoint && sourceRepoPath) {
         return createPiSdkPlannerClient({
           cwd: sourceRepoPath,
           noTools: null,
           sessionKind: "library",
           timeoutMs: env.piPlannerTimeoutMs,
-        }).generate(prompt);
+        }).generate(prompt, responseSchema ? { responseSchema } : {});
       }
-      return libraryPlannerClient.generate(prompt);
+      return libraryPlannerClient.generate(prompt, responseSchema ? { responseSchema } : {});
     },
     runtimeLoopRegistry: createRuntimeLoopRegistry(),
     managedRuntime: {
       sessionStore: createPostgresSessionStore(db),
-      brainProvider: createPiBrainProvider(),
       handProvider: createTorkHandProvider({
         executorProvider,
         callbackUrl: `${baseUrl}/api/v2/tork/callback`,

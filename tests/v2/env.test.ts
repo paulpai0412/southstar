@@ -42,11 +42,3 @@ test("loads explicit v2 env values", () => {
     codexCliPath: "/usr/bin/codex",
   });
 });
-
-test("keeps SOUTHSTAR_DB as transitional compatibility alias behind SOUTHSTAR_DATABASE_URL", () => {
-  assert.equal(loadSouthstarEnv({ SOUTHSTAR_DB: "postgres://legacy/db" }).databaseUrl, "postgres://legacy/db");
-  assert.equal(loadSouthstarEnv({
-    SOUTHSTAR_DB: "postgres://legacy/db",
-    SOUTHSTAR_DATABASE_URL: "postgres://primary/db",
-  }).databaseUrl, "postgres://primary/db");
-});

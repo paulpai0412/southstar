@@ -17,7 +17,11 @@ import {
   type GoalValidationCandidateRanker,
   type GoalValidationCandidateRecommendationV1,
 } from "../../src/v2/orchestration/goal-validation-resolver.ts";
-import { rankGoalValidationCandidatesFromProposal } from "../../src/v2/orchestration/goal-validation-llm-adapter.ts";
+import {
+  goalValidationProposalValidatorFromLibraryLlm,
+  rankGoalValidationCandidatesFromProposal,
+  rankGoalValidationCandidatesFromValidatedOverlay,
+} from "../../src/v2/orchestration/goal-validation-llm-adapter.ts";
 import type { GoalContractV1 } from "../../src/v2/orchestration/goal-contract.ts";
 import type { GoalRequirementDraftV1 } from "../../src/v2/orchestration/goal-requirement-draft.ts";
 import type { SouthstarDb } from "../../src/v2/db/postgres.ts";
@@ -79,6 +83,184 @@ test("proposal ranker selects a procedure matching the atomic assurance mode", (
   assert.deepEqual(result.map((recommendation) => recommendation.procedureRef), ["procedure.semantic"]);
 });
 
+test("proposal validation preserves artifact evidenceFields through executable contract validation", async () => {
+  await withDb(async (db) => {
+    const contract = confirmedContract();
+    const draft = confirmedRequirementDraft();
+    const requirement = contract.requirements[0]!;
+    const criterion = requirement.acceptanceCriteria[0]!;
+    const initialResolution = await resolveGoalValidationPg(db, {
+      goalContract: contract,
+      requirementDraft: draft,
+      ranker: { rank: async () => [] },
+    });
+    const validateProposal = goalValidationProposalValidatorFromLibraryLlm({
+      db,
+      provider: async () => ({}),
+      goalContract: contract,
+      requirementDraft: draft,
+      resolution: initialResolution,
+      scope: "article",
+    });
+    const artifactRef = "artifact.proposed-validation-evidence";
+    const evaluatorRef = "evaluator.proposed-validation-evidence";
+    await assert.doesNotReject(() => validateProposal({
+      candidates: [{
+        objectKey: artifactRef,
+        kind: "artifact",
+        title: "Proposed validation evidence",
+        semanticTags: ["offline", "article"],
+        scope: "article",
+        artifactType: "validation_evidence",
+        mediaTypes: ["application/json"],
+        evidenceKinds: ["screenshot"],
+        validationRules: ["rule.validation-evidence"],
+        schemaRef: "schema.validation-evidence.v1",
+        requiredFields: ["evidence"],
+        evidenceFields: ["evidence"],
+        provenanceRequirements: ["workspace-artifact"],
+        selectedByDefault: true,
+      }, {
+        objectKey: evaluatorRef,
+        kind: "evaluator",
+        title: "Proposed validation evidence evaluator",
+        semanticTags: ["offline", "article"],
+        scope: "article",
+        validatesArtifactRefs: [artifactRef],
+        requiredInputs: ["accepted-artifact"],
+        evidenceKinds: ["screenshot"],
+        verificationModes: ["browser_interaction"],
+        verificationProcedures: [{
+          id: "procedure.proposed-validation-evidence",
+          checkKind: "browser_interaction",
+          instruction: "Inspect the accepted validation evidence in a browser.",
+          allowedEvidenceKinds: ["screenshot"],
+        }],
+        independencePolicy: "independent",
+        resultSchemaRef: "southstar.requirement_evaluator_result.v2",
+        failureClassifications: ["invalid-evidence"],
+        selectedByDefault: true,
+      }],
+      candidateCoverageTargets: [{
+        candidateObjectKey: artifactRef,
+        gapRef: "gap-proposed-validation-evidence",
+        requirementId: requirement.id,
+        criterionIds: [criterion.id],
+      }, {
+        candidateObjectKey: evaluatorRef,
+        gapRef: "gap-proposed-validation-evidence",
+        requirementId: requirement.id,
+        criterionIds: [criterion.id],
+      }],
+    }));
+  });
+});
+
+test("proposal validation retains prior Criterion bindings while resolving only targeted gaps", async () => {
+  await withDb(async (db) => {
+    const { contract, draft, criteria } = multiCriterionGoal();
+    await approvedArtifact(db, "artifact.article-html", "artifact.article-html@1", ["screenshot"]);
+    await approvedEvaluator(db, "evaluator.offline-browser", "evaluator.offline-browser@2", ["screenshot"]);
+    await validatesArtifactEdge(db, "evaluator.offline-browser", "artifact.article-html");
+    const initialResolution = await resolveGoalValidationPg(db, {
+      goalContract: contract,
+      requirementDraft: draft,
+      ranker: ({ contractRequirement }) => contractRequirement.acceptanceCriteria[0]?.id === criteria[0]?.id
+        ? [{
+          artifactRef: "artifact.article-html",
+          evaluatorRef: "evaluator.offline-browser",
+          verificationMode: "browser_interaction",
+          procedureRef: "procedure.offline-open",
+          expectedEvidenceKinds: ["screenshot"],
+        }]
+        : [],
+    });
+    assert.equal(initialResolution.bindings[0]?.criterionBindings.length, 1);
+    assert.ok(initialResolution.gaps.some((gap) => gap.criterionIds.includes(criteria[1]!.id)));
+
+    const validateProposal = goalValidationProposalValidatorFromLibraryLlm({
+      db,
+      provider: async () => ({}),
+      goalContract: contract,
+      requirementDraft: draft,
+      resolution: initialResolution,
+      scope: "article",
+    });
+    const artifactRef = "artifact.article-workspace-snapshot";
+    const evaluatorRef = "evaluator.article-workspace-snapshot";
+    await assert.doesNotReject(() => validateProposal({
+      candidates: [{
+        objectKey: artifactRef,
+        kind: "artifact",
+        title: "Article workspace snapshot",
+        semanticTags: ["offline", "article"],
+        scope: "article",
+        artifactType: "workspace_snapshot",
+        mediaTypes: ["application/json"],
+        evidenceKinds: ["workspace-snapshot"],
+        validationRules: ["rule.workspace-snapshot"],
+        schemaRef: "schema.workspace-snapshot.v1",
+        requiredFields: ["content"],
+        evidenceFields: ["content"],
+        provenanceRequirements: ["workspace-artifact"],
+        selectedByDefault: true,
+      }, {
+        objectKey: evaluatorRef,
+        kind: "evaluator",
+        title: "Article workspace snapshot evaluator",
+        semanticTags: ["offline", "article"],
+        scope: "article",
+        validatesArtifactRefs: [artifactRef],
+        requiredInputs: ["accepted-artifact"],
+        evidenceKinds: ["workspace-snapshot"],
+        verificationModes: ["deterministic"],
+        verificationProcedures: [{
+          id: "procedure.workspace-snapshot",
+          checkKind: "deterministic",
+          instruction: "Inspect the accepted workspace snapshot.",
+          allowedEvidenceKinds: ["workspace-snapshot"],
+        }],
+        independencePolicy: "independent",
+        resultSchemaRef: "southstar.requirement_evaluator_result.v2",
+        failureClassifications: ["invalid-snapshot"],
+        selectedByDefault: true,
+      }],
+      candidateCoverageTargets: [{
+        candidateObjectKey: artifactRef,
+        gapRef: "gap-article-workspace-snapshot",
+        requirementId: contract.requirements[0]!.id,
+        criterionIds: [criteria[1]!.id],
+      }, {
+        candidateObjectKey: evaluatorRef,
+        gapRef: "gap-article-workspace-snapshot",
+        requirementId: contract.requirements[0]!.id,
+        criterionIds: [criteria[1]!.id],
+      }],
+    }));
+
+    const proposalRecommendation = rankGoalValidationCandidatesFromValidatedOverlay({
+      rankInput: {
+        goalContract: contract,
+        contractRequirement: {
+          ...contract.requirements[0]!,
+          acceptanceCriteria: [contract.requirements[0]!.acceptanceCriteria[0]!],
+        },
+        requirement: {
+          ...draft.requirements[0]!,
+          acceptanceCriteria: [draft.requirements[0]!.acceptanceCriteria[0]!],
+        },
+        artifactCandidates: [],
+        evaluatorCandidatesByArtifact: {},
+        artifactContractCandidates: [],
+        evaluatorCandidates: {},
+      },
+      coverageTargets: [],
+      priorBindings: initialResolution.bindings,
+    });
+    assert.deepEqual(proposalRecommendation.map((item) => item.artifactRef), ["artifact.article-html"]);
+  });
+});
+
 test("resolver binds only approved artifact and evaluator versions", async () => {
   await withDb(async (db) => {
     await approvedArtifact(db, "artifact.article-html", "artifact.article-html@1");
@@ -114,6 +296,52 @@ test("resolver binds only approved artifact and evaluator versions", async () =>
       () => assertGoalValidationResolutionReady({ ...result, bindings: [] }),
       /not ready/,
     );
+  });
+});
+
+test("resolver treats a bound human approval as ready for composition", async () => {
+  await withDb(async (db) => {
+    await approvedArtifact(db, "artifact.article-html", "artifact.article-html@1", ["policy-decision"]);
+    await upsertLibraryObject(db, {
+      objectKey: "evaluator.manual-approval",
+      objectKind: "evaluator_profile",
+      status: "approved",
+      headVersionId: "evaluator.manual-approval@1",
+      state: {
+        ...evaluatorState(["policy-decision"]),
+        verificationModes: ["human_approval"],
+        verificationProcedures: [{
+          id: "procedure.manual-approval",
+          checkKind: "human_approval",
+          instruction: "Obtain an explicit operator approval for the accepted artifact.",
+          allowedEvidenceKinds: ["policy-decision"],
+        }],
+      },
+    });
+    await upsertLibraryEdge(db, {
+      fromObjectKey: "evaluator.manual-approval",
+      fromVersionRef: "evaluator.manual-approval@1",
+      edgeType: "validates_artifact",
+      toObjectKey: "artifact.article-html",
+      toVersionRef: "artifact.article-html@1",
+      scope: "article",
+    });
+
+    const result = await resolveGoalValidationPg(db, {
+      goalContract: confirmedContract("policy-decision", undefined, ["human_approval"]),
+      requirementDraft: confirmedRequirementDraft("policy-decision", undefined, ["human_approval"]),
+      ranker: fixedRanker({
+        artifactRef: "artifact.article-html",
+        evaluatorRef: "evaluator.manual-approval",
+        verificationMode: "human_approval",
+        procedureRef: "procedure.manual-approval",
+        expectedEvidenceKinds: ["policy-decision"],
+      }),
+    });
+
+    assert.equal(result.previews[0]!.status, "manual");
+    assert.equal(result.ready, true);
+    assert.doesNotThrow(() => assertGoalValidationResolutionReady(result));
   });
 });
 
@@ -186,6 +414,7 @@ test("resolver binds each atomic Criterion to its own artifact, evaluator, mode,
       requirements: [{
         title: "Offline article",
         statement: "The accepted article exists and opens offline",
+        semanticTags: ["offline", "article"],
         source: "explicit",
         blocking: true,
         userVisibleBehaviors: ["article content is readable"],
@@ -359,6 +588,7 @@ test("resolver ranks independent requirements in parallel but preserves contract
       ...firstRequirement,
       id: "req-parallel-second",
       title: "Second offline article",
+      semanticTags: ["offline", "article"],
       statement: "A second article opens offline and remains readable",
       acceptanceCriteria: firstRequirement.acceptanceCriteria.map((criterion) => ({
         ...criterion,
@@ -708,8 +938,8 @@ test("real approved flashcard files sync versioned edges and produce a ready bin
     assert.equal(edge.from_version_ref, evaluator!.headVersionId);
     assert.equal(edge.to_version_ref, artifact!.headVersionId);
     const result = await resolveGoalValidationPg(db, {
-      goalContract: confirmedContract("artifact-ref", undefined, ["deterministic"]),
-      requirementDraft: confirmedRequirementDraft("artifact-ref", undefined, ["deterministic"]),
+      goalContract: confirmedContract("artifact-ref", ["flashcard", "deck"], ["deterministic"]),
+      requirementDraft: confirmedRequirementDraft("artifact-ref", ["flashcard", "deck"], ["deterministic"]),
       scope: "general",
       ranker: fixedRanker({
         artifactRef: "artifact.flashcard-deck-contract",
@@ -802,8 +1032,8 @@ test("real approved flashcard files sync versioned edges and produce a ready bin
     assert.equal(genericEdges.rows.find((candidate) => candidate.id === oldGenericEdge.id)?.status, "inactive");
 
     const afterRepin = await resolveGoalValidationPg(db, {
-      goalContract: confirmedContract("artifact-ref", undefined, ["deterministic"]),
-      requirementDraft: confirmedRequirementDraft("artifact-ref", undefined, ["deterministic"]),
+      goalContract: confirmedContract("artifact-ref", ["flashcard", "deck"], ["deterministic"]),
+      requirementDraft: confirmedRequirementDraft("artifact-ref", ["flashcard", "deck"], ["deterministic"]),
       scope: "general",
       ranker: fixedRanker({
         artifactRef: "artifact.flashcard-deck-contract",
@@ -926,7 +1156,7 @@ function confirmedRequirementDraft(
     requirements: [{
       title: "Offline article",
       statement: "The article opens offline and remains readable",
-      ...(semanticTags ? { semanticTags } : {}),
+      semanticTags: semanticTags ?? ["offline", "article"],
       source: "explicit",
       blocking: true,
       userVisibleBehaviors: ["article content is readable"],
@@ -967,6 +1197,58 @@ function confirmedContract(
   });
 }
 
+function multiCriterionGoal(): {
+  contract: GoalContractV1;
+  draft: GoalRequirementDraftV1;
+  criteria: GoalRequirementDraftV1["requirements"][number]["acceptanceCriteria"];
+} {
+  const draft = finalizeGoalRequirementDraft({
+    goalPrompt: "Build an offline article viewer",
+    cwd: "/workspace/article",
+    summary: "Build an offline article viewer",
+    requirements: [{
+      title: "Offline article",
+      statement: "The article opens offline and remains readable",
+      semanticTags: ["offline", "article"],
+      source: "explicit",
+      blocking: true,
+      userVisibleBehaviors: ["article content is readable"],
+      businessRules: ["no network dependency"],
+      acceptanceCriteria: [{
+        observableClaim: "The rendered article opens offline and is readable",
+        blocking: true,
+        verificationIntent: ["Open the rendered article without network access and inspect readability."],
+        requiredAssurance: ["browser_interaction"],
+        evidenceIntent: ["screenshot"],
+      }, {
+        observableClaim: "The rendered article is persisted in the workspace",
+        blocking: true,
+        verificationIntent: ["Inspect the persisted article workspace snapshot."],
+        requiredAssurance: ["deterministic"],
+        evidenceIntent: ["workspace-snapshot"],
+      }],
+      expectedOutcomeArtifacts: [{ description: "self-contained HTML article", mediaType: "text/html" }],
+      verificationIntent: ["browser interaction and workspace inspection"],
+      assumptions: [],
+      openQuestions: [],
+      riskTags: [],
+      interactionContractRefs: [],
+    }],
+    nonGoals: [],
+    blockingInputs: [],
+  });
+  const contract = confirmGoalRequirementDraft(draft, {
+    domain: "article",
+    intent: "build_offline_article",
+    workType: "general",
+    expectedArtifactRefs: [],
+    requiredCapabilities: [],
+    assumptions: [],
+    requestedSideEffects: ["workspace-write"],
+  });
+  return { contract, draft, criteria: draft.requirements[0]!.acceptanceCriteria };
+}
+
 function fixedRanker(recommendation: GoalValidationCandidateRecommendationV1): GoalValidationCandidateRanker {
   return { rank: async () => [recommendation] };
 }
@@ -983,7 +1265,7 @@ async function approvedArtifact(
     objectKind: "artifact_contract",
     status: "approved",
     headVersionId,
-    state: artifactState(evidenceKinds, semanticTags),
+    state: artifactState(evidenceKinds, semanticTags ?? ["offline", "article"]),
   });
 }
 
@@ -999,7 +1281,7 @@ async function approvedEvaluator(
     objectKind: "evaluator_profile",
     status: "approved",
     headVersionId,
-    state: evaluatorState(evidenceKinds, semanticTags),
+    state: evaluatorState(evidenceKinds, semanticTags ?? ["offline", "article"]),
   });
 }
 
@@ -1021,11 +1303,12 @@ function artifactState(evidenceKinds: string[], semanticTags?: string[]): Record
     artifactType: "article_html",
     mediaTypes: ["text/html"],
     requiredFields: ["content"],
+    evidenceFields: ["content"],
     validationRules: ["rule.self-contained-html"],
     evidenceKinds,
     schemaRef: "schema.article-html.v1",
     provenanceRequirements: ["workspace-artifact"],
-    ...(semanticTags ? { semanticTags } : {}),
+    semanticTags: semanticTags ?? ["offline", "article"],
   };
 }
 
@@ -1046,6 +1329,6 @@ function evaluatorState(evidenceKinds: string[], semanticTags?: string[]): Recor
     resultSchemaRef: "southstar.requirement_evaluator_result.v2",
     independencePolicy: "independent",
     failureClassifications: ["network_dependency", "unreadable_content"],
-    ...(semanticTags ? { semanticTags } : {}),
+    semanticTags: semanticTags ?? ["offline", "article"],
   };
 }

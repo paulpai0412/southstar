@@ -61,17 +61,27 @@ export async function handleWorkflowTemplateRoute(
 function resolveWorkflowTemplateComposer(context: RuntimeServerContext): WorkflowComposer {
   if (context.workflowComposer) return context.workflowComposer;
   return new LlmWorkflowComposer({
-    model: process.env.SOUTHSTAR_WORKFLOW_COMPOSER_MODEL ?? "southstar-runtime-workflow-composer",
+    model: context.plannerModel ?? process.env.SOUTHSTAR_WORKFLOW_COMPOSER_MODEL?.trim(),
     composerSop: () => loadWorkflowComposerSopPg(context.db),
     client: {
       async generateText(input) {
-        return await context.plannerClient.generate(input.prompt);
+        return await context.plannerClient.generate(
+          input.prompt,
+          input.responseSchema ? { responseSchema: input.responseSchema } : undefined,
+        );
       },
       async generateTextStream(input, handlers) {
         if (context.plannerClient.generateStream) {
-          return await context.plannerClient.generateStream(input.prompt, { onDelta: handlers.onDelta });
+          return await context.plannerClient.generateStream(
+            input.prompt,
+            { onDelta: handlers.onDelta },
+            input.responseSchema ? { responseSchema: input.responseSchema } : undefined,
+          );
         }
-        return await context.plannerClient.generate(input.prompt);
+        return await context.plannerClient.generate(
+          input.prompt,
+          input.responseSchema ? { responseSchema: input.responseSchema } : undefined,
+        );
       },
     },
   });

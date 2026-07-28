@@ -164,7 +164,7 @@ export async function resolveWorkflowCandidates(db: SouthstarDb, input: ResolveW
     .sort();
   const profilePrimitiveCandidates = {
     agents: refsForKinds("agent_definition"),
-    skills: refsForKinds("skill_spec", "skill_definition"),
+    skills: refsForKinds("skill_spec"),
     tools: refsForKinds("tool_definition"),
     mcpGrants: refsForKinds("mcp_tool_grant"),
     instructions: refsForKinds("instruction_template"),

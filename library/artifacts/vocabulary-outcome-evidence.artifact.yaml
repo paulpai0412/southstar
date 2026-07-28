@@ -29,6 +29,7 @@ requiredFields:
   - "accuracySummary"
   - "uiWorkflowEvidence"
   - "evidenceRefs"
+evidenceFields: []
 provenanceRequirements:
   - "Record repository revision and local execution timestamp."
   - "Record local runtime context for persistence/verification runs."

@@ -246,7 +246,7 @@ function resourceAttentionItem(row: AttentionResourceRow): OperatorAttentionItem
   const detail = {
     ...summary,
     ...payload,
-    ...(executorJobId(payload, row.resource_key) ? { torkJobId: executorJobId(payload, row.resource_key) } : {}),
+    ...(executorJobId(payload) ? { torkJobId: executorJobId(payload) } : {}),
   };
   const commands = commandsForResource(row.resource_type, {
     runId,
@@ -357,10 +357,10 @@ function commandsForResource(resourceType: string, input: {
   payload: Record<string, unknown>;
 }): OperatorCommand[] {
   if (resourceType === "executor_binding" || resourceType === "hand_execution") {
-    return executorCommands(input.runId, executorJobId(input.payload, input.resourceKey), input.status);
+    return executorCommands(input.runId, executorJobId(input.payload), input.status);
   }
-  if (resourceType === "approval") return approvalCommands(input.runId, approvalId(input.payload, input.resourceKey));
-  if (resourceType === "recovery_decision") return recoveryCommands(input.runId, recoveryDecisionId(input.payload, input.resourceKey), input.status, input.resourceKey);
+  if (resourceType === "approval") return approvalCommands(input.runId, approvalId(input.payload));
+  if (resourceType === "recovery_decision") return recoveryCommands(input.runId, recoveryDecisionId(input.payload), input.status, input.resourceKey);
   if (resourceType === "runtime_exception") {
     return [
       ...input.runId && input.taskId ? taskCommands(input.runId, input.taskId, input.taskStatus ?? "unknown").slice(0, 1) : [],
@@ -556,20 +556,19 @@ function suggestedActionsFor(resourceType: string, status: string): string[] {
   return ["watch-events"];
 }
 
-function executorJobId(payload: Record<string, unknown>, fallback: string): string | undefined {
+function executorJobId(payload: Record<string, unknown>): string | undefined {
   return stringValue(payload.torkJobId)
     ?? stringValue(payload.externalJobId)
     ?? stringValue(payload.jobId)
-    ?? stringValue(payload.executorJobId)
-    ?? (fallback.startsWith("job-") ? fallback : undefined);
+    ?? stringValue(payload.executorJobId);
 }
 
-function approvalId(payload: Record<string, unknown>, fallback: string): string {
-  return stringValue(payload.approvalId) ?? fallback;
+function approvalId(payload: Record<string, unknown>): string | undefined {
+  return stringValue(payload.approvalId);
 }
 
-function recoveryDecisionId(payload: Record<string, unknown>, fallback: string): string {
-  return stringValue(payload.decisionId) ?? fallback;
+function recoveryDecisionId(payload: Record<string, unknown>): string | undefined {
+  return stringValue(payload.decisionId);
 }
 
 function firstEnabledCommandId(commands: OperatorCommand[]): string | undefined {

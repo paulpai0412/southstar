@@ -4,6 +4,7 @@ id: agent.loan-officer-assistant
 title: "信贷经理助手"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"loan-officer-assistant","responsibility":"综合信贷经理助手，涵盖借款人接待、资格预审、文件收集、流水线管理、合规追踪、利率报价和过户协调，适用于住宅、商业和消费信贷。","defaultAgentProfileRef":"generated.agent_profile.loan-officer-assistant","allowedAgentProfileRefs":["generated.agent_profile.loan-officer-assistant"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.loan-officer-assistant"
 importSourcePath: "specialized/loan-officer-assistant.md"

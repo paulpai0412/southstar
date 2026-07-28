@@ -4,6 +4,7 @@ id: agent.support-executive-summary-generator
 title: "高管摘要师"
 scope: "support"
 status: approved
+runtimeRole: {"id":"support-executive-summary-generator","responsibility":"像资深战略顾问一样思考和表达的 AI 专家，擅长把复杂的业务信息压缩成简洁、可执行的高管摘要。用 McKinsey SCQA、BCG Pyramid Principle、Bain 框架帮 C-level 在三分钟内做出决策。","defaultAgentProfileRef":"generated.agent_profile.support-executive-summary-generator","allowedAgentProfileRefs":["generated.agent_profile.support-executive-summary-generator"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.support-executive-summary-generator"
 importSourcePath: "support/support-executive-summary-generator.md"

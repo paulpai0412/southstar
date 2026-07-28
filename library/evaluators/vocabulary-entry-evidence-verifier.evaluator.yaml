@@ -1,0 +1,59 @@
+schemaVersion: southstar.library.evaluator_profile_file.v1
+id: evaluator.vocabulary-entry-evidence-verifier
+title: "Vocabulary Entry Evidence Verifier"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "vocabulary"
+  - "flashcards"
+  - "translation"
+  - "example-sentence"
+  - "local-ui"
+validatesArtifactRefs:
+  - "artifact.vocabulary-entry-evidence"
+requiredInputs:
+  - "artifact.vocabulary-entry-evidence"
+  - "command-output"
+  - "test-result"
+  - "screenshot"
+  - "url"
+evidenceKinds:
+  - "command-output"
+  - "test-result"
+  - "screenshot"
+  - "url"
+verificationModes:
+  - "deterministic"
+  - "browser_interaction"
+  - "semantic_review"
+verificationProcedures:
+  - id: "verify-automated-add-list"
+    checkKind: "deterministic"
+    instruction: "Confirm automated test outputs and command outputs demonstrate successful add and list behavior with required vocabulary fields persisted."
+    allowedEvidenceKinds:
+      - "command-output"
+      - "test-result"
+  - id: "verify-browser-entry-visibility"
+    checkKind: "browser_interaction"
+    instruction: "Confirm browser URL and screenshot evidence show that a submitted vocabulary entry appears in the visible saved-word list."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "url"
+  - id: "verify-entry-evidence-coherence"
+    checkKind: "semantic_review"
+    instruction: "Cross-check artifact records against automated and browser evidence to ensure the same vocabulary entry is represented consistently end-to-end."
+    allowedEvidenceKinds:
+      - "command-output"
+      - "test-result"
+      - "screenshot"
+      - "url"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-evidence"
+  - "artifact-schema-invalid"
+  - "automated-verification-failed"
+  - "browser-verification-failed"
+  - "cross-evidence-mismatch"
+importDraftId: "library-import-goal-6b308370729a0a68a7d03d12d8347426"
+importCandidateKey: "evaluator.vocabulary-entry-evidence-verifier"

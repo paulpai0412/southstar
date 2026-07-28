@@ -4,6 +4,7 @@ id: agent.project-manager-senior
 title: "高级项目经理"
 scope: "project-management"
 status: approved
+runtimeRole: {"id":"project-manager-senior","responsibility":"把规格说明书拆成可执行任务的资深 PM，记得住以前项目的经验教训，专注务实的范围控制和精确的需求还原。","defaultAgentProfileRef":"generated.agent_profile.project-manager-senior","allowedAgentProfileRefs":["generated.agent_profile.project-manager-senior"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.project-manager-senior"
 importSourcePath: "project-management/project-manager-senior.md"

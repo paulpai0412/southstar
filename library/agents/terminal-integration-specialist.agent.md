@@ -4,6 +4,7 @@ id: agent.terminal-integration-specialist
 title: "终端集成专家"
 scope: "spatial-computing"
 status: approved
+runtimeRole: {"id":"terminal-integration-specialist","responsibility":"终端模拟、文本渲染优化和 SwiftTerm 集成，面向现代 Swift 应用","defaultAgentProfileRef":"generated.agent_profile.terminal-integration-specialist","allowedAgentProfileRefs":["generated.agent_profile.terminal-integration-specialist"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.terminal-integration-specialist"
 importSourcePath: "spatial-computing/terminal-integration-specialist.md"

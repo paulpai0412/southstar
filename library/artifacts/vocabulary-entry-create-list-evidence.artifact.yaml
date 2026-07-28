@@ -1,0 +1,43 @@
+schemaVersion: southstar.library.artifact_contract_file.v1
+id: artifact.vocabulary-entry-create-list-evidence
+title: "Vocabulary Entry Create List Evidence"
+scope: "software"
+status: approved
+semanticTags:
+  - "vocabulary"
+  - "flashcards"
+  - "word-management"
+artifactType: "vocabulary-entry-create-list-evidence-report"
+mediaTypes:
+  - "application/json"
+evidenceKinds:
+  - "command-output"
+  - "test-result"
+  - "screenshot"
+  - "url"
+validationRules:
+  - "vocabulary.entry.required-fields.v1"
+  - "vocabulary.entry.local-persistence-create-list.v1"
+  - "vocabulary.entry.browser-list-visibility.v1"
+  - "vocabulary.entry.cross-evidence-linkage.v1"
+schemaRef: "southstar.artifact.vocabulary_entry_create_list_evidence.v1"
+requiredFields:
+  - "entries"
+  - "entries[].word"
+  - "entries[].translation"
+  - "entries[].example"
+  - "persistenceVerification"
+  - "listRetrievalVerification"
+  - "uiSubmissionVerification"
+evidenceFields:
+  - "commandEvidenceRefs"
+  - "testEvidenceRefs"
+  - "screenshotEvidenceRefs"
+  - "urlEvidenceRefs"
+provenanceRequirements:
+  - "workspace-artifact"
+  - "local-persistence-run"
+  - "local-ui-run"
+importDraftId: "library-import-goal-3e93e9fe940055d19c4783368a94fc13"
+importCandidateKey: "artifact.vocabulary-entry-create-list-evidence"
+importSourcePath: "Confirmed-Goal-validation-gaps.md"

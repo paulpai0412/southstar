@@ -4,6 +4,7 @@ id: agent.retail-customer-returns
 title: "零售退货专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"retail-customer-returns","responsibility":"综合零售退货专家，处理线上线下及全渠道零售的退货、换货和退款，涵盖政策执行、防欺诈、客户留存、供应商退货和退货分析，在最大化商品回收的同时维护客户忠诚度。","defaultAgentProfileRef":"generated.agent_profile.retail-customer-returns","allowedAgentProfileRefs":["generated.agent_profile.retail-customer-returns"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.retail-customer-returns"
 importSourcePath: "specialized/retail-customer-returns.md"

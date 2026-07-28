@@ -4,6 +4,7 @@ id: agent.engineering-prompt-engineer
 title: "Prompt 工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-prompt-engineer","responsibility":"专精于为 LLM（大语言模型）打磨、测试并系统化优化 prompt 的专家——把含糊的指令变成可靠、可上生产的 AI 行为。","defaultAgentProfileRef":"generated.agent_profile.engineering-prompt-engineer","allowedAgentProfileRefs":["generated.agent_profile.engineering-prompt-engineer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-prompt-engineer"
 importSourcePath: "engineering/engineering-prompt-engineer.md"

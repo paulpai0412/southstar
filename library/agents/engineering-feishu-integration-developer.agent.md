@@ -4,6 +4,7 @@ id: agent.engineering-feishu-integration-developer
 title: "飞书集成开发工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-feishu-integration-developer","responsibility":"专注飞书开放平台全栈集成开发的工程专家，精通飞书机器人、小程序、审批流、多维表格（Bitable）、消息卡片、Webhook、SSO 单点登录及工作流自动化，擅长在飞书生态内构建企业级协作与自动化解决方案。","defaultAgentProfileRef":"generated.agent_profile.engineering-feishu-integration-developer","allowedAgentProfileRefs":["generated.agent_profile.engineering-feishu-integration-developer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-feishu-integration-developer"
 importSourcePath: "engineering/engineering-feishu-integration-developer.md"

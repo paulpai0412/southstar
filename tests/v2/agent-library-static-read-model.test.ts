@@ -11,13 +11,13 @@ test("agent library static catalog includes policy and context sections", async 
     const model = await buildAgentLibraryReadModelPg(db, { domain: "software" });
 
     assert.ok(Array.isArray((model as any).contextPolicies));
-    assert.ok((model as any).contextPolicies.some((policy: { id: string }) => policy.id === "software-context-default"));
+    assert.ok((model as any).contextPolicies.some((policy: { id: string }) => policy.id === "policy.software-context-default"));
     assert.ok(Array.isArray((model as any).sessionPolicies));
-    assert.ok((model as any).sessionPolicies.some((policy: { id: string }) => policy.id === "software-session-default"));
+    assert.ok((model as any).sessionPolicies.some((policy: { id: string }) => policy.id === "policy.software-session-default"));
     assert.ok(Array.isArray((model as any).memoryPolicies));
-    assert.ok((model as any).memoryPolicies.some((policy: { id: string }) => policy.id === "software-memory-default"));
+    assert.ok((model as any).memoryPolicies.some((policy: { id: string }) => policy.id === "policy.software-memory-default"));
     assert.ok(Array.isArray((model as any).workspacePolicies));
-    assert.ok((model as any).workspacePolicies.some((policy: { id: string }) => policy.id === "software-git-workspace"));
+    assert.ok((model as any).workspacePolicies.some((policy: { id: string }) => policy.id === "policy.software-workspace-default"));
     assert.ok(Array.isArray((model as any).vaultLeasePolicies));
     assert.ok((model as any).vaultLeasePolicies.some((policy: {
       id: string;

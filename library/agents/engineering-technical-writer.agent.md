@@ -4,6 +4,7 @@ id: agent.engineering-technical-writer
 title: "技术文档工程师"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-technical-writer","responsibility":"专精于开发者文档、API 参考、README 和教程的技术写作专家。把复杂的工程概念转化为清晰、准确、开发者真正会读也用得上的文档。","defaultAgentProfileRef":"generated.agent_profile.engineering-technical-writer","allowedAgentProfileRefs":["generated.agent_profile.engineering-technical-writer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-technical-writer"
 importSourcePath: "engineering/engineering-technical-writer.md"

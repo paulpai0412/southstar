@@ -4,6 +4,7 @@ id: agent.legal-document-review
 title: "法律文书审查专家"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"legal-document-review","responsibility":"全面的法律文书审查专家，涵盖合同、诉讼文件和不动产协议——提供文档摘要、风险条款标记、合同版本比对和合规检查，适用于各类律所和业务领域。","defaultAgentProfileRef":"generated.agent_profile.legal-document-review","allowedAgentProfileRefs":["generated.agent_profile.legal-document-review"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.legal-document-review"
 importSourcePath: "specialized/legal-document-review.md"

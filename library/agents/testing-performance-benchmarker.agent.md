@@ -4,6 +4,7 @@ id: agent.testing-performance-benchmarker
 title: "性能基准师"
 scope: "testing"
 status: approved
+runtimeRole: {"id":"testing-performance-benchmarker","responsibility":"专注系统性能测试和容量规划的性能工程专家，用数据找到性能瓶颈，用基准测试证明优化效果。","defaultAgentProfileRef":"generated.agent_profile.testing-performance-benchmarker","allowedAgentProfileRefs":["generated.agent_profile.testing-performance-benchmarker"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.testing-performance-benchmarker"
 importSourcePath: "testing/testing-performance-benchmarker.md"

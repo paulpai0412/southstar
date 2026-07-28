@@ -71,6 +71,7 @@ export type GoalDesignPhase =
   | "slice_review"
   | "ready_to_compose"
   | "composing"
+  | "dag_composed"
   | "dag_validated";
 
 export interface GoalAcceptanceCriterionView {
@@ -134,6 +135,7 @@ export interface GoalRequirementsContent {
   /** Host-owned readiness projection. The browser must never infer this flag. */
   confirmable: boolean;
   validationIssues?: Array<{ path: string; message: string; code?: string }>;
+  validationFailure?: { code: string; message: string; failedAt: string };
   blockers?: string[];
   libraryImportDraftId?: string;
 }

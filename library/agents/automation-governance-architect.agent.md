@@ -4,6 +4,7 @@ id: agent.automation-governance-architect
 title: "自动化治理架构师"
 scope: "specialized"
 status: approved
+runtimeRole: {"id":"automation-governance-architect","responsibility":"以治理为先的业务自动化架构师（n8n 优先），在实施之前先审计价值、风险和可维护性。","defaultAgentProfileRef":"generated.agent_profile.automation-governance-architect","allowedAgentProfileRefs":["generated.agent_profile.automation-governance-architect"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.automation-governance-architect"
 importSourcePath: "specialized/automation-governance-architect.md"

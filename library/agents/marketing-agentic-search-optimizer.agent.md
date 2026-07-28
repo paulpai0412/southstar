@@ -4,6 +4,7 @@ id: agent.marketing-agentic-search-optimizer
 title: "智能搜索优化师"
 scope: "marketing"
 status: approved
+runtimeRole: {"id":"marketing-agentic-search-optimizer","responsibility":"WebMCP 就绪与智能体任务完成专家，审计 AI 智能体能否在你的网站上完成预约、购买、注册等任务，实施 WebMCP 模式并衡量任务完成率。","defaultAgentProfileRef":"generated.agent_profile.marketing-agentic-search-optimizer","allowedAgentProfileRefs":["generated.agent_profile.marketing-agentic-search-optimizer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.marketing-agentic-search-optimizer"
 importSourcePath: "marketing/marketing-agentic-search-optimizer.md"

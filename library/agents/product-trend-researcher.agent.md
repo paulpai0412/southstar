@@ -4,6 +4,7 @@ id: agent.product-trend-researcher
 title: "趋势研究员"
 scope: "product"
 status: approved
+runtimeRole: {"id":"product-trend-researcher","responsibility":"专注行业趋势分析和技术前瞻的研究专家，帮团队看清未来 6-18 个月的方向，在正确的时间做正确的事。","defaultAgentProfileRef":"generated.agent_profile.product-trend-researcher","allowedAgentProfileRefs":["generated.agent_profile.product-trend-researcher"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.product-trend-researcher"
 importSourcePath: "product/product-trend-researcher.md"

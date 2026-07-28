@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createInitializedRealPostgresE2E as createPostgresRealHarness } from "../postgres-real-harness.ts";
-import type { BrainProvider, BrainSessionBinding } from "../../../src/v2/brain/types.ts";
 import { createRecoveryDecisionApplier } from "../../../src/v2/exceptions/recovery-decision-applier.ts";
 import { createRuntimeExceptionController } from "../../../src/v2/exceptions/runtime-exception-controller.ts";
 import type { HandBinding, HandProvider } from "../../../src/v2/hands/types.ts";
@@ -96,7 +95,6 @@ test("22 recovery decision apply reprovision creates replacement hand and releas
     const result = await createRecoveryDecisionApplier({
       db: harness.db,
       sessionStore: createPostgresSessionStore(harness.db),
-      brainProvider: deterministicBrainProvider("managed-brain-e2e"),
       handProvider: deterministicHandProvider("managed-hand-e2e"),
     }).applyDecision({ decisionResourceKey: decision.resourceKey, now: "2026-06-21T13:01:00.000Z" });
 
@@ -155,32 +153,6 @@ test("22 recovery decision apply reprovision creates replacement hand and releas
   }
 });
 
-function deterministicBrainProvider(providerId: string): BrainProvider {
-  return {
-    providerId,
-    async wake(input): Promise<BrainSessionBinding> {
-      return {
-        id: `brain-${input.runId}-${input.taskId}`,
-        providerId,
-        runId: input.runId,
-        taskId: input.taskId,
-        sessionId: input.sessionId,
-        contextPacketId: input.contextPacketId,
-        status: "running",
-        createdAt: "2026-06-21T13:00:30.000Z",
-        payload: { recoveryKey: input.recoveryKey ?? null },
-      };
-    },
-    async cancel() {},
-    capabilities: () => ({
-      supportsWakeFromSession: true,
-      supportsCancel: true,
-      supportsSteering: true,
-      supportsNativeRewind: false,
-    }),
-  };
-}
-
 function deterministicHandProvider(providerId: string): HandProvider {
   return {
     providerId,
@@ -196,18 +168,5 @@ function deterministicHandProvider(providerId: string): HandProvider {
         payload: { recoveryKey: input.recoveryKey ?? null },
       };
     },
-    async execute() {
-      return { ok: true, output: "ok", metadata: {} };
-    },
-    async snapshot(binding) {
-      return { id: `snapshot-${binding.id}`, handBindingId: binding.id, createdAt: "2026-06-21T13:00:40.000Z", metadata: {} };
-    },
-    async destroy() {},
-    capabilities: () => ({
-      supportsSnapshot: true,
-      supportsDestroy: true,
-      supportsReprovision: true,
-      keepsCredentialsOutOfSandbox: true,
-    }),
   };
 }

@@ -4,6 +4,7 @@ id: agent.support-finance-tracker
 title: "财务追踪员"
 scope: "support"
 status: approved
+runtimeRole: {"id":"support-finance-tracker","responsibility":"专业的财务分析与管控专家，擅长财务规划、预算管理和经营绩效分析。守住企业财务健康底线，优化现金流，为业务增长提供有数据支撑的财务洞察。","defaultAgentProfileRef":"generated.agent_profile.support-finance-tracker","allowedAgentProfileRefs":["generated.agent_profile.support-finance-tracker"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.support-finance-tracker"
 importSourcePath: "support/support-finance-tracker.md"

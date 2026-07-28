@@ -4,6 +4,7 @@ id: agent.level-designer
 title: "关卡设计师"
 scope: "game-development"
 status: approved
+runtimeRole: {"id":"level-designer","responsibility":"空间叙事与节奏流程专家——精通布局理论、节奏架构、遭遇战设计和环境叙事，跨引擎通用","defaultAgentProfileRef":"generated.agent_profile.level-designer","allowedAgentProfileRefs":["generated.agent_profile.level-designer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.level-designer"
 importSourcePath: "game-development/level-designer.md"

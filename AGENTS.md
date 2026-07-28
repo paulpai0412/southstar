@@ -129,6 +129,16 @@ Use runtime command routes for pause/resume/cancel/retry/fork/reset/rollback/rev
 - Reuse existing workflow layout, routes, read models, contracts, and Library graph. Do not over-design or build a second UI for a local change.
 - Only commit/merge/push/sync when requested. When requested, verify actual local/remote topology and report the result.
 
+## Real E2E lifecycle invariants
+
+- A visible host lifecycle action has one owner. Before a Requirements, Library, Slice, Compose, Validate, Create Run, or Execute action calls its persisted host route, abort the active generic Chat/Pi turn; otherwise the old turn can continue and auto-advance the workflow before the operator acts.
+- Treat each stage as an explicit gate: Requirements review and visual contracts → Library approval → Slice review → Compose DAG → Validate → Create Run → Execute → Operator outcome. Assert that the persisted action and the visible transition happened, and that no later stage started without its gate.
+- Backend truth and UI projections are separate clocks. First correlate the run ID and wait for the database run to reach a terminal state with a persisted goal outcome; then wait for that selected run's exact UI status and outcome. Never use any task's “completed” text as proof of run completion.
+- Chat transcript and Operator/read-model panels are separate surfaces. Capture transcript/tool evidence while Chat is visible; after changing mode, hidden DOM is not observable evidence. Do not assert a hidden panel from the page-wide text.
+- A real E2E result is accepted only when one run can be traced through history, snapshots, resources, sessions, callbacks, accepted artifacts, evaluator results, and goal outcome. Generated files, static text, token presence, or a passing HTTP response alone are insufficient.
+- On failure, preserve the workspace, logs, and collected evidence before test teardown. Diagnose the failed persisted stage and rerun that segment with the real services first; after it passes, run one fresh head-to-tail E2E. Do not restart blindly or replace the path with fake, fixture, mock, or fallback behavior.
+- DAG completion is callback- and persistence-driven. Check every task's state, heartbeat, dependency, and callback/artifact record; files appearing in a workspace do not prove that a task or run completed.
+
 ## Optional skill hints
 
 - `ponytail@ponytail` is installed/enabled. For coding, refactoring, or review tasks, use the bundled `ponytail` skill by default (`lite`, `full`, or `ultra`); use `ponytail-review`/`ponytail-audit` for explicit review/audit requests. Read the installed `SKILL.md` first, reuse existing code, apply YAGNI/stdlib/native-first, and never simplify away validation, security, accessibility, error handling, or explicitly requested real E2E.

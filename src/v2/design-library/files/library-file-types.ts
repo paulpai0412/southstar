@@ -11,7 +11,8 @@ export type LibraryFileKind =
   | "capability"
   | "artifact"
   | "domain"
-  | "evaluator";
+  | "evaluator"
+  | "policy";
 
 export type LibraryFileStatus = Extract<LibraryDefinitionStatus, "draft" | "approved" | "deprecated" | "blocked"> | "invalid";
 

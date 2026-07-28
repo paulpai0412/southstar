@@ -16,7 +16,7 @@ import type { SessionEntry as PiSessionEntry, SessionInfo as PiSessionInfo } fro
 import { normalizeToolCalls } from "./normalize";
 import { classifySessionKindFromEntries, sessionMetadataFromEntries, type SessionKind } from "./session-kind";
 import { buildWorkflowCompositionPlanDisplay } from "./workflow/composition-plan-dag";
-import { filterLatestWorkflowUiProjections, isWorkflowUiCheckpointMessage, restorePersistedWorkflowUiMessage } from "./workflow/session-message";
+import { filterLatestWorkflowUiProjections, restorePersistedWorkflowUiMessage } from "./workflow/session-message";
 import { slimMessageForUi, slimSessionTreeForUi } from "./session-slimming";
 export { filterSessionsByKind, SOUTHSTAR_SESSION_KIND_CUSTOM_TYPE, type SessionKind } from "./session-kind";
 export { slimSessionTreeForUi } from "./session-slimming";
@@ -242,9 +242,7 @@ export async function resolveSessionPath(sessionId: string): Promise<string | nu
     return direct;
   }
 
-  // Cache miss fallback: keep the old broad scan for unusual session filenames.
-  await listAllSessions();
-  return getPathCache().get(sessionId) ?? null;
+  return null;
 }
 
 async function findSessionPathById(dir: string, sessionId: string): Promise<string | null> {
@@ -446,8 +444,6 @@ function filterDisplayMessages(messages: AgentMessage[], entryIds: string[]): Pi
 
   for (let i = 0; i < messages.length; i++) {
     const msg = messages[i];
-
-    if (isWorkflowUiCheckpointMessage(msg)) continue;
 
     displayMessages.push(msg);
     displayEntryIds.push(entryIds[i] ?? "");

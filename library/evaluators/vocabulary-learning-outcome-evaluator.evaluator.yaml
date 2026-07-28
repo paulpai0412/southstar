@@ -1,0 +1,85 @@
+schemaVersion: southstar.library.evaluator_profile_file.v1
+id: evaluator.vocabulary-learning-outcome-evaluator
+title: "Vocabulary Learning Outcome Evaluator"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "vocabulary"
+  - "flashcards"
+  - "local-ui"
+  - "quiz"
+  - "accuracy"
+  - "persistence"
+validatesArtifactRefs:
+  - "artifact.vocabulary-learning-outcome-evidence"
+requiredInputs:
+  - "artifactRef"
+  - "screenshotEvidence"
+  - "urlEvidence"
+  - "workspaceSnapshotEvidence"
+  - "testResultEvidence"
+  - "commandOutputEvidence"
+evidenceKinds:
+  - "artifact-ref"
+  - "command-output"
+  - "screenshot"
+  - "test-result"
+  - "url"
+  - "workspace-snapshot"
+verificationModes:
+  - "browser_interaction"
+  - "deterministic"
+  - "semantic_review"
+verificationProcedures:
+  - id: "flashcard-empty-field-blocking-ui"
+    checkKind: "browser_interaction"
+    instruction: "Verify local flashcard entry submission is blocked when any required field is empty and a user-visible validation message is shown."
+    allowedEvidenceKinds:
+      - "screenshot"
+  - id: "quiz-feedback-browser-flow"
+    checkKind: "browser_interaction"
+    instruction: "Verify a local quiz run over saved vocabulary allows answer submission and immediately shows correct-or-incorrect feedback in the browser UI."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "url"
+  - id: "quiz-persistence-after-reload-browser"
+    checkKind: "browser_interaction"
+    instruction: "Verify submitted quiz answers remain available after page reload with prompt, submitted answer, and correctness preserved in local state."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "workspace-snapshot"
+      - "url"
+  - id: "scoring-tests-deterministic"
+    checkKind: "deterministic"
+    instruction: "Verify automated scoring tests pass for session and cumulative accuracy computation from persisted answer history."
+    allowedEvidenceKinds:
+      - "command-output"
+      - "test-result"
+  - id: "artifact-outcome-semantic-review"
+    checkKind: "semantic_review"
+    instruction: "Inspect the produced vocabulary outcome artifact to confirm persisted answer records and both session and cumulative accuracy values, cross-checked against workspace state."
+    allowedEvidenceKinds:
+      - "artifact-ref"
+      - "workspace-snapshot"
+  - id: "cross-evidence-closure-review"
+    checkKind: "semantic_review"
+    instruction: "Reconcile artifact, browser, workspace, and test evidence to confirm end-to-end quiz outcome integrity, including UI feedback, persistence continuity, and accuracy reporting."
+    allowedEvidenceKinds:
+      - "artifact-ref"
+      - "command-output"
+      - "screenshot"
+      - "test-result"
+      - "url"
+      - "workspace-snapshot"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-required-evidence"
+  - "artifact-schema-validation-failed"
+  - "ui-validation-behavior-not-proven"
+  - "quiz-feedback-not-proven"
+  - "persistence-continuity-not-proven"
+  - "accuracy-computation-not-proven"
+importDraftId: "library-import-goal-f5bd5a95f3c83884dff0a4cacbb86722"
+importCandidateKey: "evaluator.vocabulary-learning-outcome-evaluator"
+importSourcePath: "Confirmed-Goal-validation-gaps.md"

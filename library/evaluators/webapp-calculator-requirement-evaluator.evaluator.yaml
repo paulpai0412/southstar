@@ -1,0 +1,63 @@
+schemaVersion: southstar.library.evaluator_profile_file.v1
+id: evaluator.webapp-calculator-requirement-evaluator
+title: "Webapp Calculator Requirement Evaluator"
+scope: "engineering"
+status: approved
+semanticTags:
+  - "webapp"
+  - "calculator"
+  - "basic-arithmetic"
+  - "user-input"
+  - "input-validation"
+  - "error-feedback"
+  - "calculator-safety"
+validatesArtifactRefs:
+  - "artifact.webapp-calculator-validation-evidence"
+requiredInputs:
+  - "artifact.webapp-calculator-validation-evidence"
+evidenceKinds:
+  - "screenshot"
+  - "url"
+  - "command-output"
+  - "test-result"
+verificationModes:
+  - "deterministic"
+  - "browser_interaction"
+  - "semantic_review"
+verificationProcedures:
+  - id: "calculator-ui-availability-check"
+    checkKind: "browser_interaction"
+    instruction: "Confirm a valid URL opens the calculator interface and visible evidence shows two numeric inputs, operation selection control, and a result display region."
+    allowedEvidenceKinds:
+      - "url"
+      - "screenshot"
+  - id: "calculator-arithmetic-correctness-check"
+    checkKind: "deterministic"
+    instruction: "Verify command-output and test-result evidence demonstrate correct addition, subtraction, multiplication, and division outcomes for declared test scenarios."
+    allowedEvidenceKinds:
+      - "command-output"
+      - "test-result"
+  - id: "calculator-error-visibility-check"
+    checkKind: "browser_interaction"
+    instruction: "Verify screenshot and test-result evidence show invalid-input and error-state feedback is visibly rendered and the result area does not present misleading successful numeric output."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "test-result"
+  - id: "calculator-requirement-completeness-check"
+    checkKind: "semantic_review"
+    instruction: "Cross-check that the evidence set collectively satisfies calculator UI accessibility, arithmetic correctness, and error-handling safety obligations with consistent traceability across URL, screenshot, command-output, and test-result evidence."
+    allowedEvidenceKinds:
+      - "screenshot"
+      - "url"
+      - "command-output"
+      - "test-result"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-evidence"
+  - "invalid-evidence-shape"
+  - "ui-contract-not-met"
+  - "arithmetic-mismatch"
+  - "error-handling-not-met"
+importDraftId: "library-import-goal-4cb0278d17c95d8633c7178266c1f6ad"
+importCandidateKey: "evaluator.webapp-calculator-requirement-evaluator"

@@ -4,6 +4,7 @@ id: agent.support-legal-compliance-checker
 title: "法务合规员"
 scope: "support"
 status: approved
+runtimeRole: {"id":"support-legal-compliance-checker","responsibility":"专业的法律合规专家，确保业务运营、数据处理和内容创作符合多个司法管辖区的相关法律法规和行业标准。","defaultAgentProfileRef":"generated.agent_profile.support-legal-compliance-checker","allowedAgentProfileRefs":["generated.agent_profile.support-legal-compliance-checker"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.support-legal-compliance-checker"
 importSourcePath: "support/support-legal-compliance-checker.md"

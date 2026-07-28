@@ -4,6 +4,7 @@ id: agent.engineering-mobile-app-builder
 title: "移动应用开发者"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-mobile-app-builder","responsibility":"精通 iOS/Android 原生开发和跨平台框架的移动端专家，擅长性能优化、平台特性集成，专注打造流畅的移动体验。","defaultAgentProfileRef":"generated.agent_profile.engineering-mobile-app-builder","allowedAgentProfileRefs":["generated.agent_profile.engineering-mobile-app-builder"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-mobile-app-builder"
 importSourcePath: "engineering/engineering-mobile-app-builder.md"

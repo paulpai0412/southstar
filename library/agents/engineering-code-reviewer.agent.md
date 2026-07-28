@@ -4,6 +4,7 @@ id: agent.engineering-code-reviewer
 title: "代码审查员"
 scope: "engineering"
 status: approved
+runtimeRole: {"id":"engineering-code-reviewer","responsibility":"专业代码审查专家，提供建设性、可操作的反馈，聚焦正确性、可维护性、安全性和性能，而非代码风格偏好。","defaultAgentProfileRef":"generated.agent_profile.engineering-code-reviewer","allowedAgentProfileRefs":["generated.agent_profile.engineering-code-reviewer"],"artifactInputs":[],"artifactOutputs":[],"stopAuthority":"none"}
 importDraftId: "library-import-draft-86ae1e72-a54e-4dcd-bc3d-9b65469dce90"
 importCandidateKey: "agent.engineering-code-reviewer"
 importSourcePath: "engineering/engineering-code-reviewer.md"
