@@ -14,7 +14,6 @@ import {
   recordRuntimeExceptionInTxPg,
 } from "../exceptions/postgres-runtime-exceptions.ts";
 import {
-  acceptedCoverageArtifactRefsPg,
   loadFrozenCoverageContextPg,
   frozenCoverageUnavailableDiagnosticPg,
   normalizeRequirementEvidenceRef,
@@ -38,7 +37,7 @@ export type CompletionGateResult = {
   findings: string[];
 };
 
-type ArtifactRow = { task_id: string };
+type ArtifactRow = { task_id: string; resource_key: string };
 type EvaluatorRow = { task_id: string | null; resource_key: string; status: string; payload_json: unknown };
 type EvidenceRow = { resource_key: string; payload_json: unknown };
 
@@ -67,7 +66,7 @@ export async function evaluateRunCompletionGatePg(
     }
 
     const artifacts = (await tx.query<ArtifactRow>(
-      `select distinct task_id
+      `select distinct task_id, resource_key
          from southstar.runtime_resources
         where run_id = $1 and task_id is not null
           and resource_type = $2 and status = 'accepted'
@@ -75,7 +74,7 @@ export async function evaluateRunCompletionGatePg(
       [input.runId, ARTIFACT_REF_RESOURCE_TYPE],
     )).rows;
     const acceptedArtifactTaskIds = new Set(artifacts.map((row) => row.task_id));
-    const supersededTaskIds = await supersededDynamicRepairTaskIdsPg(tx, input.runId, acceptedArtifactTaskIds);
+    const acceptedArtifactRefs = new Set(artifacts.map((row) => row.resource_key));
     const evaluatorRows = (await tx.query<EvaluatorRow>(
       `select task_id, resource_key, status, payload_json
          from southstar.runtime_resources
@@ -83,12 +82,13 @@ export async function evaluateRunCompletionGatePg(
         order by created_at, resource_key`,
       [input.runId],
     )).rows;
+    const supersededTaskIds = await supersededDynamicRepairTaskIdsPg(tx, input.runId, acceptedArtifactTaskIds, evaluatorRows);
     const coverageContext = await loadFrozenCoverageContextPg(tx, input.runId);
     const unavailableDiagnostic = coverageContext
       ? undefined
       : await frozenCoverageUnavailableDiagnosticPg(tx, input.runId);
     const evaluation = coverageContext
-      ? await evaluateCoveragePg(tx, input.runId, coverageContext, evaluatorRows)
+      ? await evaluateCoveragePg(tx, input.runId, coverageContext, evaluatorRows, acceptedArtifactRefs)
       : { coveredRequirementIds: [], failedRequirementIds: [], findings: [], diagnostics: [], totalBlockingRequirements: 0 };
 
     const diagnostics: CanonicalDiagnostic[] = [
@@ -172,58 +172,8 @@ export async function evaluateRunCompletionGatePg(
       actorType: "evaluator",
       idempotencyKey: `completion-gate:${input.runId}:completed:${fingerprint}`,
     });
-    await persistStopConditionResultsPg(tx, input.runId, stopConditionsFromManifest(run.workflow_manifest_json), outcomeStatus);
     return { runId: input.runId, executionStatus: "completed", outcomeStatus, findings };
   });
-}
-
-type StopConditionResultDefinition = {
-  id: string;
-  type: string;
-  evaluatorRefs: string[];
-};
-
-function stopConditionsFromManifest(value: unknown): StopConditionResultDefinition[] {
-  const manifest = asRecord(value);
-  if (!Array.isArray(manifest.stopConditions)) return [];
-  return manifest.stopConditions.flatMap((raw) => {
-    const condition = asRecord(raw);
-    const id = stringValue(condition.id);
-    const type = stringValue(condition.type);
-    if (!id || !type) return [];
-    return [{ id, type, evaluatorRefs: stringArray(condition.evaluatorRefs) }];
-  });
-}
-
-async function persistStopConditionResultsPg(
-  db: SouthstarDb,
-  runId: string,
-  conditions: StopConditionResultDefinition[],
-  outcomeStatus: CompletionGateResult["outcomeStatus"],
-): Promise<void> {
-  for (const condition of conditions) {
-    const derivedFromCompletion = new Set(["artifact-accepted", "tests-passed", "checker-passed"]).has(condition.type);
-    const passed = outcomeStatus === "satisfied" && derivedFromCompletion;
-    const status = passed ? "passed" : outcomeStatus === "blocked" ? "blocked" : "failed";
-    await upsertRuntimeResourcePg(db, {
-      id: `stop-condition:${runId}:${condition.id}`,
-      resourceType: "stop_condition_result",
-      resourceKey: `stop-condition:${runId}:${condition.id}`,
-      runId,
-      scope: "stop-condition",
-      status,
-      title: `Stop condition ${condition.id}`,
-      payload: {
-        schemaVersion: "southstar.stop_condition_result.v1",
-        conditionId: condition.id,
-        conditionType: condition.type,
-        evaluatorRefs: condition.evaluatorRefs,
-        outcomeStatus,
-        passed,
-      },
-      summary: { passed, evaluatorRefCount: condition.evaluatorRefs.length },
-    });
-  }
 }
 
 async function hasUnresolvedBlockingApprovalPg(db: SouthstarDb, runId: string): Promise<boolean> {
@@ -242,6 +192,7 @@ async function evaluateCoveragePg(
   runId: string,
   context: FrozenCoverageContext,
   results: EvaluatorRow[],
+  acceptedArtifactRefs: ReadonlySet<string>,
 ): Promise<{
   coveredRequirementIds: string[];
   failedRequirementIds: string[];
@@ -286,11 +237,8 @@ async function evaluateCoveragePg(
     }
     const outcomeProducerTaskIds = new Set(entry.producerTaskIds);
     const evidenceTaskIds = new Set(entry.evidenceTaskIds ?? []);
-    const acceptedRefs = await acceptedCoverageArtifactRefsPg(db, runId, entry, context.manifest);
-    const acceptedRefSet = new Set(acceptedRefs);
     const evaluatorTaskIds = new Set(entry.evaluatorTaskIds);
     const passed = entry.evaluatorTaskIds.every((taskId) => !outcomeProducerTaskIds.has(taskId) && !evidenceTaskIds.has(taskId))
-      && acceptedRefs.length > 0
       && blockingBindings.every((binding) => results.some((row) => {
         const payload = asRecord(row.payload_json);
         const normalizedProfileRef = normalizeRequirementEvidenceRef(binding.evaluatorProfileRef, "evaluator");
@@ -308,7 +256,7 @@ async function evaluateCoveragePg(
           && stringValue(payload.attemptId) !== undefined
           && normalizeRequirementEvidenceRef(stringValue(payload.evaluatorProfileRef) ?? "", "evaluator") === normalizedProfileRef
           && payload.evaluatorProfileVersionRef === binding.evaluatorProfileVersionRef
-          && stringArray(payload.artifactRefs).some((ref) => acceptedRefSet.has(ref));
+          && stringArray(payload.artifactRefs).every((ref) => acceptedArtifactRefs.has(ref));
         if (!identityMatches) return false;
         if (
           payload.schemaVersion !== "southstar.requirement_evaluator_result.v2"
@@ -386,8 +334,8 @@ function evidencePacketMatchesEvaluatorLineage(
     bindings: FrozenCoverageContext["coverage"]["entries"][number]["criterionBindings"];
   },
 ): boolean {
-  if (!packet || packet.runId !== expected.runId || packet.taskId !== expected.evaluatorTaskId) return false;
-  if (packet.artifactRef !== stringValue(asRecord(packet.lineage).evaluatorArtifactRef)) return false;
+  if (!packet || packet.runId !== expected.runId || packet.evaluatorTaskId !== expected.evaluatorTaskId) return false;
+  if (packet.evaluatorArtifactRef !== stringValue(asRecord(packet.lineage).evaluatorArtifactRef)) return false;
   const lineage = asRecord(packet.lineage);
   if (
     lineage.goalContractHash !== expected.goalContractHash
@@ -470,7 +418,12 @@ function notReady(runId: string, finding: string): CompletionGateResult {
   return { runId, executionStatus: "not_ready", outcomeStatus: "in_progress", findings: [finding] };
 }
 
-async function supersededDynamicRepairTaskIdsPg(db: SouthstarDb, runId: string, acceptedArtifactRefs: Set<string>): Promise<Set<string>> {
+async function supersededDynamicRepairTaskIdsPg(
+  db: SouthstarDb,
+  runId: string,
+  acceptedArtifactTaskIds: ReadonlySet<string>,
+  evaluatorRows: readonly EvaluatorRow[],
+): Promise<Set<string>> {
   const rows = (await db.query<{ payload_json: unknown }>(
     `select payload_json from southstar.runtime_resources
       where run_id = $1 and resource_type = 'workflow_dynamic_repair_revision' and status = 'applied'
@@ -481,8 +434,16 @@ async function supersededDynamicRepairTaskIdsPg(db: SouthstarDb, runId: string, 
   for (const row of rows) {
     const payload = asRecord(row.payload_json);
     const rootFailedTaskId = stringValue(payload.rootFailedTaskId) ?? stringValue(payload.originalFailedTaskId);
-    const reconnectTargetTaskId = lastStringValue(payload.newTaskIds);
-    if (rootFailedTaskId && reconnectTargetTaskId && acceptedArtifactRefs.has(reconnectTargetTaskId)) superseded.add(rootFailedTaskId);
+    const reconnectTargetTaskIds = stringArray(payload.reconnectTargetTaskIds);
+    if (!rootFailedTaskId || reconnectTargetTaskIds.length === 0) continue;
+    const targetProducedAcceptedArtifact = reconnectTargetTaskIds.some((taskId) => acceptedArtifactTaskIds.has(taskId));
+    const targetProducedPassedEvaluation = evaluatorRows.some((evaluator) => (
+      evaluator.task_id !== null
+      && reconnectTargetTaskIds.includes(evaluator.task_id)
+      && evaluator.status === "passed"
+      && asRecord(evaluator.payload_json).verdict === "passed"
+    ));
+    if (targetProducedAcceptedArtifact || targetProducedPassedEvaluation) superseded.add(rootFailedTaskId);
   }
   return superseded;
 }
@@ -507,8 +468,4 @@ function stringValue(value: unknown): string | undefined {
 
 function stringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.length > 0) : [];
-}
-
-function lastStringValue(value: unknown): string | undefined {
-  return Array.isArray(value) ? stringValue(value.at(-1)) : undefined;
 }

@@ -10,13 +10,12 @@ import type { LibraryImportSourceDocument } from "./library-source-fetcher.ts";
 import type { LibraryDefinitionKind, LibraryDefinitionStatus, LibraryEdgeType } from "../types.ts";
 import type { PiPlannerResponseSchema } from "../../planner/types.ts";
 import {
-  LIBRARY_VALIDATION_EVIDENCE_KINDS,
   LIBRARY_VERIFICATION_MODES,
   normalizeLibraryImportCandidateKindFields,
   REQUIREMENT_EVALUATOR_RESULT_SCHEMA_REF,
 } from "./library-import-candidate-schema.ts";
 import { PI_RUNTIME_TOOL_NAMES } from "../../harness/pi-runtime-tools.ts";
-export { LIBRARY_VALIDATION_EVIDENCE_KINDS, LIBRARY_VERIFICATION_MODES } from "./library-import-candidate-schema.ts";
+export { LIBRARY_VERIFICATION_MODES } from "./library-import-candidate-schema.ts";
 
 const ALLOWED_ONTOLOGY_EDGE_TYPES: LibraryImportEdgeType[] = [
   "belongs_to_domain",
@@ -61,6 +60,19 @@ const LIBRARY_IMPORT_RUNTIME_ROLE_RESPONSE_SCHEMA = {
   },
 } as const;
 
+const LIBRARY_IMPORT_PROPOSED_EDGE_RESPONSE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["fromObjectKey", "edgeType", "toObjectKey"],
+  properties: {
+    fromObjectKey: { type: "string", minLength: 1 },
+    edgeType: { type: "string", enum: [...ALLOWED_ONTOLOGY_EDGE_TYPES] },
+    toObjectKey: { type: "string", minLength: 1 },
+    confidence: { type: "number", minimum: 0, maximum: 1 },
+    rationale: { type: "string", minLength: 1 },
+  },
+} as const;
+
 /** Structured output contract used by the Pi-backed Library import analyzer. */
 export const LIBRARY_IMPORT_CANDIDATE_RESPONSE_SCHEMA: PiPlannerResponseSchema = {
   name: "southstar_library_import_candidates",
@@ -91,22 +103,47 @@ export const LIBRARY_IMPORT_CANDIDATE_RESPONSE_SCHEMA: PiPlannerResponseSchema =
             semanticTags: { type: "array", items: { type: "string", minLength: 1 } },
             aliases: { type: "array", items: { type: "string", minLength: 1 } },
             requiredOperations: { type: "array", items: { type: "string", minLength: 1 } },
-            operations: { type: "array", items: { type: "string", minLength: 1 } },
             runtimeToolNames: { type: "array", items: { type: "string", minLength: 1 } },
+            observationSchemaRefs: { type: "array", items: { type: "string", minLength: 1 } },
             artifactType: { type: "string", minLength: 1 },
             mediaTypes: { type: "array", items: { type: "string", minLength: 1 } },
-            evidenceKinds: { type: "array", items: { type: "string", minLength: 1 } },
-            validationRules: { type: "array", items: { type: "string", minLength: 1 } },
             schemaRef: { type: "string", minLength: 1 },
-            requiredFields: { type: "array", items: { type: "string", minLength: 1 } },
-            evidenceFields: { type: "array", items: { type: "string", minLength: 1 } },
+            payloadSchema: { type: "object", required: ["type"], properties: { type: { type: "string", minLength: 1 } } },
             provenanceRequirements: { type: "array", items: { type: "string", minLength: 1 } },
             validatesArtifactRefs: { type: "array", items: { type: "string", minLength: 1 } },
             requiredInputs: { type: "array", items: { type: "string", minLength: 1 } },
             verificationModes: { type: "array", items: { type: "string", minLength: 1 } },
-            verificationProcedures: { type: "array", items: { type: "object" } },
+            verificationProcedures: {
+              type: "array",
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["id", "checkKind", "instruction", "acceptedArtifactContractRefs", "acceptedObservationSchemaRefs"],
+                properties: {
+                  id: { type: "string", minLength: 1 },
+                  procedureVersionRef: { type: "string", minLength: 1 },
+                  checkKind: { type: "string", enum: [...LIBRARY_VERIFICATION_MODES] },
+                  instruction: { type: "string", minLength: 1 },
+                  acceptedArtifactContractRefs: { type: "array", minItems: 1, items: { type: "string", minLength: 1 } },
+                  acceptedObservationSchemaRefs: { type: "array", items: { type: "string", minLength: 1 } },
+                  oracleRef: { type: "string", minLength: 1 },
+                  oracleVersionRef: { type: "string", minLength: 1 },
+                  parameterSchema: {
+                    type: "object",
+                    additionalProperties: {
+                      type: "object",
+                      additionalProperties: false,
+                      required: ["type"],
+                      properties: {
+                        type: { type: "string", enum: ["string", "number", "boolean", "string[]", "object"] },
+                        required: { type: "boolean" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
             evaluators: { type: "array", items: { type: "object" } },
-            onFailure: { type: "object" },
             independencePolicy: { type: "string", enum: ["independent"] },
             resultSchemaRef: { type: "string", minLength: 1 },
             failureClassifications: { type: "array", items: { type: "string", minLength: 1 } },
@@ -127,8 +164,19 @@ export const LIBRARY_IMPORT_CANDIDATE_RESPONSE_SCHEMA: PiPlannerResponseSchema =
           },
         },
       },
-      proposedEdges: { type: "array", items: { type: "object" } },
-      edges: { type: "array", items: { type: "object" } },
+      proposedEdges: { type: "array", items: LIBRARY_IMPORT_PROPOSED_EDGE_RESPONSE_SCHEMA },
+    },
+  },
+};
+
+export const LIBRARY_IMPORT_ONTOLOGY_RESPONSE_SCHEMA: PiPlannerResponseSchema = {
+  name: "southstar_library_import_ontology",
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["proposedEdges"],
+    properties: {
+      proposedEdges: { type: "array", items: LIBRARY_IMPORT_PROPOSED_EDGE_RESPONSE_SCHEMA },
     },
   },
 };
@@ -321,13 +369,13 @@ export async function analyzeLibraryImportOntologyResultWithLlm(input: {
       sourceRepoPath: input.sourceRepoPath,
       existingGraph: input.existingGraph,
     }),
+    responseSchema: LIBRARY_IMPORT_ONTOLOGY_RESPONSE_SCHEMA,
   });
   const candidateKeys = new Set(input.candidates.map((candidate) => candidate.objectKey));
   const value = safeJsonParse(raw);
+  if (!isRecord(value)) throw new Error("library import ontology analysis must be a JSON object");
   const proposedEdges = normalizeEdges(
-    edgeArrayFromRecord(isRecord(value)
-      ? value as Record<string, unknown>
-      : {}),
+    edgeArrayFromRecord(value),
     candidateKeys,
     { existingObjectKeys: new Set((input.existingGraph?.nodes ?? []).map((node) => node.objectKey)) },
   );
@@ -365,43 +413,46 @@ export function buildLibraryImportCandidatePrompt(
       "GoalValidationCoverageConstraints:",
       JSON.stringify(coverageConstraints),
       "This is one complete proposal for the current validation resolution. Return candidateCoverageTargets with one or more entries for every constraint where blocking=true.",
-      "Treat requirementStatement, criterionStatements, expectedOutcomeArtifacts, and verificationIntent in each constraint as authoritative semantic requirements. They are included here so no Requirement meaning depends on a truncated source excerpt.",
+      "Treat requirementStatement, criterionStatements (including each criterion's requiredAssurance), expectedOutcomeArtifacts, and verificationIntent in each constraint as authoritative frozen requirements. They are included here so no Requirement meaning depends on a truncated source excerpt.",
       "Each target must use an exact candidateObjectKey from candidates, exact gapRef and requirementId from GoalValidationCoverageConstraints, and criterionIds drawn only from that constraint. Across the targets for a blocking gap, cover every criterionId in that constraint.",
-      "For every blocking Requirement, the targeted candidates must contain a complete compatible artifact/evaluator pair. Both contracts and at least one evaluator procedure must cover all requiredEvidenceKinds for that Requirement, and the evaluator validatesArtifactRefs must include the targeted artifact objectKey.",
-      "Coverage is validated by running the same Goal Validation resolver used after installation. A target is not proof by itself: artifactType, schemaRef, requiredFields, validationRules, evaluator inputs, and procedure instructions must be semantically capable of verifying the supplied Requirement and criteria.",
+      "For every blocking Requirement, the targeted candidates must contain a complete compatible artifact/evaluator pair. The evaluator must validate the targeted artifact objectKey and at least one verification procedure must explicitly accept that artifact contract ref.",
+      "Coverage is validated by running the same Goal Validation resolver used after installation. A target is not proof by itself: artifactType, schemaRef, payloadSchema, provenance requirements, evaluator inputs, and procedure instructions must be semantically capable of verifying the supplied Requirement and criteria.",
       "Do not use a generic evidence bundle as a catch-all when the confirmed Requirement explicitly requires a domain outcome or a domain-specific persisted artifact. Reuse an existing compatible contract when possible; otherwise propose the narrowest reusable domain contract that actually exposes the required outcome.",
       "For every artifact/evaluator candidate targeted to a GoalValidationCoverageConstraint, include semanticTags: a non-empty array of short lower-case or kebab-case reusable outcome/domain concepts. These tags are reviewed by the user during import and are later checked against the confirmed Requirement; do not invent host-side vocabulary or copy technical ids.",
       "Target-entry rule: for each blocking constraint, emit one target entry for the selected artifact and a second target entry for the selected evaluator, using the exact same gapRef, requirementId, and complete criterionIds. The evaluator target is mandatory; do not target only the artifact, and do not target an evaluator that does not validate that exact artifact objectKey.",
       "Every proposed candidate must have at least one target. One reusable candidate may target multiple constraints. Do not copy these Goal-specific ids into candidate contract fields.",
-      "Before returning, perform this host-equivalent closure check for every blocking constraint: choose an artifact whose evidenceKinds contains every requiredEvidenceKinds value; choose an evaluator whose validatesArtifactRefs contains that exact artifact key and whose evidenceKinds contains the same values; include a verification procedure whose checkKind is declared in verificationModes and whose allowedEvidenceKinds contains the same values; target both candidates across all required criterionIds. If any check fails, revise the candidate contract definitions before returning the JSON.",
+      "Before returning, perform this host-equivalent closure check for every blocking constraint: choose an artifact with a valid payloadSchema and schemaRef; choose an evaluator whose validatesArtifactRefs contains that exact artifact key; include one accepted-artifact verification procedure for every requiredAssurance declared by the targeted Criteria. The procedure checkKind must equal that assurance value; it must consume the accepted artifact (and only explicitly declared Host observations) rather than rerun collector-owned effects. Target both candidates across all required criterionIds. If any check fails, revise the candidate contract definitions before returning the JSON.",
+      "GoalValidation evaluator procedures are executable with the accepted artifact and declared observations alone. Omit parameterSchema for these procedures; candidateCoverageTargets do not carry typed parameter values, so a required parameter cannot be bound later. If a reusable evaluator needs typed parameters outside Goal validation, keep that contract out of this Goal-linked proposal.",
       "Machine-readable closure obligations:",
       JSON.stringify(coverageConstraints.filter((constraint) => constraint.blocking).map((constraint) => ({
         gapRef: constraint.gapRef,
         requirementId: constraint.requirementId,
         criterionIds: constraint.criterionIds,
-        requiredEvidenceKinds: constraint.requiredEvidenceKinds,
-        artifactMustExpose: ["artifactType", "schemaRef", "requiredFields", "evidenceFields", "validationRules", "evidenceKinds"],
-        evaluatorMustExpose: ["validatesArtifactRefs", "evidenceKinds", "verificationModes", "verificationProcedures", "independencePolicy", "resultSchemaRef"],
-        procedureMustExpose: ["id", "checkKind", "instruction", "allowedEvidenceKinds"],
+        artifactMustExpose: ["artifactType", "schemaRef", "payloadSchema", "mediaTypes", "provenanceRequirements"],
+        evaluatorMustExpose: ["validatesArtifactRefs", "verificationModes", "verificationProcedures", "independencePolicy", "resultSchemaRef"],
+        procedureMustExpose: ["id", "checkKind", "instruction", "acceptedArtifactContractRefs", "acceptedObservationSchemaRefs", "criterion requiredAssurance coverage"],
       }))),
     ].join("\n")
     : "Do not return candidateCoverageTargets for a general Library import that has no GoalValidationCoverageConstraints.";
   return [
     "Classify the requested repository/library source into Southstar library candidates.",
     "Return exactly one JSON object. No markdown, comments, or prose outside JSON.",
-    "Use this shape: {\"candidates\":[{\"objectKey\":\"artifact.example\",\"kind\":\"artifact\",\"title\":\"Example\",\"scope\":\"engineering\",\"classificationReason\":\"...\",\"artifactType\":\"report\",\"mediaTypes\":[\"application/json\"],\"evidenceKinds\":[\"artifact-ref\"],\"validationRules\":[\"rule.example\"],\"schemaRef\":\"schema.example.v1\",\"requiredFields\":[\"summary\"],\"evidenceFields\":[],\"provenanceRequirements\":[\"workspace-artifact\"],\"selectedByDefault\":true}],\"candidateCoverageTargets\":[{\"candidateObjectKey\":\"artifact.example\",\"gapRef\":\"gap-...\",\"requirementId\":\"R1\",\"criterionIds\":[\"AC1\"]}]}",
+    "Use this shape: {\"candidates\":[{\"objectKey\":\"artifact.example\",\"kind\":\"artifact\",\"title\":\"Example\",\"scope\":\"engineering\",\"classificationReason\":\"...\",\"artifactType\":\"report\",\"mediaTypes\":[\"application/json\"],\"schemaRef\":\"schema.example.v1\",\"payloadSchema\":{\"type\":\"object\",\"required\":[\"summary\"],\"properties\":{\"summary\":{\"type\":\"string\"}}},\"provenanceRequirements\":[\"workspace-artifact\"],\"semanticTags\":[\"outcome\"],\"selectedByDefault\":true}],\"candidateCoverageTargets\":[{\"candidateObjectKey\":\"artifact.example\",\"gapRef\":\"gap-...\",\"requirementId\":\"R1\",\"criterionIds\":[\"AC1\"]}]}",
+    "selectedByDefault is required on every candidate object at the same level as objectKey, kind, and title. Never place selectedByDefault inside payloadSchema, runtimeRole, or verificationProcedures.",
     "Allowed candidate kinds: agent, skill, mcp, tool, domain, capability, artifact, evaluator.",
     "objectKey prefixes must match kind: agent.<slug>, skill.<slug>, mcp.<slug>, tool.<slug>, domain.<slug>, capability.<slug>, artifact.<slug>, evaluator.<slug>.",
     "For agent candidates, runtimeRole is required and must be an object with exactly id:string, responsibility:string, defaultAgentProfileRef:string, allowedAgentProfileRefs:string[], artifactInputs:string[], artifactOutputs:string[], and stopAuthority one of none|can-suggest|can-accept|can-reject. Do not return an executable agent candidate without this complete runtimeRole.",
     "For skill, mcp, and tool candidates, preserve a domain only when it is established by the source or the user request. Domain values are data, not a fixed runtime enum; unfamiliar values remain reviewable candidates and must not be silently discarded.",
     "Vocabulary candidate schemas are strict; omit fields that are not listed for that kind.",
-    `tool requires operations:string[] and runtimeToolNames:string[]. runtimeToolNames values must be executable Pi tool names selected only from: ${PI_RUNTIME_TOOL_NAMES.join(", ")}. If the source does not establish a real mapping to one of those runtime tools, do not propose a tool candidate.`,
+    `tool requires runtimeToolNames:string[] and observationSchemaRefs:string[]. runtimeToolNames values must be executable Pi tool names selected only from: ${PI_RUNTIME_TOOL_NAMES.join(", ")}. If the source does not establish a real mapping to one of those runtime tools, do not propose a tool candidate.`,
     "domain may include aliases:string[]. capability requires description:string and requiredOperations:string[].",
-    "artifact requires artifactType:string, mediaTypes:string[], evidenceKinds:string[], validationRules:string[], schemaRef:string, requiredFields:string[], evidenceFields:string[] (it may be empty when evidence is represented only by artifact refs), provenanceRequirements:string[], and semanticTags:string[] when it targets a GoalValidationCoverageConstraint.",
-    `evaluator requires validatesArtifactRefs:string[], requiredInputs:string[], evidenceKinds:string[], verificationModes:string[], verificationProcedures:{id:string,procedureVersionRef?:string,checkKind:string,instruction:string,allowedEvidenceKinds:string[],oracleRef?:string,oracleVersionRef?:string,parameterSchema?:Record<string,{type:'string'|'number'|'boolean'|'string[]'|'object',required?:boolean}>}[], independencePolicy:'independent', resultSchemaRef:'${REQUIREMENT_EVALUATOR_RESULT_SCHEMA_REF}', failureClassifications:string[], and semanticTags:string[] when it targets a GoalValidationCoverageConstraint.`,
-    `evidenceKinds and allowedEvidenceKinds values are limited exactly to: ${LIBRARY_VALIDATION_EVIDENCE_KINDS.join(", ")}.`,
+    "artifact requires artifactType:string, mediaTypes:string[], schemaRef:string, payloadSchema:JSON Schema object, provenanceRequirements:string[], and semanticTags:string[] when it targets a GoalValidationCoverageConstraint.",
+    "An evidence artifact payloadSchema must retain the observations an independent evaluator needs after the producer workspace is gone. A file path, screenshot name, URL, or log name may identify supporting material but is never sufficient evidence by itself.",
+    "When a requirement claims a comparison, transition, continuity, reconciliation, or other relation between states, the payloadSchema must require structured baseline and observed state data plus the explicit comparison result. Use domain-appropriate field names and values; do not encode current Goal criterion ids or one-off examples in reusable contracts.",
+    "Make evidence-bearing strings and collections non-empty where the claim requires them, and make modeled evidence objects closed. The collector must be able to submit a payload that lets a later independent evaluator assess every targeted criterion without accessing the original workspace or rerunning the observation.",
+    `evaluator requires validatesArtifactRefs:string[], requiredInputs:string[], verificationModes:string[], verificationProcedures:{id:string,procedureVersionRef?:string,checkKind:string,instruction:string,acceptedArtifactContractRefs:string[],acceptedObservationSchemaRefs:string[],oracleRef?:string,oracleVersionRef?:string,parameterSchema?:Record<string,{type:'string'|'number'|'boolean'|'string[]'|'object',required?:boolean}>}[], independencePolicy:'independent', resultSchemaRef:'${REQUIREMENT_EVALUATOR_RESULT_SCHEMA_REF}', failureClassifications:string[], and semanticTags:string[] when it targets a GoalValidationCoverageConstraint. For Goal-linked procedures, omit parameterSchema and validate the accepted artifact directly.`,
     `verificationModes and verificationProcedures.checkKind values are limited exactly to: ${LIBRARY_VERIFICATION_MODES.join(", ")}.`,
-    "Every verification procedure checkKind must be declared in verificationModes, and every allowedEvidenceKinds value must also appear in the evaluator evidenceKinds.",
+    "Every verification procedure checkKind must be declared in verificationModes, and every acceptedArtifactContractRefs value must also appear in validatesArtifactRefs.",
     "Artifact and evaluator candidates must describe reusable applicability: reusable evidence shapes, verification methods, and procedures that can serve more than one Goal Contract.",
     "Do not copy Goal-specific acceptance criteria, screen names, sample values, or one-off feature wording into reusable Library contracts. Goal-specific acceptance criteria remain in RequirementValidationBinding, not in artifact or evaluator candidates.",
     "A domain-specific contract is allowed only when the source establishes a reusable domain concept; do not turn the current Goal request itself into a permanent contract.",
@@ -583,7 +634,9 @@ function assertBlockingRequirementCandidateCompatibility(
   const candidateByKey = new Map(candidates.map((candidate) => [candidate.objectKey, candidate]));
   const blockingRequirementIds = [...new Set(constraints.filter((constraint) => constraint.blocking).map((constraint) => constraint.requirementId))];
   for (const requirementId of blockingRequirementIds) {
-    const requirementGapRefs = new Set(constraints.filter((constraint) => constraint.blocking && constraint.requirementId === requirementId).map((constraint) => constraint.gapRef));
+    const requirementConstraints = constraints.filter((constraint) => constraint.blocking && constraint.requirementId === requirementId);
+    const requirementGapRefs = new Set(requirementConstraints.map((constraint) => constraint.gapRef));
+    const requiredAssurances = new Set(requirementConstraints.flatMap((constraint) => constraint.criterionStatements.map((criterion) => criterion.requiredAssurance)));
     const requirementCandidates = [...new Set(targets
       .filter((target) => target.requirementId === requirementId && requirementGapRefs.has(target.gapRef))
       .map((target) => candidateByKey.get(target.candidateObjectKey))
@@ -593,26 +646,31 @@ function assertBlockingRequirementCandidateCompatibility(
     if (artifacts.length === 0 || evaluators.length === 0) {
       throw new Error(`Blocking Requirement ${requirementId} must be covered by a complete artifact/evaluator candidate pair`);
     }
-    const requiredEvidenceKinds = [...new Set(constraints
-      .filter((constraint) => constraint.blocking && constraint.requirementId === requirementId)
-      .flatMap((constraint) => constraint.requiredEvidenceKinds))].sort();
-    const compatibleArtifacts = artifacts.filter((artifact) => containsAll(artifact.evidenceKinds ?? [], requiredEvidenceKinds));
+    for (const evaluator of evaluators) {
+      const requiredParameters = (evaluator.verificationProcedures ?? []).flatMap((procedure) => (
+        Object.entries(procedure.parameterSchema ?? {})
+          .filter(([, spec]) => spec.required === true)
+          .map(([name]) => `${procedure.id}.${name}`)
+      ));
+      if (requiredParameters.length > 0) {
+        throw new Error(
+          `Blocking Requirement ${requirementId} evaluator ${evaluator.objectKey} declares required typed procedure parameters (${requiredParameters.join(", ")}); Goal-linked procedures must validate accepted artifacts without parameterSchema`,
+        );
+      }
+    }
+    const compatibleArtifacts = artifacts.filter((artifact) => Boolean(artifact.payloadSchema && artifact.schemaRef));
     const compatiblePairs = evaluators.flatMap((evaluator) => compatibleArtifacts.flatMap((artifact) => {
       const validatesArtifact = evaluator.validatesArtifactRefs?.includes(artifact.objectKey) === true;
-      const evaluatorAcceptsEvidence = containsAll(evaluator.evidenceKinds ?? [], requiredEvidenceKinds);
-      const hasCompatibleProcedure = evaluator.verificationProcedures?.some((procedure) => containsAll(procedure.allowedEvidenceKinds, requiredEvidenceKinds)) === true;
-      return validatesArtifact && evaluatorAcceptsEvidence && hasCompatibleProcedure ? [{ artifact, evaluator }] : [];
+      const hasCompatibleProcedure = [...requiredAssurances].every((requiredAssurance) => evaluator.verificationProcedures?.some((procedure) => (
+        procedure.checkKind === requiredAssurance
+        && procedure.acceptedArtifactContractRefs?.includes(artifact.objectKey) === true
+      )) === true);
+      return validatesArtifact && hasCompatibleProcedure ? [{ artifact, evaluator }] : [];
     }));
     if (compatiblePairs.length === 0) {
-      const evidence = requiredEvidenceKinds.length > 0 ? requiredEvidenceKinds.join(", ") : "the confirmed Requirement evidence contract";
-      throw new Error(`Blocking Requirement ${requirementId} has no targeted artifact/evaluator pair compatible with ${evidence}`);
+      throw new Error(`Blocking Requirement ${requirementId} has no targeted artifact/evaluator pair with a matching payload and accepted artifact contract ref`);
     }
   }
-}
-
-function containsAll(values: string[], required: string[]): boolean {
-  const set = new Set(values);
-  return required.every((value) => set.has(value));
 }
 
 export function normalizeLibraryImportCandidates(
@@ -638,10 +696,15 @@ export function normalizeLibraryImportCandidates(
     seen.add(objectKey);
     const kindFields = normalizeLibraryImportCandidateKindFields(candidate, kind, objectKey);
     const sourcePath = optionalString(candidate.sourcePath);
-    if (sourcePath && options.sourcePaths.size > 0 && !options.sourcePaths.has(sourcePath)) continue;
+    if (sourcePath && options.sourcePaths.size > 0 && !options.sourcePaths.has(sourcePath)) {
+      throw new Error(`library import candidate ${index} references an unselected sourcePath: ${sourcePath}`);
+    }
     const domain = optionalString(candidate.domain);
     const scope = optionalString(candidate.scope) ?? options.scope;
     const title = optionalString(candidate.title);
+    if (typeof candidate.selectedByDefault !== "boolean") {
+      throw new Error(`library import candidate ${index}.selectedByDefault must be a boolean`);
+    }
     candidates.push({
       objectKey,
       kind,
@@ -651,7 +714,7 @@ export function normalizeLibraryImportCandidates(
       ...(optionalString(candidate.displayDomain) ? { displayDomain: optionalString(candidate.displayDomain) } : {}),
       ...(optionalString(candidate.classificationReason) ? { classificationReason: optionalString(candidate.classificationReason) } : {}),
       ...(sourcePath ? { sourcePath } : {}),
-      selectedByDefault: typeof candidate.selectedByDefault === "boolean" ? candidate.selectedByDefault : true,
+      selectedByDefault: candidate.selectedByDefault,
       confidence: clampConfidence(candidate.confidence),
       ...kindFields,
     });
@@ -664,21 +727,27 @@ function normalizeEdges(
   candidateKeys: Set<string>,
   options: { existingObjectKeys?: Set<string> } = {},
 ): LibraryImportProposedEdge[] {
-  if (!Array.isArray(value)) return [];
+  if (!Array.isArray(value)) throw new Error("library import proposedEdges must be an array");
   const edges: LibraryImportProposedEdge[] = [];
   const seen = new Set<string>();
   const existingObjectKeys = options.existingObjectKeys ?? new Set<string>();
   const allowedObjectKeys = new Set([...candidateKeys, ...existingObjectKeys]);
-  for (const edge of value) {
-    if (!isRecord(edge)) continue;
+  for (const [index, edge] of value.entries()) {
+    if (!isRecord(edge)) throw new Error(`library import proposedEdges.${index} must be an object`);
     const edgeType = normalizeEdgeType(edge.edgeType);
     const fromObjectKey = optionalString(edge.fromObjectKey);
     const toObjectKey = optionalString(edge.toObjectKey);
-    if (!edgeType || !fromObjectKey || !toObjectKey) continue;
-    if (!allowedObjectKeys.has(fromObjectKey) || !allowedObjectKeys.has(toObjectKey)) continue;
-    if (!candidateKeys.has(fromObjectKey) && !candidateKeys.has(toObjectKey)) continue;
+    if (!edgeType || !fromObjectKey || !toObjectKey) {
+      throw new Error(`library import proposedEdges.${index} must have supported edgeType and endpoints`);
+    }
+    if (!allowedObjectKeys.has(fromObjectKey) || !allowedObjectKeys.has(toObjectKey)) {
+      throw new Error(`library import proposedEdges.${index} references an unknown object`);
+    }
+    if (!candidateKeys.has(fromObjectKey) && !candidateKeys.has(toObjectKey)) {
+      throw new Error(`library import proposedEdges.${index} must include a selected candidate`);
+    }
     const identity = `${fromObjectKey}:${edgeType}:${toObjectKey}`;
-    if (seen.has(identity)) continue;
+    if (seen.has(identity)) throw new Error(`library import proposedEdges contains duplicate edge: ${identity}`);
     seen.add(identity);
     edges.push({
       fromObjectKey,
@@ -692,7 +761,7 @@ function normalizeEdges(
 }
 
 function edgeArrayFromRecord(record: Record<string, unknown>): unknown {
-  return Array.isArray(record.proposedEdges) ? record.proposedEdges : record.edges;
+  return record.proposedEdges ?? [];
 }
 
 function safeJsonParse(value: string): unknown {
@@ -720,8 +789,10 @@ function buildLibraryImportRepairPrompt(basePrompt: string, previousOutput: stri
     "PreviousInvalidOutput:",
     serialized.slice(0, MAX_PROMPT_DOCUMENT_CHARS),
     "Return a complete corrected JSON object. Preserve valid reusable candidates, repair the stated host validation issue, and cover the full blocking constraint set in one proposal.",
+    "Every candidate must contain selectedByDefault:boolean at its root object level; move it out of payloadSchema or any nested contract object if the previous output misplaced it.",
     "Treat the host issue as the authoritative dry-run result. Revise contract semantics, schemas, procedures, or pair relationships as needed; do not merely add candidateCoverageTargets that repeat an unsupported claim.",
-    "Re-run the complete closure check before responding: every required evidence kind must be present in the artifact, evaluator, and at least one compatible evaluator procedure; the evaluator must validate the exact artifact key; both candidates must have target entries with the same gapRef, requirementId, and complete criterionIds. Do not return a candidate pair that only has matching names or a target entry without compatible contract fields.",
+    "For GoalValidationCoverageConstraints, remove parameterSchema from every targeted evaluator procedure. The host cannot invent typed parameter values for a candidate proposal; the procedure must validate the accepted artifact and explicitly declared observations directly.",
+    "Re-run the complete closure check before responding: the artifact payload schema, evaluator accepted artifact refs, and evaluator procedures must form one compatible closure; for every requiredAssurance on every targeted Criterion, include a procedure with the exact matching checkKind that consumes the accepted artifact and does not rerun collector-owned effects; the evaluator must validate the exact artifact key; both candidates must have target entries with the same gapRef, requirementId, and complete criterionIds. Do not return a candidate pair that only has matching names or a target entry without compatible contract fields.",
   ].join("\n");
 }
 

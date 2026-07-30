@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.vocabulary-entry-persistence-evaluator
 title: "Vocabulary Entry Persistence Evaluator"
 scope: "engineering"
@@ -17,11 +17,6 @@ requiredInputs:
   - "test-result"
   - "screenshot"
   - "url"
-evidenceKinds:
-  - "command-output"
-  - "test-result"
-  - "screenshot"
-  - "url"
 verificationModes:
   - "deterministic"
   - "browser_interaction"
@@ -30,23 +25,21 @@ verificationProcedures:
   - id: "deterministic-persistence-and-listing"
     checkKind: "deterministic"
     instruction: "Validate command output and test results demonstrate vocabulary entries with word, translation, and example sentence persist to local storage and are retrievable in listing logic."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "test-result"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-persistence-record"
+    acceptedObservationSchemaRefs: []
   - id: "browser-visible-entry-listing"
     checkKind: "browser_interaction"
     instruction: "Validate screenshot and URL evidence shows local UI submission of a valid vocabulary entry results in the same entry appearing in the visible vocabulary list."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-persistence-record"
+    acceptedObservationSchemaRefs: []
   - id: "cross-evidence-persistence-closure"
     checkKind: "semantic_review"
     instruction: "Cross-check deterministic and browser evidence for consistency between persisted vocabulary data and visible list rendering outcomes."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "test-result"
-      - "screenshot"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-persistence-record"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

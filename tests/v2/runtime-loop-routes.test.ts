@@ -83,7 +83,7 @@ test("runtime loop registry coalesces concurrent ticks and records background sn
     let tickCount = 0;
     const registry = createRuntimeLoopRegistry();
     registry.register({
-      id: "recovery-controller",
+      id: "tork-exception-observer",
       intervalMs: 1_000,
       runOnce: async () => {
         tickCount += 1;
@@ -93,8 +93,8 @@ test("runtime loop registry coalesces concurrent ticks and records background sn
       },
     });
     const context = createContext(db, { runtimeLoopRegistry: registry, manualRuntimeLoopControls: true });
-    const first = handleRuntimeRoute(context, request("POST", "/api/v2/runtime/loops/recovery-controller/tick"));
-    const second = handleRuntimeRoute(context, request("POST", "/api/v2/runtime/loops/recovery-controller/tick"));
+    const first = handleRuntimeRoute(context, request("POST", "/api/v2/runtime/loops/tork-exception-observer/tick"));
+    const second = handleRuntimeRoute(context, request("POST", "/api/v2/runtime/loops/tork-exception-observer/tick"));
     await waitFor(() => tickCount === 1);
     assert.equal(tickCount, 1);
     releaseTick?.({ processed: 1 });

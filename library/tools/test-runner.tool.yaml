@@ -1,11 +1,9 @@
-schemaVersion: southstar.library.tool_definition_file.v1
+schemaVersion: southstar.library.tool_definition_file.v2
 id: tool.test-runner
 title: Test Runner
 scope: software
 status: approved
 runtimeToolNames:
   - bash
-operations:
-  - run_tests
-providesCapabilityRefs:
-  - capability.test-execution
+observationSchemaRefs:
+  - "southstar.observation.tool_execution.v1"

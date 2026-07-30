@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.tool_definition_file.v1
+schemaVersion: southstar.library.tool_definition_file.v2
 id: tool.workspace-read
 title: Workspace Read
 scope: software
@@ -8,9 +8,5 @@ runtimeToolNames:
   - grep
   - find
   - ls
-operations:
-  - read_file
-  - list_files
-  - search_files
-providesCapabilityRefs:
-  - capability.repo-read
+observationSchemaRefs:
+  - "southstar.observation.tool_execution.v1"

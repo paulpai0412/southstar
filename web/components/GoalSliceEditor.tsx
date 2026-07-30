@@ -6,6 +6,7 @@ import { readLibraryObjectDetail } from "@/lib/library/api";
 import type { LibraryObjectDetail } from "@/lib/library/types";
 import type { GoalDesignPhase, GoalSliceSelection } from "@/lib/types";
 import { readCurrentGoalDesignDraft } from "@/lib/workflow/goal-design-draft";
+import { requiredSchemaProperties } from "@/lib/workflow/goal-contract-display";
 
 type GoalSliceView = {
   id: string;
@@ -46,7 +47,6 @@ type CriterionBindingView = {
   evaluatorProfileVersionRef: string;
   verificationMode: string;
   procedureRef: string;
-  expectedEvidenceKinds: string[];
   independence: string;
   failureClassifications: string[];
 };
@@ -407,9 +407,6 @@ function evaluatorDescription(ref: string, slice: GoalSliceView, pkg: GoalDesign
         ? `mode: ${[...new Set(criterionBindings.map((criterionBinding) => criterionBinding.verificationMode))].join(", ")}`
         : undefined,
       criterionBindings.length > 0
-        ? `evidence: ${[...new Set(criterionBindings.flatMap((criterionBinding) => criterionBinding.expectedEvidenceKinds))].join(", ")}`
-        : undefined,
-      criterionBindings.length > 0
         ? `criteria: ${criterionBindings.map((criterionBinding) => criterionBinding.criterionContract?.observableClaim ?? criterionBinding.procedureRef).join(" / ")}`
         : undefined,
     ].filter(Boolean).join(" · ");
@@ -460,7 +457,9 @@ function libraryObjectDescription(detail: LibraryObjectDetail, kind: "artifact" 
         title,
         typeof state.schemaRef === "string" ? `schema: ${state.schemaRef}` : undefined,
         stringArray(state.mediaTypes).length > 0 ? `media: ${stringArray(state.mediaTypes).join(", ")}` : undefined,
-        stringArray(state.requiredFields).length > 0 ? `fields: ${stringArray(state.requiredFields).join(", ")}` : undefined,
+        requiredSchemaProperties(state.payloadSchema).length > 0
+          ? `fields: ${requiredSchemaProperties(state.payloadSchema).join(", ")}`
+          : undefined,
       ]
     : [
         title,
@@ -596,7 +595,6 @@ function criterionBindingView(value: unknown): CriterionBindingView | null {
     evaluatorProfileVersionRef: value.evaluatorProfileVersionRef,
     verificationMode: value.verificationMode,
     procedureRef: value.procedureRef,
-    expectedEvidenceKinds: stringArray(value.expectedEvidenceKinds),
     independence: value.independence,
     failureClassifications: stringArray(value.failureClassifications),
   };

@@ -1,0 +1,25 @@
+schemaVersion: southstar.library.artifact_contract_file.v2
+id: artifact.ledger-summary-continuity-evidence
+title: "Ledger Summary and Continuity Evidence"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "ledger-summary"
+  - "balance"
+  - "persistence-continuity"
+  - "refresh-restart"
+artifactType: "validation-evidence"
+mediaTypes:
+  - "application/json"
+  - "image/png"
+  - "text/plain"
+  - "text/uri-list"
+schemaRef: "southstar.artifact.ledger_summary_continuity_evidence.v1"
+payloadSchema: {"type":"object","required":["startupUrl","summaryUiEvidence","continuityUiEvidence","summaryComputationTestEvidence"],"properties":{"startupUrl":{"type":"string","format":"uri"},"summaryUiEvidence":{"type":"object","required":["imageRef","visibleTotals","visibleTransactionRows","reconcilesWithVisibleRecords"],"properties":{"imageRef":{"type":"string"},"visibleTotals":{"type":"object","required":["totalIncome","totalExpense","balance"],"properties":{"balance":{"type":"number"},"totalIncome":{"type":"number"},"totalExpense":{"type":"number"}}},"visibleTransactionRows":{"type":"array","items":{"type":"object","required":["date","description","amount"],"properties":{"date":{"type":"string"},"amount":{"type":"number"},"description":{"type":"string"}}}},"reconcilesWithVisibleRecords":{"type":"boolean"}}},"continuityUiEvidence":{"type":"array","items":{"type":"object","required":["checkpoint","imageRef","recordsUnchanged","summariesUnchanged"],"properties":{"imageRef":{"type":"string"},"checkpoint":{"enum":["after-refresh","after-restart"],"type":"string"},"recordsUnchanged":{"type":"boolean"},"summariesUnchanged":{"type":"boolean"}}},"minItems":2},"summaryComputationTestEvidence":{"type":"object","required":["testCommand","output","assertions"],"properties":{"output":{"type":"string"},"assertions":{"type":"object","required":["totalsMatchPersistedRecords","balanceMatchesIncomeMinusExpense"],"properties":{"totalsMatchPersistedRecords":{"type":"boolean"},"balanceMatchesIncomeMinusExpense":{"type":"boolean"}}},"testCommand":{"type":"string"}}}}}
+provenanceRequirements:
+  - "workspace-artifact"
+  - "browser-capture"
+  - "deterministic-test-run"
+importDraftId: "library-import-goal-fda069263d6fbda9b1842b67c016c6f3"
+importCandidateKey: "artifact.ledger-summary-continuity-evidence"

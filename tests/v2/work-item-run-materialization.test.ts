@@ -11,6 +11,7 @@ import { getWorkItemPg } from "../../src/v2/work-items/postgres-work-items.ts";
 import { materializeRunFromWorkItemPg } from "../../src/v2/work-items/run-materialization.ts";
 import { loadRunLibrarySnapshotPg } from "../../src/v2/orchestration/run-library-snapshot.ts";
 import { createTestPostgresDb } from "./postgres-test-utils.ts";
+import { implementationReportContract, implementationResultContract } from "./fixtures/runtime-manifest-primitives.ts";
 
 const executionProjection = { executor: "pending", queue: "managed-runtime" };
 
@@ -309,6 +310,7 @@ async function post<T>(baseUrl: string, path: string, body: Record<string, unkno
 }
 
 function workflowManifest(): SouthstarWorkflowManifest {
+  const artifactContract = implementationReportContract();
   return {
     schemaVersion: "southstar.v2",
     workflowId: "wf-runtime-hardening",
@@ -316,11 +318,14 @@ function workflowManifest(): SouthstarWorkflowManifest {
     goalPrompt: "Materialize runtime hardening work item",
     domain: "software",
     intent: "harden_runtime",
+    artifactContracts: [artifactContract],
     tasks: [{
       id: "task-implement",
       name: "Implement runtime hardening",
       domain: "software",
       dependsOn: [],
+      requiredArtifactRefs: ["implementation_report"],
+      resultContract: implementationResultContract("task-implement"),
       execution: {
         engine: "tork",
         image: "southstar/codex-agent:local",
@@ -330,8 +335,8 @@ function workflowManifest(): SouthstarWorkflowManifest {
         timeoutSeconds: 900,
         infraRetry: { maxAttempts: 1 },
       },
-      rootSession: { validator: "schema-evaluator-v1", maxRepairAttempts: 2 },
-      subagents: [{ id: "impl", harnessId: "codex", prompt: "implement", requiredArtifacts: ["implementation-report"] }],
+      rootSession: { maxRepairAttempts: 2 },
+      subagents: [{ id: "impl", harnessId: "codex", prompt: "implement", requiredArtifacts: ["implementation_report"] }],
     }],
     harnessDefinitions: [{
       id: "codex",
@@ -345,7 +350,6 @@ function workflowManifest(): SouthstarWorkflowManifest {
       supportsSteering: true,
       supportsProgress: true,
     }],
-    evaluators: [{ id: "schema-evaluator-v1", kind: "schema", artifactTypes: ["implementation-report"], requiredFields: ["summary"] }],
     contextPolicies: [],
     sessionPolicies: [],
     memoryPolicies: [],

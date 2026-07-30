@@ -5,6 +5,7 @@ import { compileWorkflowComposition } from "../orchestration/composition-compile
 import { runCompositionRepairLoop } from "../orchestration/composition-repair-loop.ts";
 import {
   goalContractHash,
+  requirementSpecFromGoalContract,
   storedGoalContract,
   type GoalContractV1,
 } from "../orchestration/goal-contract.ts";
@@ -19,10 +20,10 @@ import { persistTerminalGoalOutcomePg } from "../evaluators/goal-outcome.ts";
 import { loadFrozenCoverageContextPg, type FrozenCoverageContext } from "../evaluators/requirement-evaluator-results.ts";
 import { applyWorkflowRevision } from "../manifests/workflow-revision.ts";
 import type { AgentProfile } from "../design-library/runtime-types.ts";
+import { freezeTaskResultContract } from "../agent-runner/task-result-contract.ts";
 import type { SouthstarWorkflowManifest, WorkflowTaskDefinition } from "../manifests/types.ts";
 import { loadRunLibrarySnapshotPg, type RunLibrarySnapshotV1 } from "../orchestration/run-library-snapshot.ts";
 import { isLibraryBackedRef } from "../orchestration/composition-selection-summary.ts";
-import { isRecoveryStrategy } from "../session-recovery/types.ts";
 import {
   appendHistoryEventPg,
   appendHistoryEventOncePg,
@@ -45,6 +46,7 @@ export type DynamicRepairRevisionInput = {
 export type DynamicRepairRevisionResult =
   | { status: "applied"; revisionId: string; newTaskIds: string[] }
   | { status: "waiting_operator_approval"; approvalId: string }
+  | { status: "blocked"; reason: string }
   | { status: "skipped"; reason: string };
 
 type TaskRow = {
@@ -110,9 +112,6 @@ export async function maybeApplyDynamicRepairRevisionPg(
     if (explicitFailedRequirementIds?.length === 0) {
       return { status: "skipped", reason: "dynamic-repair-failed-requirements-empty" };
     }
-    if (explicitFailedRequirementIds === undefined && taskRequirements.length > 1) {
-      return { status: "skipped", reason: "dynamic-repair-failed-requirements-required" };
-    }
     const targetRequirementIds = explicitFailedRequirementIds ?? taskRequirements;
     if (targetRequirementIds.length === 0) {
       return { status: "skipped", reason: "dynamic-repair-target-requirements-missing" };
@@ -131,19 +130,35 @@ export async function maybeApplyDynamicRepairRevisionPg(
     )) {
       return { status: "skipped", reason: "dynamic-repair-target-coverage-missing" };
     }
-    const failedProfile = run.workflow_manifest_json.agentProfiles?.find((profile) => profile.id === failedTask.agentProfileRef);
-    if (failedProfile?.workerKind !== "validation_worker") {
-      return { status: "skipped", reason: "failed-task-is-not-validation-worker" };
+    const targetValidationBindings = dynamicRepairValidationBindings(
+      goalContractLineage.goalDesignPackage,
+      targetRequirementIds,
+    );
+    const frozenCriterionArtifactRefs = unique(targetValidationBindings.map((binding) => binding.artifactContractRef));
+    const frozenCriterionObservationSchemaRefs = observationSchemaRefsForRequirements(
+      run.workflow_manifest_json,
+      protection.coverageContext,
+      targetRequirementIds,
+    );
+    if (frozenCriterionArtifactRefs.length === 0 && frozenCriterionObservationSchemaRefs.length === 0) {
+      return { status: "skipped", reason: "dynamic-repair-target-criterion-bindings-missing" };
+    }
+    if (!taskHasResultContract(failedTask)) {
+      return { status: "skipped", reason: "dynamic-repair-failed-task-result-contract-missing" };
     }
     const rootFailedTaskId = dynamicRepairRootFailedTaskId(failedTask, failedTaskRow) ?? input.failedTaskId;
-    const repairSeedTask = findRepairSeedTask(run.workflow_manifest_json, failedTask);
+    const repairSeedTask = findRepairSeedTask(
+      run.workflow_manifest_json,
+      failedTask,
+      frozenCriterionArtifactRefs,
+      frozenCriterionObservationSchemaRefs,
+    );
     if (!repairSeedTask) {
       return { status: "skipped", reason: "dynamic-repair-repair-source-missing" };
     }
     const profileHints = dynamicRepairProfileHints({
       workflow: run.workflow_manifest_json,
       failedTask,
-      failedProfile,
       repairSeedTask,
     });
 
@@ -164,7 +179,8 @@ export async function maybeApplyDynamicRepairRevisionPg(
     }
 
     const scope = run.domain || run.workflow_manifest_json.domain || goalContractLineage.goalContract.domain;
-    const candidateScope = "all";
+    if (!scope) return { status: "skipped", reason: "dynamic-repair-scope-missing" };
+    const candidateScope = scope;
     const repairGoalPrompt = dynamicRepairGoalPrompt({
       goalPrompt: run.goal_prompt,
       failedTask,
@@ -173,33 +189,26 @@ export async function maybeApplyDynamicRepairRevisionPg(
       failedArtifact: input.failedArtifact,
       profileHints,
       targetRequirementIds,
+      validationBindings: targetValidationBindings,
       round,
       maxRounds,
     });
     const repairGoalContract = goalContractLineage.goalContract;
+    const requirementSpec = requirementSpecFromGoalContract(repairGoalContract);
     const candidatePacket = await resolveWorkflowCandidates(tx, {
       requirementSpec: {
-        summary: `Repair failed validation task ${input.failedTaskId}`,
-        workType: "bugfix",
-        requiredCapabilities: [],
-        expectedArtifacts: failedTask.requiredArtifactRefs ?? [],
-        acceptanceCriteria: [
-          "Repair the implementation using the failed verifier report.",
-          "Reverify the repaired implementation.",
-        ],
-        nonGoals: ["Do not create cyclic workflow dependencies."],
-        riskNotes: ["Dynamic repair revision generated after verifier failure."],
-        workspaceAssumptions: [],
-        missingInputs: [],
+        ...requirementSpec,
+        expectedArtifacts: unique([
+          ...requirementSpec.expectedArtifacts,
+          ...(failedTask.requiredArtifactRefs ?? []),
+          ...frozenCriterionArtifactRefs,
+        ]),
       },
       scope: candidateScope,
     });
     const repairLoopComposer: WorkflowComposer = {
       async compose(composeInput) {
-        return prepareDynamicRepairCompositionForCompile(await workflowComposer.compose(composeInput), {
-          sliceId: taskSliceId(failedTask),
-          requirementIds: targetRequirementIds,
-        });
+        return await workflowComposer.compose(composeInput);
       },
       ...(workflowComposer.repair ? {
         async repair(repairInput) {
@@ -238,13 +247,12 @@ export async function maybeApplyDynamicRepairRevisionPg(
       };
     }
     const composition = repairLoop.composition;
-    const compositionForCompile = composition;
     const compiled = await compileWorkflowComposition(tx, {
       runId: `${input.runId}-dynamic-repair-${round}`,
       goalPrompt: run.goal_prompt,
       goalContract: repairGoalContract,
       candidatePacket,
-      composition: compositionForCompile,
+      composition,
       goalDesignPackage: goalContractLineage.goalDesignPackage,
       targetRequirementIds,
       scope: candidateScope,
@@ -255,8 +263,6 @@ export async function maybeApplyDynamicRepairRevisionPg(
       rootFailedTaskId,
       failedTaskDependsOn: dependencyList(failedTaskRow.depends_on_json),
       failedArtifactRefId: input.failedArtifactRefId,
-      targetRequirementIds,
-      failedSliceId: taskSliceId(failedTask),
       round,
     });
     const repairCoverage = rewriteRepairCoverageTaskIds(
@@ -270,7 +276,7 @@ export async function maybeApplyDynamicRepairRevisionPg(
       if (closureFailure) return { status: "skipped", reason: closureFailure };
       const requestedAuthority = expandedRepairAuthority(run.workflow_manifest_json, compiled.workflow, newTasks, {
         repairSourceTask: repairSeedTask,
-        reverifySourceTask: failedTask,
+        decisionSourceTask: failedTask,
       });
       if (hasExpandedAuthority(requestedAuthority)) {
         const compositionHash = contentHashForPayload(composition);
@@ -302,15 +308,21 @@ export async function maybeApplyDynamicRepairRevisionPg(
         authorityApprovalId = approval.approvalId;
       }
     }
-    const reconnectTargetTaskId = dynamicRepairReconnectTargetTaskId(newTasks, compiled.workflow.agentProfiles);
-    const downstreamDependencyChanges = reconnectTargetTaskId
-      ? downstreamDependencyChangesFor({
-          workflowTasks: run.workflow_manifest_json.tasks,
-          taskRows: taskRows.rows,
-          failedTaskId: input.failedTaskId,
-          reconnectTargetTaskId,
-        })
-      : [];
+    const reconnectTargetTaskIds = dynamicRepairReconnectTargetTaskIds(
+      newTasks,
+      targetValidationBindings,
+      frozenCriterionArtifactRefs,
+      frozenCriterionObservationSchemaRefs,
+    );
+    if (reconnectTargetTaskIds.length === 0) {
+      return { status: "skipped", reason: "dynamic-repair-reconnect-target-missing" };
+    }
+    const downstreamDependencyChanges = downstreamDependencyChangesFor({
+      workflowTasks: run.workflow_manifest_json.tasks,
+      taskRows: taskRows.rows,
+      failedTaskId: input.failedTaskId,
+      reconnectTargetTaskIds,
+    });
     const revisionId = `dynamic-repair-${input.failedTaskId}-attempt-${round}`;
     const taskStates = Object.fromEntries(taskRows.rows.map((task) => [task.id, normalizeTaskStatus(task.status)]));
     const revision = applyWorkflowRevision(run.workflow_manifest_json, {
@@ -318,7 +330,7 @@ export async function maybeApplyDynamicRepairRevisionPg(
       baseRevisionId: run.workflow_manifest_json.workflowGeneration?.planId ?? "current",
       runId: input.runId,
       actorType: "orchestrator",
-      reason: `Dynamic repair for failed validation task ${input.failedTaskId}`,
+      reason: `Dynamic repair for failed task ${input.failedTaskId}`,
       addTasks: newTasks,
       removeTaskIds: [],
       dependencyChanges: downstreamDependencyChanges,
@@ -404,9 +416,10 @@ export async function maybeApplyDynamicRepairRevisionPg(
         round,
         maxRounds,
         newTaskIds: revision.newTaskIds,
+        reconnectTargetTaskIds,
         downstreamDependencyChanges,
         composition,
-        compiledComposition: compositionForCompile,
+        compiledComposition: composition,
         goalContractHash: goalContractLineage.goalContractHash,
         goalRequirementCoverage: repairCoverage,
         orchestrationSnapshot: compiled.orchestrationSnapshot,
@@ -658,7 +671,6 @@ function runtimeLibraryRefs(workflow: SouthstarWorkflowManifest): string[] {
     ...(workflow.sessionPolicies ?? []).map((policy) => policy.id),
     ...(workflow.memoryPolicies ?? []).map((policy) => policy.id),
     ...(workflow.workspacePolicies ?? []).map((policy) => policy.id),
-    ...(workflow.stopConditions ?? []).map((condition) => condition.id),
   ]);
   const refs = new Set<string>();
   const add = (values: Array<string | undefined>) => {
@@ -691,8 +703,6 @@ function runtimeLibraryRefs(workflow: SouthstarWorkflowManifest): string[] {
       task.contextPolicyRef,
       task.sessionPolicyRef,
       task.workspacePolicyRef,
-      ...(task.stopConditionRefs ?? []),
-      ...(task.recoveryStrategyRefs ?? []).filter((ref) => !isRecoveryStrategy(ref)),
     ]);
   }
   return [...refs].sort();
@@ -713,7 +723,7 @@ function expandedRepairAuthority(
   newTasks: WorkflowTaskDefinition[],
   sources: {
     repairSourceTask: WorkflowTaskDefinition;
-    reverifySourceTask: WorkflowTaskDefinition;
+    decisionSourceTask: WorkflowTaskDefinition;
   },
 ): RepairAuthorityExpansion {
   const currentProfiles = new Map((current.agentProfiles ?? []).map((profile) => [profile.id, profile]));
@@ -727,8 +737,8 @@ function expandedRepairAuthority(
   for (const task of newTasks) {
     const proposedProfile = task.agentProfileRef ? proposedProfiles.get(task.agentProfileRef) : undefined;
     if (!proposedProfile) continue;
-    const sourceTask = proposedProfile.workerKind === "validation_worker"
-      ? sources.reverifySourceTask
+    const sourceTask = task.resultContract.decisionBindings.length > 0
+      ? sources.decisionSourceTask
       : sources.repairSourceTask;
     const sourceProfile = sourceTask.agentProfileRef ? currentProfiles.get(sourceTask.agentProfileRef) : undefined;
     const currentToolCapabilities = sourceProfile
@@ -1050,30 +1060,45 @@ function rewriteDynamicRepairTasks(
     rootFailedTaskId: string;
     failedTaskDependsOn: string[];
     failedArtifactRefId?: string;
-    targetRequirementIds: string[];
-    failedSliceId?: string;
     round: number;
   },
 ): WorkflowTaskDefinition[] {
   const idMap = new Map<string, string>();
   for (const task of tasks) {
-    const prefix = task.id.toLowerCase().includes("verify") ? "reverify" : task.id.toLowerCase().includes("repair") ? "repair" : task.id;
-    idMap.set(task.id, `${prefix}-${input.failedTaskId}-attempt-${input.round}`);
+    idMap.set(task.id, `${task.id}-attempt-${input.round}`);
   }
   return tasks.map((task) => {
     const nextId = required(idMap.get(task.id), `missing dynamic id for ${task.id}`);
-    const internalDependsOn = task.dependsOn
-      .map((dependency) => idMap.get(dependency))
-      .filter((dependency): dependency is string => Boolean(dependency));
+    const externalDependsOn = task.dependsOn.filter((dependency) => !idMap.has(dependency));
+    if (externalDependsOn.length > 0) {
+      throw new Error(`dynamic repair task ${task.id} references unknown generated dependencies: ${externalDependsOn.join(", ")}`);
+    }
+    const internalDependsOn = task.dependsOn.map((dependency) => required(
+      idMap.get(dependency),
+      `missing dynamic dependency ${dependency} for ${task.id}`,
+    ));
     const dependsOn = internalDependsOn.length > 0 ? internalDependsOn : input.failedTaskDependsOn;
+    const resultContract = freezeTaskResultContract({
+      ...(task.resultContract.outputBinding ? { outputBinding: {
+        ...task.resultContract.outputBinding,
+        ownerTaskId: nextId,
+      } } : {}),
+      observationBindings: task.resultContract.observationBindings.map((binding) => ({
+        ...binding,
+        ownerTaskId: nextId,
+      })),
+      decisionBindings: task.resultContract.decisionBindings.map((binding) => ({
+        ...binding,
+        ownerTaskId: nextId,
+      })),
+    });
     return {
       ...task,
       id: nextId,
       dependsOn,
+      resultContract,
       promptInputs: {
         ...(task.promptInputs ?? {}),
-        ...(input.failedSliceId ? { sliceId: input.failedSliceId } : {}),
-        requirementIds: [...input.targetRequirementIds],
         dynamicRepair: {
           originalFailedTaskId: input.rootFailedTaskId,
           rootFailedTaskId: input.rootFailedTaskId,
@@ -1090,73 +1115,37 @@ function rewriteDynamicRepairTasks(
   });
 }
 
-function prepareDynamicRepairCompositionForCompile(
-  composition: WorkflowCompositionPlan,
-  expected: { sliceId?: string; requirementIds: string[] },
-): WorkflowCompositionPlan {
-  const taskIds = new Set(composition.tasks.map((task) => task.id));
-  let previousTaskId: string | undefined;
-  const tasksWithInternalDependencies = composition.tasks.map((task) => {
-    const internalDependsOn = unique(task.dependsOn.filter((dependency) => taskIds.has(dependency)));
-    const dependsOn = internalDependsOn.length > 0
-      ? internalDependsOn
-      : previousTaskId
-        ? [previousTaskId]
-        : [];
-    previousTaskId = task.id;
-    return {
-      ...task,
-      ...(expected.sliceId ? { sliceId: expected.sliceId } : {}),
-      requirementIds: [...expected.requirementIds],
-      dependsOn,
-    };
-  });
-  return {
-    ...composition,
-    tasks: tasksWithInternalDependencies.map((task) => ({
-      ...task,
-      inputArtifactRefs: task.inputArtifactRefs.filter((artifactRef) =>
-        upstreamOutputArtifactRefs(tasksWithInternalDependencies, task.id).has(artifactRef)
-      ),
-    })),
-  };
-}
-
-function upstreamOutputArtifactRefs(tasks: WorkflowCompositionPlan["tasks"], taskId: string): Set<string> {
-  const byId = new Map(tasks.map((task) => [task.id, task]));
-  const seen = new Set<string>();
-  const artifacts = new Set<string>();
-  const visit = (dependencyId: string) => {
-    if (seen.has(dependencyId)) return;
-    seen.add(dependencyId);
-    const dependency = byId.get(dependencyId);
-    if (!dependency) return;
-    for (const artifactRef of dependency.outputArtifactRefs) artifacts.add(artifactRef);
-    for (const nextDependencyId of dependency.dependsOn) visit(nextDependencyId);
-  };
-  for (const dependencyId of byId.get(taskId)?.dependsOn ?? []) visit(dependencyId);
-  return artifacts;
-}
-
-export function dynamicRepairReconnectTargetTaskId(
+function dynamicRepairReconnectTargetTaskIds(
   newTasks: WorkflowTaskDefinition[],
-  generatedProfiles: AgentProfile[] | undefined,
-): string | undefined {
-  const profileById = new Map((generatedProfiles ?? []).map((profile) => [profile.id, profile]));
-  const validationTask = [...newTasks]
-    .reverse()
-    .find((task) => {
-      const profileRef = task.agentProfileRef;
-      return profileRef ? profileById.get(profileRef)?.workerKind === "validation_worker" : false;
-    });
-  return validationTask?.id;
+  validationBindings: Array<{ requirementId: string; criterionId: string }>,
+  artifactContractRefs: string[],
+  observationSchemaRefs: string[],
+): string[] {
+  const targetCriteria = new Set(validationBindings.map((binding) => `${binding.requirementId}\u0000${binding.criterionId}`));
+  const expectedArtifacts = new Set(artifactContractRefs);
+  const expectedObservations = new Set(observationSchemaRefs);
+  const ownsTargetDecision = (task: WorkflowTaskDefinition): boolean => task.resultContract.decisionBindings.some((binding) =>
+    targetCriteria.has(`${binding.requirementId}\u0000${binding.criterionId}`),
+  );
+  const emitsTargetArtifact = (task: WorkflowTaskDefinition): boolean => {
+    const artifactContractRef = task.resultContract.outputBinding?.artifactContractRef;
+    return artifactContractRef !== undefined && expectedArtifacts.has(artifactContractRef);
+  };
+  const ownsTargetObservation = (task: WorkflowTaskDefinition): boolean => task.resultContract.observationBindings.some((binding) =>
+    expectedObservations.has(binding.observationSchemaRef),
+  );
+  const artifactTaskIds = newTasks.filter(emitsTargetArtifact).map((task) => task.id);
+  if (artifactTaskIds.length > 0) return unique(artifactTaskIds);
+  const decisionTaskIds = newTasks.filter(ownsTargetDecision).map((task) => task.id);
+  if (decisionTaskIds.length > 0) return unique(decisionTaskIds);
+  return unique(newTasks.filter(ownsTargetObservation).map((task) => task.id));
 }
 
 function downstreamDependencyChangesFor(input: {
   workflowTasks: WorkflowTaskDefinition[];
   taskRows: TaskRow[];
   failedTaskId: string;
-  reconnectTargetTaskId: string;
+  reconnectTargetTaskIds: string[];
 }): Array<{ taskId: string; dependsOn: string[] }> {
   const rowsById = new Map(input.taskRows.map((row) => [row.id, row]));
   const changes: Array<{ taskId: string; dependsOn: string[] }> = [];
@@ -1166,8 +1155,8 @@ function downstreamDependencyChangesFor(input: {
     if (!row) continue;
     const status = normalizeTaskStatus(row.status);
     if (status === "completed" || status === "running") continue;
-    const dependsOn = unique(task.dependsOn.map((dependency) =>
-      dependency === input.failedTaskId ? input.reconnectTargetTaskId : dependency
+    const dependsOn = unique(task.dependsOn.flatMap((dependency) =>
+      dependency === input.failedTaskId ? input.reconnectTargetTaskIds : [dependency],
     ));
     if (sameStringArray(dependsOn, task.dependsOn)) continue;
     changes.push({ taskId: task.id, dependsOn });
@@ -1184,14 +1173,12 @@ function mergeRuntimeDefinitions(
     roles: mergeById(base.roles ?? [], generated.roles ?? []),
     agentProfiles: mergeById(base.agentProfiles ?? [], generated.agentProfiles ?? []),
     harnessDefinitions: mergeById(base.harnessDefinitions, generated.harnessDefinitions),
-    evaluators: mergeById(base.evaluators, generated.evaluators),
     artifactContracts: mergeById(base.artifactContracts ?? [], generated.artifactContracts ?? []),
     evaluatorPipelines: mergeById(base.evaluatorPipelines ?? [], generated.evaluatorPipelines ?? []),
     contextPolicies: mergeById(base.contextPolicies ?? [], generated.contextPolicies ?? []),
     sessionPolicies: mergeById(base.sessionPolicies ?? [], generated.sessionPolicies ?? []),
     memoryPolicies: mergeById(base.memoryPolicies ?? [], generated.memoryPolicies ?? []),
     workspacePolicies: mergeById(base.workspacePolicies ?? [], generated.workspacePolicies ?? []),
-    stopConditions: mergeById(base.stopConditions ?? [], generated.stopConditions ?? []),
     compiledFrom: mergeCompiledFrom(base, generated),
   };
 }
@@ -1220,6 +1207,22 @@ function dynamicRepairGoalPrompt(input: {
   failedArtifact?: unknown;
   profileHints: DynamicRepairProfileHints;
   targetRequirementIds: string[];
+  validationBindings: Array<{
+    requirementId: string;
+    criterionId: string;
+    criterionVersion: number;
+    blocking: boolean;
+    artifactContractRef: string;
+    artifactContractVersionRef: string;
+    evaluatorProfileRef: string;
+    evaluatorProfileVersionRef: string;
+    verificationMode: string;
+    procedureRef: string;
+    procedureVersionRef?: string;
+    oracleRef?: string;
+    oracleVersionRef?: string;
+    typedParameters?: Record<string, unknown>;
+  }>;
   round: number;
   maxRounds: number;
 }): string {
@@ -1227,41 +1230,104 @@ function dynamicRepairGoalPrompt(input: {
     input.goalPrompt,
     "",
     "Runtime dynamic repair request:",
-    `Failed validation task: ${input.failedTask.id}`,
-    `Root failed validation task: ${input.rootFailedTaskId}`,
+    `Failed task: ${input.failedTask.id}`,
+    `Root failed task: ${input.rootFailedTaskId}`,
     `Repair round: ${input.round} of ${input.maxRounds}`,
     `Target Goal Contract requirement ids: ${input.targetRequirementIds.join(", ")}`,
+    `Frozen validation bindings for the target requirements: ${JSON.stringify(input.validationBindings)}`,
     taskSliceId(input.failedTask) ? `Frozen slice id: ${taskSliceId(input.failedTask)}` : "",
     input.failedArtifactRefId ? `Failed artifact ref: ${input.failedArtifactRefId}` : "",
-    "Generate only appended runtime repair nodes, not a replacement initial workflow.",
-    "Every repair/reverify task must reference only the target Goal Contract requirement ids listed above.",
-    "When a frozen slice id is listed, every repair/reverify task must use that exact sliceId; do not invent or rename slice ownership.",
-    "Generate one bounded repair task followed by one reverify task unless the failure evidence clearly requires a smaller or larger bounded set.",
-    "The repair task must use workerKind=repair_worker, consume the failed verification report and prior implementation artifacts, preserve existing behavior, fix only reported blocking failures, and output a repaired implementation artifact.",
-    "The reverify task must use workerKind=validation_worker, depend on the repair task, rerun the failed checks plus relevant regression checks, and produce an artifact that conforms exactly to the frozen Criterion's selected outputArtifactRefs contract and evaluatorProfileRef pair. Preserve the frozen artifact/evaluator version refs and Criterion identity; derive required fields, schema, evidence kinds, and failure representation from those declared Library contracts and the failed artifact; do not invent or assume a generic verification-report field set.",
-    "For the repair nodePromptSpec include repairInputs, mustPreserve, implementationScope, testCases, expectedOutputs, acceptanceCriteria, and failureReportContract.",
-    "For the reverify nodePromptSpec include verificationChecks, testCases, failureArtifactContract, expectedOutputs, acceptanceCriteria, and an explicit rule to represent each affected Criterion and any blocking failure using the selected artifact/evaluator contract's declared fields and evidence kinds.",
+    "Generate only appended runtime repair tasks, not a replacement initial workflow.",
+    "Every appended task must reference only the target Goal Contract requirement ids listed above.",
+    "When a frozen slice id is listed, every appended task must use that exact sliceId; do not invent or rename slice ownership.",
+    "Generate the smallest bounded graph that restores every frozen binding. Include only the tasks needed to change the failed result, capture declared Host observations, and submit the frozen decision bindings; each task must satisfy its selected frozen result contract.",
+    "A task that changes a domain result must consume the failed result and accepted upstream artifacts, preserve the existing outcome, fix only the reported blocking failures, and emit only its declared result contract.",
+    "A task with decision bindings must depend on the repaired artifact/observation path, preserve the frozen Criterion bindings, and submit decisions only through its declared result contract. If a frozen binding requires an observation schema, the task that owns that observation binding must perform the approved procedure and emit the exact Host observation; a decision owner must only cite accepted upstream refs. If a task declares an output binding, that output must be a distinct approved contract and must not be reused as an input to its own decisions. Preserve the frozen artifact/evaluator version refs and Criterion identity; derive payload schemas, observation schemas, and failure representation from the declared Library contracts and failed result; do not invent a generic report shape.",
+    "Every generated nodePromptSpec must describe the task's actual frozen output, observation, and decision bindings. Do not add a node solely because of a task type or worker kind.",
     "Profile reuse hints:",
     JSON.stringify(input.profileHints, null, 2),
-    "Use repairProfileSeed as the preferred source for the repair generated agent profile: preserve its agentRef, provider/model/thinkingLevel/harnessRef, skills, tools, MCP grants, vault grants, context/session policy, budget, and execution image/command/mount shape unless the repair evidence requires a narrower safe change.",
-    "Use reverifyProfileSeed as the preferred source for the reverify generated agent profile: preserve its verifier agentRef, provider/model/thinkingLevel/harnessRef, skills, tools, MCP grants, vault grants, context/session policy, budget, evaluator intent, and execution image/command/mount shape unless validation requires a narrower safe change.",
-    "Do not reuse the original profile ids directly. Generate new agentProfileRef ids for appended dynamic profiles. The repair generated profile must use workerKind=repair_worker; the reverify generated profile must use workerKind=validation_worker.",
+    "Use repairProfileSeed as the preferred source for the task that changes the failed result: preserve its agentRef, provider/model/thinkingLevel/harnessRef, skills, tools, MCP grants, vault grants, context/session policy, budget, and execution image/command/mount shape unless the repair evidence requires a narrower safe change.",
+    "Use decisionProfileSeed as the preferred source for the task that owns the frozen decisions: preserve its agentRef, provider/model/thinkingLevel/harnessRef, skills, tools, MCP grants, vault grants, context/session policy, budget, evaluator intent, and execution image/command/mount shape unless validation requires a narrower safe change.",
+    "Do not reuse the original profile ids directly. Generate new agentProfileRef ids for appended dynamic profiles and select all profile capabilities from the supplied candidates.",
     "Select agentDefinitionRef, skillRefs, toolGrantRefs, mcpGrantRefs, instructionRefs, evaluatorProfileRef, inputArtifactRefs, and outputArtifactRefs only from GraphMetadataCandidates.nodes. Do not use capability refs as agentDefinitionRef.",
     "Do not generate cyclic dependencies, back edges, or repeat already completed implementation work unless needed for the bounded repair.",
     `Failed artifact: ${JSON.stringify(input.failedArtifact ?? {})}`,
   ].filter(Boolean).join("\n");
 }
 
+function dynamicRepairValidationBindings(
+  goalDesignPackage: GoalDesignPackageV3,
+  targetRequirementIds: string[],
+): Array<{
+  requirementId: string;
+  criterionId: string;
+  criterionVersion: number;
+  blocking: boolean;
+  artifactContractRef: string;
+  artifactContractVersionRef: string;
+  evaluatorProfileRef: string;
+  evaluatorProfileVersionRef: string;
+  verificationMode: string;
+  procedureRef: string;
+  procedureVersionRef?: string;
+  oracleRef?: string;
+  oracleVersionRef?: string;
+  typedParameters?: Record<string, unknown>;
+}> {
+  const targets = new Set(targetRequirementIds);
+  return goalDesignPackage.validationBindings
+    .filter((binding) => targets.has(binding.requirementId))
+    .flatMap((binding) => binding.criterionBindings.map((criterion) => ({
+      requirementId: binding.requirementId,
+      criterionId: criterion.criterionContract.id,
+      criterionVersion: criterion.criterionContract.version,
+      blocking: criterion.criterionContract.blocking,
+      artifactContractRef: criterion.artifactContractRef,
+      artifactContractVersionRef: criterion.artifactContractVersionRef,
+      evaluatorProfileRef: criterion.evaluatorProfileRef,
+      evaluatorProfileVersionRef: criterion.evaluatorProfileVersionRef,
+      verificationMode: criterion.verificationMode,
+      procedureRef: criterion.procedureRef,
+      ...(criterion.procedureVersionRef ? { procedureVersionRef: criterion.procedureVersionRef } : {}),
+      ...(criterion.oracleRef ? { oracleRef: criterion.oracleRef } : {}),
+      ...(criterion.oracleVersionRef ? { oracleVersionRef: criterion.oracleVersionRef } : {}),
+      ...(criterion.typedParameters ? { typedParameters: criterion.typedParameters } : {}),
+    })));
+}
+
+function observationSchemaRefsForRequirements(
+  workflow: SouthstarWorkflowManifest,
+  coverageContext: FrozenCoverageContext | undefined,
+  requirementIds: string[],
+): string[] {
+  if (!coverageContext) return [];
+  const targets = new Set(requirementIds);
+  const evaluatorTaskIds = new Set(
+    coverageContext.coverage.entries
+      .filter((entry) => targets.has(entry.requirementId))
+      .flatMap((entry) => entry.evaluatorTaskIds),
+  );
+  return unique(workflow.tasks
+    .filter((task) => evaluatorTaskIds.has(task.id))
+    .flatMap((task) => task.resultContract.decisionBindings.flatMap((binding) => binding.acceptedObservationSchemaRefs)));
+}
+
+function taskHasResultContract(task: WorkflowTaskDefinition): boolean {
+  return Boolean(task.resultContract.outputBinding)
+    || task.resultContract.observationBindings.length > 0
+    || task.resultContract.decisionBindings.length > 0;
+}
+
 type DynamicRepairProfileHints = {
-  repairProfileSeed: DynamicRepairProfileSeed | null;
-  reverifyProfileSeed: DynamicRepairProfileSeed;
+  repairProfileSeed: DynamicRepairProfileSeed;
+  decisionProfileSeed: DynamicRepairProfileSeed;
 };
 
 type DynamicRepairProfileSeed = {
   seedTaskId: string;
   seedTaskName: string;
   seedAgentProfileId?: string;
-  seedPurpose: "repair_from_implementation" | "reverify_from_failed_validation";
+  seedPurpose: "repair_from_producer" | "decision_from_failed_result";
   agentProfile?: Partial<AgentProfile>;
   taskRefs: {
     roleRef?: string;
@@ -1284,30 +1350,47 @@ type DynamicRepairProfileSeed = {
 function dynamicRepairProfileHints(input: {
   workflow: SouthstarWorkflowManifest;
   failedTask: WorkflowTaskDefinition;
-  failedProfile: AgentProfile;
-  repairSeedTask?: WorkflowTaskDefinition;
+  repairSeedTask: WorkflowTaskDefinition;
 }): DynamicRepairProfileHints {
   return {
-    repairProfileSeed: input.repairSeedTask
-      ? profileSeedForTask(input.workflow, input.repairSeedTask, "repair_from_implementation")
-      : null,
-    reverifyProfileSeed: profileSeedForTask(input.workflow, input.failedTask, "reverify_from_failed_validation", input.failedProfile),
+    repairProfileSeed: profileSeedForTask(input.workflow, input.repairSeedTask, "repair_from_producer"),
+    decisionProfileSeed: profileSeedForTask(input.workflow, input.failedTask, "decision_from_failed_result"),
   };
 }
 
 function findRepairSeedTask(
   workflow: SouthstarWorkflowManifest,
   failedTask: WorkflowTaskDefinition,
+  artifactContractRefs: string[],
+  observationSchemaRefs: string[],
 ): WorkflowTaskDefinition | undefined {
   const taskById = new Map(workflow.tasks.map((task) => [task.id, task]));
-  const profileById = new Map((workflow.agentProfiles ?? []).map((profile) => [profile.id, profile]));
-  const dependencies = failedTask.dependsOn
+  const queue = failedTask.dependsOn
     .map((dependencyId) => taskById.get(dependencyId))
     .filter((task): task is WorkflowTaskDefinition => Boolean(task));
-  return dependencies.find((task) => profileById.get(task.agentProfileRef ?? "")?.workerKind === "repair_worker")
-    ?? dependencies.find((task) => profileById.get(task.agentProfileRef ?? "")?.workerKind === "execution_worker")
-    ?? dependencies.find((task) => nodePromptType(task) === "implement")
-    ?? dependencies.find((task) => nodePromptType(task) === "repair");
+  const visited = new Set<string>();
+  const ancestors: WorkflowTaskDefinition[] = [];
+  while (queue.length > 0) {
+    const task = queue.shift()!;
+    if (visited.has(task.id)) continue;
+    visited.add(task.id);
+    ancestors.push(task);
+    for (const dependencyId of task.dependsOn) {
+      const dependency = taskById.get(dependencyId);
+      if (dependency && !visited.has(dependency.id)) queue.push(dependency);
+    }
+  }
+  const candidates = [failedTask, ...ancestors.filter((task) => task.id !== failedTask.id)];
+  const expectedRefs = new Set(artifactContractRefs);
+  const expectedObservationSchemas = new Set(observationSchemaRefs);
+  const producesExpectedArtifact = (task: WorkflowTaskDefinition): boolean => {
+    const outputRef = task.resultContract.outputBinding?.artifactContractRef;
+    return (outputRef !== undefined && expectedRefs.has(outputRef))
+      || (task.requiredArtifactRefs ?? []).some((ref) => expectedRefs.has(ref));
+  };
+  const ownsExpectedObservation = (task: WorkflowTaskDefinition): boolean => task.resultContract.observationBindings
+    .some((binding) => expectedObservationSchemas.has(binding.observationSchemaRef));
+  return candidates.find((task) => producesExpectedArtifact(task) || ownsExpectedObservation);
 }
 
 function profileSeedForTask(
@@ -1365,13 +1448,6 @@ function profileSeedProfile(profile: AgentProfile): Partial<AgentProfile> {
   };
 }
 
-function nodePromptType(task: WorkflowTaskDefinition): string | undefined {
-  const nodePromptSpec = task.promptInputs?.nodePromptSpec;
-  return nodePromptSpec && typeof nodePromptSpec === "object" && "nodeType" in nodePromptSpec
-    ? String(nodePromptSpec.nodeType)
-    : undefined;
-}
-
 function dynamicRepairRootFailedTaskId(task: WorkflowTaskDefinition, taskRow?: TaskRow): string | undefined {
   const dynamicRepair = task.promptInputs?.dynamicRepair ?? snapshotDynamicRepair(taskRow?.snapshot_json);
   if (!dynamicRepair || typeof dynamicRepair !== "object") return undefined;
@@ -1415,7 +1491,7 @@ async function nextRepairRound(
   );
   const rounds = [
     Number.parseInt(row.max_round, 10) || 0,
-    ...existingDynamicRepairRounds(input.workflow, input.taskRows, input.rootFailedTaskId),
+    ...existingDynamicRepairRounds(input.workflow, input.taskRows),
   ];
   return Math.max(0, ...rounds) + 1;
 }
@@ -1423,17 +1499,14 @@ async function nextRepairRound(
 function existingDynamicRepairRounds(
   workflow: SouthstarWorkflowManifest,
   taskRows: TaskRow[],
-  rootFailedTaskId: string,
 ): number[] {
   const rounds: number[] = [];
   for (const task of workflow.tasks) {
-    const round = dynamicRepairRound(task.promptInputs?.dynamicRepair)
-      ?? dynamicRepairTaskIdRound(task.id, rootFailedTaskId);
+    const round = dynamicRepairRound(task.promptInputs?.dynamicRepair);
     if (round) rounds.push(round);
   }
   for (const row of taskRows) {
-    const round = dynamicRepairRound(snapshotDynamicRepair(row.snapshot_json))
-      ?? dynamicRepairTaskIdRound(row.id, rootFailedTaskId);
+    const round = dynamicRepairRound(snapshotDynamicRepair(row.snapshot_json));
     if (round) rounds.push(round);
   }
   return rounds;
@@ -1443,14 +1516,6 @@ function dynamicRepairRound(dynamicRepair: unknown): number | undefined {
   if (!dynamicRepair || typeof dynamicRepair !== "object" || !("round" in dynamicRepair)) return undefined;
   const round = (dynamicRepair as { round?: unknown }).round;
   const value = typeof round === "number" ? round : typeof round === "string" ? Number.parseInt(round, 10) : NaN;
-  return Number.isInteger(value) && value > 0 ? value : undefined;
-}
-
-function dynamicRepairTaskIdRound(taskId: string, rootFailedTaskId: string): number | undefined {
-  if (!/^(repair|reverify)-/.test(taskId) || !taskId.includes(rootFailedTaskId)) return undefined;
-  const match = /-attempt-(\d+)$/.exec(taskId);
-  if (!match) return undefined;
-  const value = Number.parseInt(match[1]!, 10);
   return Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
@@ -1492,7 +1557,14 @@ function mergeById<T extends { id: string }>(base: T[], generated: T[]): T[] {
   const values = new Map<string, T>();
   for (const item of base) values.set(item.id, item);
   for (const item of generated) {
-    if (!values.has(item.id)) values.set(item.id, item);
+    const existing = values.get(item.id);
+    if (!existing) {
+      values.set(item.id, item);
+      continue;
+    }
+    if (contentHashForPayload(existing) !== contentHashForPayload(item)) {
+      throw new Error(`dynamic repair definition id collision: ${item.id}`);
+    }
   }
   return [...values.values()];
 }

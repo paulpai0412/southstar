@@ -1,12 +1,8 @@
-import type { AgentHarness, HarnessRunResult } from "../harness/types.ts";
-import { evaluateArtifactGate, type ArtifactEvidenceRequirement } from "./root-session.ts";
-import type { ArtifactRepairContext } from "./root-session.ts";
+import { TaskResultSubmissionRequiredError, type AgentHarness, type HarnessRunResult } from "../harness/types.ts";
 import type { TaskEnvelopeV2 } from "./task-envelope.ts";
-import {
-  browserCliEvidenceFindings,
-  browserEvidenceExecutionOwner,
-  browserEvidenceExpectedKinds,
-} from "../evaluators/browser-cli-evidence.ts";
+import { assertJsonSchemaValue } from "../design-library/json-schema.ts";
+import type { HostObservationV1 } from "./host-observation.ts";
+import type { TaskResultSubmission } from "./task-result-contract.ts";
 
 export type TaskRunnerEvent = {
   eventType: string;
@@ -31,6 +27,8 @@ export type TaskRunResult = {
   attempts: number;
   attemptId?: string;
   artifact: Record<string, unknown>;
+  submission: TaskResultSubmission;
+  observations: HostObservationV1[];
   metrics: TaskRunMetrics;
   events: TaskRunnerEvent[];
   materializationRoot?: string;
@@ -40,15 +38,13 @@ export async function runTaskEnvelope(
   envelope: TaskEnvelopeV2,
   harness: AgentHarness,
   input: {
-    requiredFields: string[];
-    evidenceRequirements?: ArtifactEvidenceRequirement[];
-    attemptId?: string;
+    attemptId: string;
   },
 ): Promise<TaskRunResult> {
   const startedAt = Date.now();
   const rootSessionId = envelope.session.sessionId;
   const taskId = envelope.taskId;
-  const maxRepairAttempts = envelope.session.maxRepairAttempts ?? 1;
+  const maxRepairAttempts = envelope.session.maxRepairAttempts;
   const events: TaskRunnerEvent[] = [{
     eventType: "session.entry",
     actorType: "root-session",
@@ -66,12 +62,45 @@ export async function runTaskEnvelope(
   }];
   const metrics = emptyMetrics();
   let repairInstruction: string | undefined;
-  let latestArtifact: Record<string, unknown> = {};
+  let latestSubmission: TaskResultSubmission | undefined;
+  let latestObservations: HostObservationV1[] = [];
 
   for (let attempt = 1; attempt <= maxRepairAttempts; attempt++) {
-    const harnessResult = await harness.run({ envelope, attempt, repairInstruction });
+    let harnessResult: HarnessRunResult;
+    try {
+      harnessResult = await harness.run({ envelope, attempt, attemptId: input.attemptId, repairInstruction });
+    } catch (error) {
+      if (!(error instanceof TaskResultSubmissionRequiredError)) throw error;
+      const contractError = error.message;
+      events.push({
+        eventType: "artifact.created",
+        actorType: "subagent",
+        sessionId: rootSessionId,
+        payload: { attempt, contractError },
+      });
+      events.push({
+        eventType: "evaluator.completed",
+        actorType: "evaluator",
+        sessionId: rootSessionId,
+        payload: { ok: false, contractError, attempt },
+      });
+      if (attempt >= maxRepairAttempts) {
+        throw new Error(`task ${envelope.taskId} did not produce a submission satisfying the frozen result contract after ${maxRepairAttempts} attempts: ${contractError}`);
+      }
+      repairInstruction = `The previous model turn ended without calling submit_task_result. ${contractError} Call the host tool exactly once as the final action and satisfy the frozen task result schema.`;
+      events.push({
+        eventType: "repair.requested",
+        actorType: "root-session",
+        sessionId: rootSessionId,
+        payload: { attempt, contractError, repairInstruction },
+      });
+      continue;
+    }
     addMetrics(metrics, harnessResult.metrics);
-    latestArtifact = harnessResult.artifact;
+    latestSubmission = harnessResult.submission;
+    latestObservations = harnessResult.observations;
+    const contractError = validateTaskSubmission(envelope, harnessResult.submission);
+    const artifact = contractError ? undefined : artifactFromSubmission(envelope, harnessResult.submission);
     for (const message of harnessResult.progress) {
       events.push({
         eventType: "progress.commentary",
@@ -84,38 +113,18 @@ export async function runTaskEnvelope(
       eventType: "artifact.created",
       actorType: "subagent",
       sessionId: rootSessionId,
-      payload: { attempt, artifact: latestArtifact },
-    });
-    const gate = evaluateArtifactGate({
-      artifact: latestArtifact,
-      requiredFields: input.requiredFields,
-      evidenceRequirements: input.evidenceRequirements,
-      blockingFindings: browserEvidenceExecutionOwner({
-        taskId: envelope.taskId,
-        context: envelope.contextPacket.goalRequirementContext,
-        pipeline: envelope.evaluatorPipeline,
-      })
-        ? browserCliEvidenceFindings({
-          artifact: latestArtifact,
-          expectedEvidenceKinds: browserEvidenceExpectedKinds({
-            taskId: envelope.taskId,
-            context: envelope.contextPacket.goalRequirementContext,
-            pipeline: envelope.evaluatorPipeline,
-          }),
-        })
-        : [],
-      attempt,
-      maxRepairAttempts,
-      repairContext: repairContextFromEnvelope(envelope),
+      payload: {
+        attempt,
+        ...(contractError ? { contractError } : { artifact }),
+      },
     });
     events.push({
       eventType: "evaluator.completed",
       actorType: "evaluator",
       sessionId: rootSessionId,
-      payload: { ok: gate.ok, missingFields: gate.missingFields, attempt },
+      payload: { ok: !contractError, ...(contractError ? { contractError } : {}), attempt },
     });
-    if (gate.ok) {
-      latestArtifact = gate.normalizedArtifact;
+    if (!contractError) {
       events.push({
         eventType: "subagent.completed",
         actorType: "subagent",
@@ -128,31 +137,51 @@ export async function runTaskEnvelope(
         rootSessionId,
         ok: true,
         attempts: attempt,
-        artifact: latestArtifact,
+        artifact: artifact!,
+        submission: latestSubmission!,
+        observations: latestObservations,
         metrics: finalizeRuntimeMetrics(metrics, envelope, startedAt),
         events,
       };
     }
-    if (gate.decision === "repair") {
-      repairInstruction = gate.repairInstruction;
+    if (attempt < maxRepairAttempts) {
+      repairInstruction = `Submit a result that satisfies the frozen task result schema: ${contractError}`;
       events.push({
         eventType: "repair.requested",
         actorType: "root-session",
         sessionId: rootSessionId,
-        payload: { attempt, missingFields: gate.missingFields, repairInstruction },
+        payload: { attempt, contractError, repairInstruction },
       });
     }
   }
 
+  throw new Error(`task ${envelope.taskId} did not produce a submission satisfying the frozen result contract after ${maxRepairAttempts} attempts`);
+}
+
+function validateTaskSubmission(envelope: TaskEnvelopeV2, submission: TaskResultSubmission): string | undefined {
+  const contract = envelope.resultContract;
+  try {
+    assertJsonSchemaValue(contract.submissionSchema, submission, `task ${envelope.taskId} submission`);
+    for (const decision of submission.decisions) {
+      if (decision.verdict === "passed" && decision.evidenceRefs.length === 0) {
+        throw new Error(`passed decision ${decision.bindingId} requires at least one evidence ref`);
+      }
+    }
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+function artifactFromSubmission(envelope: TaskEnvelopeV2, submission: TaskResultSubmission): Record<string, unknown> {
+  const outputBinding = envelope.resultContract.outputBinding;
+  if (outputBinding) {
+    if (!submission.output) throw new Error(`task ${envelope.taskId} submission is missing output`);
+    return submission.output.payload;
+  }
   return {
-    runId: envelope.runId,
-    taskId,
-    rootSessionId,
-    ok: false,
-    attempts: maxRepairAttempts,
-    artifact: latestArtifact,
-    metrics: finalizeRuntimeMetrics(metrics, envelope, startedAt),
-    events,
+    contractHash: envelope.resultContract.contractHash,
+    decisions: submission.decisions,
   };
 }
 
@@ -173,22 +202,6 @@ function finalizeRuntimeMetrics(metrics: TaskRunMetrics, _envelope: TaskEnvelope
   const finalized = { ...metrics };
   finalized.durationMs = Math.max(finalized.durationMs, Date.now() - startedAt, 1);
   return finalized;
-}
-
-function repairContextFromEnvelope(envelope: TaskEnvelopeV2): ArtifactRepairContext | undefined {
-  const contract = envelope.artifactContracts[0];
-  if (!contract) return undefined;
-
-  const specialized = [...envelope.skills]
-    .reverse()
-    .find((skill) => skill.fieldGuidance && Object.keys(skill.fieldGuidance).length > 0);
-  if (!specialized?.fieldGuidance) return undefined;
-
-  return {
-    contractId: contract.id,
-    fieldGuidance: specialized.fieldGuidance,
-    repairGuidance: specialized.repairGuidance,
-  };
 }
 
 function numberValue(value: unknown): number {

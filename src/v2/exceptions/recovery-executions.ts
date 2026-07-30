@@ -25,7 +25,6 @@ const RECOVERY_PATH_SET = new Set<RecoveryPath>([
   "wake-new-brain",
   "retry-same-task-new-attempt",
   "repair-artifact",
-  "rollback-workspace",
   "fork-session",
   "reset-session",
   "rollback-session",

@@ -171,7 +171,6 @@ export type LibraryImportCandidate = {
   aliases?: string[];
   requiredOperations?: string[];
   artifactType?: string;
-  evidenceKinds?: string[];
   validatesArtifactRefs?: string[];
 };
 

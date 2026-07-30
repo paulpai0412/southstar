@@ -1,7 +1,6 @@
 export const ARTIFACT_EVIDENCE_SCHEMA_VERSION = "southstar.runtime.artifact_ref.v1";
 export const ARTIFACT_REF_RESOURCE_TYPE = "artifact_ref";
-export const EVIDENCE_PACKET_SCHEMA_VERSION = "southstar.runtime.evidence_packet.v1";
-export const VALIDATOR_RESULT_SCHEMA_VERSION = "southstar.runtime.validator_result.v1";
+export const EVIDENCE_PACKET_SCHEMA_VERSION = "southstar.runtime.evidence_packet.v2";
 export const DOWNSTREAM_READINESS_SCHEMA_VERSION = "southstar.runtime.downstream_readiness.v1";
 
 export type ArtifactLifecycleStatus =
@@ -48,22 +47,6 @@ export type ArtifactRefPayload = {
   sourceEventRefs: string[];
   producedAt: string;
 };
-
-export const EVIDENCE_KINDS = [
-  "file-diff",
-  "test-result",
-  "command-output",
-  "url",
-  "screenshot",
-  "human-approval",
-  "artifact-ref",
-  "workspace-snapshot",
-  "policy-decision",
-] as const;
-
-export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
-
-export type EvidenceItemStatus = "present" | "missing" | "invalid" | "stale";
 
 /**
  * Immutable lineage for one atomic Criterion assurance check.
@@ -115,7 +98,6 @@ export type RuntimeArtifactRef = {
   payloadResourceRef?: string;
   blobRef?: string;
   evidencePacketRefs: string[];
-  validatorResultRefs: string[];
   createdAt: string;
   acceptedAt?: string;
 };
@@ -124,44 +106,27 @@ export type EvidencePacket = {
   schemaVersion: typeof EVIDENCE_PACKET_SCHEMA_VERSION;
   id: string;
   runId: string;
-  taskId: string;
-  artifactRef: string;
-  /** Present for evaluator-generated packets; absent only for standalone evidence utility calls. */
+  /** The evaluator task that owns this packet. */
+  evaluatorTaskId: string;
+  evaluatorAttemptId: string;
+  evaluatorArtifactRef: string;
   lineage?: EvidencePacketLineage;
-  evidenceItems: Array<{
-    kind: EvidenceKind;
-    status: EvidenceItemStatus;
-    summary: string;
-    sourceRef?: string;
-    sha256?: string;
-    capturedAt: string;
-    reproducibleCommand?: string[];
-    redactionApplied: boolean;
+  refs: Array<{
+    ref: string;
+    refType: "artifact" | "observation";
+    contractRef?: string;
+    schemaRef?: string;
+    sourceTaskId?: string;
+    status: "accepted";
   }>;
+  requiredArtifactContractRefs: string[];
+  requiredObservationSchemaRefs: string[];
+  missingSchemaRefs: string[];
   completeness: {
     requiredCount: number;
     presentCount: number;
-    missingKinds: string[];
+    missingSchemaRefs: string[];
   };
-};
-
-export type ValidatorResult = {
-  schemaVersion: typeof VALIDATOR_RESULT_SCHEMA_VERSION;
-  id: string;
-  runId: string;
-  taskId?: string;
-  artifactRef?: string;
-  validatorRef: string;
-  validatorType: "schema" | "test" | "policy" | "checker-agent" | "human" | "pipeline" | "custom";
-  verdict: "passed" | "failed" | "warning" | "skipped";
-  blocking: boolean;
-  checkedContractRefs: string[];
-  checkedEvidenceRefs: string[];
-  messages: Array<{ severity: "info" | "warning" | "error"; path?: string; text: string }>;
-  metrics?: Record<string, number>;
-  rerunCommand?: string[];
-  repairHint?: string;
-  createdAt: string;
 };
 
 export type DownstreamReadiness = {
@@ -172,7 +137,7 @@ export type DownstreamReadiness = {
   blockers: Array<{
     dependencyTaskId: string;
     missingArtifactContractRefs: string[];
-    missingEvidenceKinds: string[];
+    missingObservationSchemaRefs: string[];
     workspaceStateRequired: boolean;
     workspaceReady: boolean;
   }>;
@@ -187,5 +152,4 @@ export type ArtifactEvidenceSummary = {
   status: ArtifactLifecycleStatus;
   summary: string;
   evidencePacketRefs: string[];
-  validatorResultRefs: string[];
 };

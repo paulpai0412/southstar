@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { contentHashForPayload } from "../../src/v2/design-library/canonical-json.ts";
 import { goalContractHash, type GoalContractV1 } from "../../src/v2/orchestration/goal-contract.ts";
-import type { GoalRequirementCoverageV1 } from "../../src/v2/orchestration/goal-requirement-coverage.ts";
+import type { GoalRequirementCoverageV2 } from "../../src/v2/orchestration/goal-requirement-coverage.ts";
 import type { SouthstarWorkflowManifest } from "../../src/v2/manifests/types.ts";
 import {
   assertPlannerDraftLineage,
@@ -36,10 +36,10 @@ const workflow = {
 } as unknown as SouthstarWorkflowManifest;
 
 const coverage = {
-  schemaVersion: "southstar.goal_requirement_coverage.v1",
+  schemaVersion: "southstar.goal_requirement_coverage.v2",
   goalContractHash: goalContractHash(goalContract),
   entries: [],
-} satisfies GoalRequirementCoverageV1;
+} satisfies GoalRequirementCoverageV2;
 
 test("planner draft lineage computes the canonical contract, manifest, and coverage hashes", () => {
   const lineage = buildPlannerDraftLineage({ goalContract, workflow, coverage });

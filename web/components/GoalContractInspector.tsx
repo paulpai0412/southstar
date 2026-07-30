@@ -92,7 +92,6 @@ export function GoalContractInspector({ draftId, runId, refreshKey = 0 }: { draf
               `${entry.requirementId} evaluator tasks: ${entry.evaluatorTaskIds.join(", ") || "none"}`,
               `${entry.requirementId} evaluator profiles: ${entry.evaluatorProfileRefs.join(", ") || "none"}`,
               `${entry.requirementId} semantic tags: ${(entry.semanticTags ?? []).join(", ") || "missing; contract requires review"}`,
-              `${entry.requirementId} evidence kinds: ${entry.requiredEvidenceKinds.join(", ") || "none"}`,
             ]),
           ]} />
           {mission.evaluatorResults.map((result, index) => (
@@ -209,7 +208,7 @@ function CoverageMatrix({ mission, lineage }: { mission: GoalMissionReadModel; l
                 <CoverageCell values={requirementLineage.tasks.map((task) => task.label)} extraValues={requirementLineage.tasks.map((task) => task.id)} />
                 <CoverageCell values={row.entry.producerTaskIds} />
                 <CoverageCell values={row.entry.artifactRefs} extraValues={row.entry.artifactContractRefs} />
-                <CoverageCell values={row.evidenceRefs} extraValues={row.entry.requiredEvidenceKinds.map((kind) => `required: ${kind}`)} />
+                <CoverageCell values={row.evidenceRefs} />
                 <CoverageCell values={row.evaluatorLabels} />
                 <td style={coverageCellStyle}>
                   <span style={{ color: coverageStatusColor(row.status), fontWeight: 700 }}>
@@ -251,8 +250,7 @@ function coverageRow(entry: CoverageEntry, mission: GoalMissionReadModel): Cover
   const artifactBindingRefs = entry.artifactContractRefs ?? entry.artifactRefs;
   const designBindingComplete = entry.producerTaskIds.length > 0
     && artifactBindingRefs.length > 0
-    && evaluatorLabels.length > 0
-    && (!requirement?.blocking || entry.requiredEvidenceKinds.length > 0);
+    && evaluatorLabels.length > 0;
   const complete = designBindingComplete && evidenceRefs.length > 0;
   const executionTerminal = ["completed", "passed", "failed", "cancelled"].includes(mission.status.execution.toLowerCase());
   const status = hasFailedResult
@@ -350,9 +348,8 @@ function buildCoverageGraph(rows: CoverageRow[], mission: GoalMissionReadModel, 
 
     const evidenceKeys = row.evidenceRefs.map((evidenceRef) => `evidence:${evidenceRef}`);
     if (evidenceKeys.length === 0) {
-      const requiredKinds = row.entry.requiredEvidenceKinds.length > 0 ? row.entry.requiredEvidenceKinds.join(" · ") : "not recorded";
       evidenceKeys.push(`evidence:missing:${row.entry.requirementId}`);
-      addNode(evidenceKeys[0], `Evidence · ${requiredKinds}`, "evidence_packet", "blocked");
+      addNode(evidenceKeys[0], "Evidence · missing", "evidence_packet", "blocked");
     } else {
       row.evidenceRefs.forEach((evidenceRef) => addNode(`evidence:${evidenceRef}`, `Evidence · ${evidenceRef}`, "evidence_packet", "approved"));
     }

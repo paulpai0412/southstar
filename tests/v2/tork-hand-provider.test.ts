@@ -7,6 +7,7 @@ import { createTorkHandProvider } from "../../src/v2/hands/tork-hand-provider.ts
 import type { ExecutorProvider, ExecutorSubmitRequest } from "../../src/v2/executor/provider.ts";
 import type { ExecuteTaskInput, HandBinding } from "../../src/v2/hands/types.ts";
 import type { SouthstarWorkflowManifest } from "../../src/v2/manifests/types.ts";
+import { implementationReportContract, implementationResultContract } from "./fixtures/runtime-manifest-primitives.ts";
 
 test("TorkHandProvider.executeTask submits a single-task workflow with hand execution metadata", async () => {
   const runRoot = await mkdtemp(join(tmpdir(), "southstar-tork-hand-provider-"));
@@ -74,7 +75,6 @@ test("TorkHandProvider.executeTask submits a single-task workflow with hand exec
       true,
     );
     assert.equal(submitted[0]!.workflow.harnessDefinitions.length, 1);
-    assert.equal(submitted[0]!.workflow.evaluators.length, 1);
     assert.deepEqual((submitted[0]!.workflow as SouthstarWorkflowManifest & { runtime: Record<string, unknown> }).runtime, {
       runId: "run-hand",
       taskId: "task-b",
@@ -428,7 +428,7 @@ function taskEnvelope(taskId: string): unknown {
     mcpGrants: [],
     vaultLeases: [],
     artifactContracts: [],
-    evaluatorPipeline: { id: "evaluator", evaluators: [], onFailure: { defaultStrategy: "retry-same-agent" } },
+    evaluatorPipeline: { id: "evaluator", evaluators: [] },
     session: { sessionId: "session-a", maxRepairAttempts: 1 },
   };
 }
@@ -437,6 +437,7 @@ function workflowManifest(options: { harnessKind?: "codex" | "pi-agent" } = {}):
   const harnessKind = options.harnessKind ?? "codex";
   const harnessId = harnessKind === "pi-agent" ? "pi" : "codex";
   const image = harnessKind === "pi-agent" ? "southstar/pi-agent:local" : "southstar/codex-agent:local";
+  const artifactContract = implementationReportContract();
   return {
     schemaVersion: "southstar.v2",
     workflowId: "wf-tork-hand-provider",
@@ -444,24 +445,29 @@ function workflowManifest(options: { harnessKind?: "codex" | "pi-agent" } = {}):
     goalPrompt: "submit one task from the hand provider",
     domain: "software",
     intent: "submit_workflow",
+    artifactContracts: [artifactContract],
     tasks: [
       {
         id: "task-a",
         name: "Task A",
         domain: "software",
         dependsOn: [],
+        requiredArtifactRefs: ["implementation_report"],
+        resultContract: implementationResultContract("task-a"),
         execution: taskExecution(image),
-        rootSession: { validator: "schema-evaluator-v1", maxRepairAttempts: 2 },
-        subagents: [{ id: "impl", harnessId, prompt: "implement task A", requiredArtifacts: ["implementation-report"] }],
+        rootSession: { maxRepairAttempts: 2 },
+        subagents: [{ id: "impl", harnessId, prompt: "implement task A", requiredArtifacts: ["implementation_report"] }],
       },
       {
         id: "task-b",
         name: "Task B",
         domain: "software",
         dependsOn: ["task-a"],
+        requiredArtifactRefs: ["implementation_report"],
+        resultContract: implementationResultContract("task-b"),
         execution: taskExecution(image),
-        rootSession: { validator: "schema-evaluator-v1", maxRepairAttempts: 2 },
-        subagents: [{ id: "impl", harnessId, prompt: "implement task B", requiredArtifacts: ["implementation-report"] }],
+        rootSession: { maxRepairAttempts: 2 },
+        subagents: [{ id: "impl", harnessId, prompt: "implement task B", requiredArtifacts: ["implementation_report"] }],
       },
     ],
     harnessDefinitions: [
@@ -478,13 +484,10 @@ function workflowManifest(options: { harnessKind?: "codex" | "pi-agent" } = {}):
         supportsProgress: true,
       },
     ],
-    evaluators: [{ id: "schema-evaluator-v1", kind: "schema", artifactTypes: ["implementation-report"], requiredFields: ["summary"] }],
-    vaultPolicy: { leaseTtlSeconds: 900, mountMode: "ephemeral-file" },
-    mcpServers: [],
-    mcpGrants: [],
-    progressPolicy: { firstEventWithinSeconds: 10, minEventsPerLongTask: 3 },
-    steeringPolicy: { enabled: true, acceptedSignals: ["pause", "resume", "revise-prompt", "repair"] },
-    learningPolicy: { recordMemoryDeltas: true, recordWorkflowLearnings: true },
+    contextPolicies: [],
+    sessionPolicies: [],
+    memoryPolicies: [],
+    workspacePolicies: [],
   };
 }
 

@@ -398,6 +398,9 @@ function AssistantMessageView({
     .filter((b): b is TextContent => b.type === "text")
     .map((b) => b.text)
     .join("\n");
+  const directGoalRequirementDraftIds = new Set(
+    blocks.flatMap((block) => block.type === "goalRequirements" ? [block.draftId] : []),
+  );
 
   const copyContent = () => {
     copyText(textContent).then(() => {
@@ -515,9 +518,30 @@ function AssistantMessageView({
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {blocks.map((block, i) => (
-          <BlockView key={i} block={block} toolResults={toolResults} isStreaming={isStreaming} streamingDuration={streamingDurations.get(i) ?? (block.type === "thinking" ? thinkingDurationFromFile : undefined)} toolCallDurations={toolCallDurations} workflowCwd={workflowCwd} onWorkflowDagNodeSelect={onWorkflowDagNodeSelect} onGoalRequirements={onGoalRequirements} onGoalSliceSelect={onGoalSliceSelect} onCreateGoalSliceRevision={onCreateGoalSliceRevision} onConfirmGoalDesign={onConfirmGoalDesign} onGoalRequirementSelect={onGoalRequirementSelect} onConfirmRequirements={onConfirmRequirements} goalRequirementContentOverride={goalRequirementContentOverride} goalLibraryImportCandidatesOverride={goalLibraryImportCandidatesOverride} onGoalValidationResume={onGoalValidationResume} onGoalContractSelect={onGoalContractSelect} onWorkflowGoalRevise={onWorkflowGoalRevise} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} onWorkspaceSurfaceChange={onWorkspaceSurfaceChange} />
-        ))}
+        {message.errorMessage && message.stopReason !== "aborted" ? (
+          <div
+            data-testid="assistant-message-error"
+            role="alert"
+            style={{
+              border: "1px solid color-mix(in srgb, var(--danger, #dc2626) 55%, var(--border))",
+              borderRadius: 6,
+              background: "color-mix(in srgb, var(--danger, #dc2626) 10%, var(--bg-panel))",
+              color: "var(--text)",
+              fontSize: 13,
+              padding: "8px 10px",
+              whiteSpace: "pre-wrap",
+            }}
+          >
+            Agent request failed: {message.errorMessage}
+          </div>
+        ) : null}
+        {blocks.map((block, i) => {
+          const resultDraftId = block.type === "toolCall"
+            ? goalRequirementDraftIdFromToolCall(block as ToolCallContent, toolResults)
+            : null;
+          if (resultDraftId && directGoalRequirementDraftIds.has(resultDraftId)) return null;
+          return <BlockView key={i} block={block} toolResults={toolResults} isStreaming={isStreaming} streamingDuration={streamingDurations.get(i) ?? (block.type === "thinking" ? thinkingDurationFromFile : undefined)} toolCallDurations={toolCallDurations} workflowCwd={workflowCwd} onWorkflowDagNodeSelect={onWorkflowDagNodeSelect} onGoalRequirements={onGoalRequirements} onGoalSliceSelect={onGoalSliceSelect} onCreateGoalSliceRevision={onCreateGoalSliceRevision} onConfirmGoalDesign={onConfirmGoalDesign} onGoalRequirementSelect={onGoalRequirementSelect} onConfirmRequirements={onConfirmRequirements} goalRequirementContentOverride={goalRequirementContentOverride} goalLibraryImportCandidatesOverride={goalLibraryImportCandidatesOverride} onGoalValidationResume={onGoalValidationResume} onGoalContractSelect={onGoalContractSelect} onWorkflowGoalRevise={onWorkflowGoalRevise} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} onWorkspaceSurfaceChange={onWorkspaceSurfaceChange} />;
+        })}
       </div>
 
       <div style={{
@@ -623,7 +647,7 @@ function BlockView({ block, toolResults, isStreaming, streamingDuration, toolCal
     const tc = block as ToolCallContent;
     const result = toolResults?.get(tc.toolCallId);
     const duration = toolCallDurations?.get(tc.toolCallId);
-    return <ToolCallBlock block={tc} result={result} duration={duration} workflowCwd={workflowCwd} onWorkflowDagNodeSelect={onWorkflowDagNodeSelect} onGoalRequirements={onGoalRequirements} onGoalSliceSelect={onGoalSliceSelect} onCreateGoalSliceRevision={onCreateGoalSliceRevision} onConfirmGoalDesign={onConfirmGoalDesign} onGoalRequirementSelect={onGoalRequirementSelect} onConfirmRequirements={onConfirmRequirements} goalRequirementContentOverride={goalRequirementContentOverride} onGoalValidationResume={onGoalValidationResume} onGoalContractSelect={onGoalContractSelect} onWorkflowGoalRevise={onWorkflowGoalRevise} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} onWorkspaceSurfaceChange={onWorkspaceSurfaceChange} />;
+    return <ToolCallBlock block={tc} result={result} duration={duration} workflowCwd={workflowCwd} onWorkflowDagNodeSelect={onWorkflowDagNodeSelect} onGoalRequirements={onGoalRequirements} onGoalSliceSelect={onGoalSliceSelect} onCreateGoalSliceRevision={onCreateGoalSliceRevision} onConfirmGoalDesign={onConfirmGoalDesign} onGoalRequirementSelect={onGoalRequirementSelect} onConfirmRequirements={onConfirmRequirements} goalRequirementContentOverride={goalRequirementContentOverride} goalLibraryImportCandidatesOverride={goalLibraryImportCandidatesOverride} onGoalValidationResume={onGoalValidationResume} onGoalContractSelect={onGoalContractSelect} onWorkflowGoalRevise={onWorkflowGoalRevise} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} onWorkspaceSurfaceChange={onWorkspaceSurfaceChange} />;
   }
   return null;
 }
@@ -697,6 +721,7 @@ function ToolCallBlock({
   onGoalRequirementSelect,
   onConfirmRequirements,
   goalRequirementContentOverride,
+  goalLibraryImportCandidatesOverride,
   onGoalValidationResume,
   onGoalContractSelect,
   onWorkflowGoalRevise,
@@ -715,6 +740,7 @@ function ToolCallBlock({
   onGoalRequirementSelect?: (selection: GoalRequirementSelection) => void;
   onConfirmRequirements?: (confirmation: GoalRequirementsConfirmation) => void | Promise<GoalRequirementsConfirmationResult | void>;
   goalRequirementContentOverride?: GoalRequirementsContent | null;
+  goalLibraryImportCandidatesOverride?: LibraryImportCandidatesContent | null;
   onGoalValidationResume?: (value: unknown) => void;
   onGoalContractSelect?: (dag: WorkflowDag) => void;
   onWorkflowGoalRevise?: (dag: WorkflowDag, choice?: string) => void;
@@ -736,6 +762,7 @@ function ToolCallBlock({
       onGoalRequirementSelect={onGoalRequirementSelect}
       onConfirmRequirements={onConfirmRequirements}
       goalRequirementContentOverride={goalRequirementContentOverride}
+      goalLibraryImportCandidatesOverride={goalLibraryImportCandidatesOverride}
       onGoalValidationResume={onGoalValidationResume}
       onGoalContractSelect={onGoalContractSelect}
       onWorkflowGoalRevise={onWorkflowGoalRevise}
@@ -839,6 +866,7 @@ function SouthstarToolResultBlock({
   onGoalRequirementSelect,
   onConfirmRequirements,
   goalRequirementContentOverride,
+  goalLibraryImportCandidatesOverride,
   onGoalValidationResume,
   onGoalContractSelect,
   onWorkflowGoalRevise,
@@ -856,6 +884,7 @@ function SouthstarToolResultBlock({
   onGoalRequirementSelect?: (selection: GoalRequirementSelection) => void;
   onConfirmRequirements?: (confirmation: GoalRequirementsConfirmation) => void | Promise<GoalRequirementsConfirmationResult | void>;
   goalRequirementContentOverride?: GoalRequirementsContent | null;
+  goalLibraryImportCandidatesOverride?: LibraryImportCandidatesContent | null;
   onGoalValidationResume?: (value: unknown) => void;
   onGoalContractSelect?: (dag: WorkflowDag) => void;
   onWorkflowGoalRevise?: (dag: WorkflowDag, choice?: string) => void;
@@ -897,7 +926,25 @@ function SouthstarToolResultBlock({
       : goalRequirements;
     structuredBlocks.push(
       <SouthstarResultBox key="goal-requirements" title="Southstar · Requirements">
-        <GoalRequirementListBlock block={visibleGoalRequirements} onRequirementSelect={onGoalRequirementSelect} onGoalRequirements={onGoalRequirements} onGoalValidationResume={onGoalValidationResume} onConfirmRequirements={onConfirmRequirements} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} />
+        <>
+          <GoalRequirementListBlock block={visibleGoalRequirements} onRequirementSelect={onGoalRequirementSelect} onGoalRequirements={onGoalRequirements} onGoalValidationResume={onGoalValidationResume} onConfirmRequirements={onConfirmRequirements} onLibraryGraphNodeSelect={onLibraryGraphNodeSelect} />
+          {visibleGoalRequirements.libraryImportDraftId && goalLibraryImportCandidatesOverride?.draftId === visibleGoalRequirements.libraryImportDraftId ? (
+            <div style={{ marginTop: 8 }}>
+              <ChatLibraryCandidateBlock
+                key={goalLibraryImportCandidatesOverride.draftId}
+                data={{
+                  draftId: goalLibraryImportCandidatesOverride.draftId,
+                  candidates: goalLibraryImportCandidatesOverride.candidates,
+                  documents: goalLibraryImportCandidatesOverride.documents,
+                  candidateCoverageTargets: goalLibraryImportCandidatesOverride.candidateCoverageTargets,
+                  proposedEdges: goalLibraryImportCandidatesOverride.proposedEdges,
+                }}
+                onSelectNode={onLibraryGraphNodeSelect}
+                onGoalValidationResume={onGoalValidationResume}
+              />
+            </div>
+          ) : null}
+        </>
       </SouthstarResultBox>,
     );
   }
@@ -943,6 +990,16 @@ function goalRequirementsFromSouthstarToolResult(payload: Record<string, unknown
     || !Array.isArray(draft.requirements)
   ) return null;
   return value as unknown as GoalRequirementsContent;
+}
+
+export function goalRequirementDraftIdFromToolCall(
+  block: ToolCallContent,
+  toolResults: Map<string, ToolResultMessage> | undefined,
+): string | null {
+  const result = toolResults?.get(block.toolCallId);
+  if (!result) return null;
+  const payload = unwrapStructuredContent(readSouthstarToolDetails(result.details)?.structuredContent);
+  return goalRequirementsFromSouthstarToolResult(payload)?.draftId ?? null;
 }
 
 function goalDesignFromSouthstarToolResult(payload: Record<string, unknown> | null): GoalDesignContent | null {
@@ -1219,7 +1276,6 @@ function toLibraryImportCandidate(value: unknown): LibraryImportCandidate | null
     ...(Array.isArray(record.aliases) && record.aliases.every((alias) => typeof alias === "string") ? { aliases: record.aliases } : {}),
     ...(Array.isArray(record.requiredOperations) && record.requiredOperations.every((operation) => typeof operation === "string") ? { requiredOperations: record.requiredOperations } : {}),
     ...(typeof record.artifactType === "string" ? { artifactType: record.artifactType } : {}),
-    ...(Array.isArray(record.evidenceKinds) && record.evidenceKinds.every((kind) => typeof kind === "string") ? { evidenceKinds: record.evidenceKinds } : {}),
     ...(Array.isArray(record.validatesArtifactRefs) && record.validatesArtifactRefs.every((ref) => typeof ref === "string") ? { validatesArtifactRefs: record.validatesArtifactRefs } : {}),
   };
 }

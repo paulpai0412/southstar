@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.finance-expense-ledger-outcome-bundle
 title: "Finance Expense Ledger Outcome Bundle"
 scope: "finance"
@@ -16,31 +16,8 @@ semanticTags:
 artifactType: "finance-expense-ledger-outcome-bundle"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "artifact-ref"
-  - "screenshot"
-  - "test-result"
-  - "url"
-  - "command-output"
-  - "workspace-snapshot"
-validationRules:
-  - "Expense records must preserve canonical fields and value types across capture and replay."
-  - "Accepted entries must reconcile between submission evidence and rendered ledger listings."
-  - "Invalid monetary input attempts must be represented with rejection outcome evidence."
-  - "Current balance must reconcile with starting balance minus cumulative accepted expenses."
-  - "Daily and monthly aggregates must equal deterministic group-by sums from the same ledger dataset."
-  - "Persistence roundtrip snapshots must remain structurally and numerically consistent after reload/restart."
 schemaRef: "southstar.finance.expense_ledger_outcome_bundle.v1"
-requiredFields:
-  - "entries"
-  - "entryValidationResults"
-  - "startingBalance"
-  - "balanceSnapshots"
-  - "dailySummaries"
-  - "monthlySummaries"
-  - "persistenceRoundtrip"
-  - "evidenceIndex"
-evidenceFields: []
+payloadSchema: {"type":"object","properties":{"entries":{"type":["string","number","boolean","object","array"]},"entryValidationResults":{"type":["string","number","boolean","object","array"]},"startingBalance":{"type":["string","number","boolean","object","array"]},"balanceSnapshots":{"type":["string","number","boolean","object","array"]},"dailySummaries":{"type":["string","number","boolean","object","array"]},"monthlySummaries":{"type":["string","number","boolean","object","array"]},"persistenceRoundtrip":{"type":["string","number","boolean","object","array"]},"evidenceIndex":{"type":["string","number","boolean","object","array"]}},"required":["entries","entryValidationResults","startingBalance","balanceSnapshots","dailySummaries","monthlySummaries","persistenceRoundtrip","evidenceIndex"],"additionalProperties":false}
 provenanceRequirements:
   - "Link all dataset sections to originating run/task evidence references."
   - "Record capture timestamps and environment context for each snapshot."

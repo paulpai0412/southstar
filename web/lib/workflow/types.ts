@@ -152,7 +152,6 @@ export type GoalMissionReadModel = {
       evaluatorProfileVersionRefs?: string[];
       validationBindingId?: string;
       semanticTags?: string[];
-      requiredEvidenceKinds: string[];
     }>;
   };
   status: {
@@ -183,7 +182,7 @@ export type WorkflowLineageReadModel = {
     goal: { id: string; contractHash?: string; title?: string; status: string };
     requirements: Array<{ id: string; statement: string; blocking: boolean; status: string }>;
     criteria: Array<{ id: string; version: number; requirementId: string; observableClaim: string; blocking: boolean; status: string }>;
-    checks: Array<{ id: string; criterionId: string; requirementId: string; verificationMode: string; status: string; evidenceKinds: string[] }>;
+    checks: Array<{ id: string; criterionId: string; requirementId: string; verificationMode: string; status: string }>;
     bindings: Array<{ id: string; requirementId: string; checkIds: string[]; status: string }>;
     slices: Array<{ id: string; requirementIds: string[]; outcome: string; status: string }>;
     dag: { id: string; mode: "draft" | "runtime"; status: string } | null;

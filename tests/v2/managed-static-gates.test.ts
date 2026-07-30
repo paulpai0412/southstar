@@ -7,7 +7,6 @@ const ROOT = process.cwd();
 
 const CANONICAL_FILES = [
   "src/v2/session/postgres-session-store.ts",
-  "src/v2/session-recovery/postgres-controller.ts",
   "src/v2/scheduler/runnable-task-scheduler.ts",
   "src/v2/meta-harness/postgres-bindings.ts",
   "src/v2/read-models/managed-agents.ts",

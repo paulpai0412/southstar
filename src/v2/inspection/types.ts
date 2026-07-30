@@ -7,14 +7,8 @@ export type InspectionCauseCode =
   | "artifact_needs_repair"
   | "artifact_rejected"
   | "incomplete_evidence"
-  | "blocking_validator_failed"
-  | "completed_tasks_gate_failed"
-  | "artifact_ref_gate_failed"
-  | "evidence_gate_failed"
   | "tool_proxy_violation"
   | "payload_too_large"
-  | "stop_condition_failed"
-  | "stop_condition_missing"
   | "design_library_lineage_unavailable"
   | "task_stale_or_pending";
 
@@ -33,12 +27,7 @@ export type GateVerdict = {
 };
 
 export type RuntimeGateVerdicts = {
-  completedTasks: GateVerdict;
-  acceptedArtifactRefsEqualCompletedTasks: GateVerdict;
-  completeEvidenceEqualAcceptedArtifacts: GateVerdict;
-  blockingValidatorFailuresZero: GateVerdict;
   blockingToolProxyViolationsZero: GateVerdict;
-  stopConditionPassed: GateVerdict;
   payloadSizeWithinLimit: GateVerdict;
 };
 
@@ -51,18 +40,16 @@ export type RunInspectionCounts = {
     pending: number;
   };
   resources: {
-    acceptedArtifacts: number;
-    acceptedArtifactRefs: number;
-    evidenceRequiredArtifactRefs: number;
-    needsRepairArtifacts: number;
+      acceptedArtifacts: number;
+      acceptedArtifactRefs: number;
+      needsRepairArtifacts: number;
     rejectedArtifacts: number;
     handExecutions: number;
     taskExecutionIntents: number;
     blockingToolProxyViolations: number;
-    completeEvidencePackets: number;
-    incompleteEvidencePackets: number;
-    blockingValidatorFailures: number;
-    oversizedPayloadRows: number;
+      completeEvidencePackets: number;
+      incompleteEvidencePackets: number;
+      oversizedPayloadRows: number;
   };
 };
 
@@ -94,12 +81,6 @@ export type InspectedTask = {
     latestStatus?: string;
     resourceRefs: string[];
     missingKinds: string[];
-  };
-  validators: {
-    passed: number;
-    failedBlocking: number;
-    failedNonBlocking: number;
-    latestFailedBlockingRef?: string;
   };
   causes: InspectionCause[];
 };

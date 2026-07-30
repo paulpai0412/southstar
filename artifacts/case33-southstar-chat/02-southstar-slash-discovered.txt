@@ -1,6 +1,6 @@
 Southstar
 New
-/tmp/southstar-chat-e2e-workspace-TqQKXO
+/tmp/southstar-chat-e2e-workspace-RgBVW9
 No sessions found
 EXPLORER
 README.md
@@ -13,7 +13,7 @@ Workflow
 Operator
 π
 Southstar Mission Engine
-draft an email.▍
+make it pretty.▍
 web v0.7.0
 pi v0.80.2
 Slash commands · 2 matches
@@ -27,7 +27,7 @@ SKILLS
 /skill:southstar
 Execute a natural-language Southstar goal from Pi through the runtime APIs. Use when the user asks to plan, compose, validate, run, inspect, or control a Southstar workflow, including Library import, requirements, slices, DAG, Executor, artifacts, and recovery.
 Send
-GPT-5.3 Codex
+GPT-5.4
 auto
 default
 Compact

@@ -8,6 +8,8 @@ import type {
   SessionPolicyDefinition,
   WorkspacePolicyDefinition,
 } from "../../../src/v2/design-library/runtime-types.ts";
+import { freezeTaskResultContract } from "../../../src/v2/agent-runner/task-result-contract.ts";
+import type { FrozenTaskResultContract } from "../../../src/v2/agent-runner/task-result-contract.ts";
 
 export function makerRole(): RoleDefinition {
   return {
@@ -53,16 +55,44 @@ export function implementationReportContract(): ArtifactContract {
   return {
     id: "implementation_report",
     artifactType: "implementation-report",
-    requiredFields: ["summary"],
-    evidenceFields: ["summary"],
+    schemaRef: "schema.implementation-report.v1",
+    payloadSchema: {
+      type: "object",
+      required: ["summary"],
+      properties: { summary: { type: "string", minLength: 1 } },
+      additionalProperties: false,
+    },
+    mediaTypes: ["application/json"],
+    provenanceRequirements: ["task-callback"],
+    libraryObjectRef: "artifact.implementation_report",
+    libraryVersionRef: "artifact.implementation_report@v1",
   };
+}
+
+export function implementationResultContract(ownerTaskId: string): FrozenTaskResultContract {
+  const artifact = implementationReportContract();
+  return freezeTaskResultContract({
+    outputBinding: {
+      id: `output:${ownerTaskId}`,
+      ownerTaskId,
+      artifactContractRef: artifact.id,
+      artifactContractVersionRef: artifact.libraryVersionRef,
+      schemaRef: artifact.schemaRef,
+      payloadSchema: artifact.payloadSchema,
+    },
+    observationBindings: [],
+    decisionBindings: [],
+  });
+}
+
+export function emptyTaskResultContract(): FrozenTaskResultContract {
+  return freezeTaskResultContract({ observationBindings: [], decisionBindings: [] });
 }
 
 export function softwareFeatureQualityPipeline(): EvaluatorPipelineDefinition {
   return {
     id: "software-feature-quality",
     evaluators: [],
-    onFailure: { defaultStrategy: "ask-human" },
   };
 }
 

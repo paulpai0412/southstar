@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.vocabulary-learning-verification-evidence
 title: "Vocabulary Learning Verification Evidence"
 scope: "software"
@@ -8,27 +8,8 @@ mediaTypes:
   - "application/json"
   - "image/png"
   - "text/plain"
-evidenceKinds:
-  - "artifact-ref"
-  - "command-output"
-  - "screenshot"
-  - "test-result"
-  - "url"
-validationRules:
-  - "Must contain persisted vocabulary entry records with word, translation, and example fields."
-  - "Must contain persisted quiz answer history with prompt identity, submitted answer, correctness outcome, and session linkage."
-  - "Must contain session and cumulative accuracy summaries traceable to persisted answer history."
-  - "Must include local browser flow evidence for create/list, quiz submission, and accuracy display behavior."
-  - "Must include automated test-result evidence for storage-backed create/list and quiz-history behavior."
 schemaRef: "southstar.artifact.vocabulary_learning_outcome_evidence.v1"
-requiredFields:
-  - "vocabularyEntries"
-  - "quizAnswerHistory"
-  - "accuracySummary"
-  - "uiFlowEvidence"
-  - "testResults"
-  - "localEndpoint"
-evidenceFields: []
+payloadSchema: {"type":"object","properties":{"vocabularyEntries":{"type":["string","number","boolean","object","array"]},"quizAnswerHistory":{"type":["string","number","boolean","object","array"]},"accuracySummary":{"type":["string","number","boolean","object","array"]},"uiFlowEvidence":{"type":["string","number","boolean","object","array"]},"testResults":{"type":["string","number","boolean","object","array"]},"localEndpoint":{"type":["string","number","boolean","object","array"]}},"required":["vocabularyEntries","quizAnswerHistory","accuracySummary","uiFlowEvidence","testResults","localEndpoint"],"additionalProperties":false}
 provenanceRequirements:
   - "Capture evidence from a local workspace run with timestamped command context."
   - "Record origin of persisted snapshots and test outputs used in the artifact."

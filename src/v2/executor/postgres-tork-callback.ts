@@ -1,4 +1,13 @@
 import { createHash } from "node:crypto";
+import { assertHostObservation, type HostObservationV1 } from "../agent-runner/host-observation.ts";
+import {
+  acceptTaskResult,
+  parseFrozenTaskResultContract,
+  projectTaskResultArtifact,
+  type AcceptedTaskResult,
+  type AvailableEvidenceRef,
+  type FrozenTaskResultContract,
+} from "../agent-runner/task-result-contract.ts";
 import type { SouthstarDb } from "../db/postgres.ts";
 import { acceptOrRejectArtifactRefPg, artifactRefIdentity } from "../artifacts/artifact-ref-store.ts";
 import { recordArtifactRepairMarkerPg } from "../artifacts/lineage.ts";
@@ -8,7 +17,6 @@ import { recordRuntimeExceptionInTxPg, resolveTorkTerminalWithoutCallbackForCall
 import { evaluateRunCompletionGatePg } from "../evaluators/completion-gate.ts";
 import {
   assertRequirementEvaluatorExecutionIdentityPg,
-  prepareRequirementEvaluatorScreenshotProofPg,
   recordRequirementEvaluatorResultsPg,
 } from "../evaluators/requirement-evaluator-results.ts";
 import { writeCallbackMemoryPg } from "../memory/writeback-policy.ts";
@@ -65,6 +73,7 @@ export async function ingestTaskRunResultPg(
   result: PostgresTaskRunCallbackResult,
   options: PostgresCallbackIngestionOptions = {},
 ): Promise<PostgresCallbackIngestionResult> {
+  assertCallbackResultShape(result);
   const attemptId = normalizedAttemptId(result);
   const handExecutionId = canonicalHandExecutionId(result.runId, result.taskId, attemptId);
   const receipt = callbackReceiptToken(result, handExecutionId);
@@ -120,11 +129,6 @@ export async function ingestTaskRunResultPg(
 
   if (preflight.kind === "result") return preflight.result;
   if (preflight.kind === "error") throw preflight.error;
-  const screenshotProof = await prepareRequirementEvaluatorScreenshotProofPg(db, {
-    runId: result.runId,
-    artifact: result.artifact,
-  });
-
   const ingested: PersistedCallbackResult = await db.tx(async (tx) => {
     const run = await tx.maybeOne<{ status: string }>(
       "select status from southstar.workflow_runs where id = $1 for update",
@@ -215,6 +219,21 @@ export async function ingestTaskRunResultPg(
       return { accepted: false };
     }
 
+    const taskResultContract = await taskResultContractForTaskPg(tx, result.runId, result.taskId);
+    const observations = result.observations.map(assertHostObservation);
+    assertTaskObservationsMatchContract(taskResultContract, result, observations);
+    await persistTaskObservationsPg(tx, result, observations);
+    const availableEvidenceRefs = await availableEvidenceRefsForTaskPg(tx, result.runId, result.taskId);
+    const acceptedTaskResult = acceptTaskResult({
+      contract: taskResultContract,
+      submission: result.submission,
+      availableEvidenceRefs,
+    });
+    const projectedArtifact = projectTaskResultArtifact(taskResultContract, acceptedTaskResult);
+    if (stableStringify(projectedArtifact) !== stableStringify(result.artifact)) {
+      throw new Error(`callback artifact does not match the frozen task result projection for ${result.taskId}`);
+    }
+
     for (const event of result.events) {
       await appendHistoryEventPg(tx, {
         runId: result.runId,
@@ -226,7 +245,7 @@ export async function ingestTaskRunResultPg(
       });
     }
 
-    const effectiveResult = semanticCallbackResult(result);
+    const effectiveResult = result;
     const identity = artifactRefIdentity({
       runId: effectiveResult.runId,
       taskId: effectiveResult.taskId,
@@ -242,16 +261,12 @@ export async function ingestTaskRunResultPg(
       rootSessionId: effectiveResult.rootSessionId,
       attemptId: effectiveResult.attemptId,
       handExecutionId,
-      screenshotProof,
+      submission: acceptedTaskResult,
       now: effectiveResult.receivedAt,
     });
     const accepted = effectiveResult.ok && requirementEvaluation.ok;
     const evaluatedResult = accepted === effectiveResult.ok ? effectiveResult : { ...effectiveResult, ok: accepted };
-    const semanticOutcome = effectiveResult.ok !== result.ok
-      ? "verification_failed"
-      : accepted !== result.ok
-        ? "requirement_evidence_failed"
-        : undefined;
+    const semanticOutcome = accepted !== effectiveResult.ok ? "requirement_evidence_failed" : undefined;
     const artifactContractLineage = await artifactContractRefsForTaskPg(tx, effectiveResult.runId, effectiveResult.taskId);
 
     const artifactRef = await acceptOrRejectArtifactRefPg(tx, {
@@ -261,13 +276,13 @@ export async function ingestTaskRunResultPg(
       attemptId,
       handExecutionId,
       producer: { actorType: "hand", providerId: "tork" },
-      artifactType: artifactType(effectiveResult.artifact),
+      artifactType: await artifactTypeForTaskPg(tx, effectiveResult.runId, effectiveResult.taskId),
       status: accepted ? "accepted" : "rejected",
       content: effectiveResult.artifact,
       contractRefs: artifactContractLineage.contractRefs,
       contractVersionRefs: artifactContractLineage.contractVersionRefs,
       summary: `Callback artifact ${effectiveResult.taskId}`,
-      failedArtifactRefs: failedArtifactRefIds(effectiveResult.artifact),
+      failedArtifactRefs: failedArtifactRefIds(acceptedTaskResult, availableEvidenceRefs),
       evidenceRefs: requirementEvaluation.evidenceRefs,
       evaluatorResultRefs: requirementEvaluation.evaluatorResultRefs,
       sourceEventRefs: [receipt.idempotencyKey],
@@ -299,6 +314,8 @@ export async function ingestTaskRunResultPg(
     });
     await recordCallbackArtifactRepairMarkersPg(tx, {
       result: evaluatedResult,
+      acceptedTaskResult,
+      availableEvidenceRefs,
       rejectedArtifactRefId: artifactRef.artifactRefId,
       rejectedArtifactResourceId: artifactRef.resourceId,
     });
@@ -498,7 +515,7 @@ export async function ingestTaskRunResultPg(
     };
   });
   const dynamicRepairRevision = ingested.pendingDynamicRepair
-    ? await safeApplyDynamicRepairRevisionPg(db, ingested.pendingDynamicRepair)
+    ? await applyDynamicRepairRevisionPg(db, ingested.pendingDynamicRepair)
     : undefined;
   if (ingested.callbackPersisted && !ingested.duplicate) {
     await resolveTorkTerminalWithoutCallbackForCallbackPg(db, {
@@ -530,6 +547,47 @@ export async function ingestTaskRunResultPg(
     ...(ingested.ignoredRunStatus ? { ignoredRunStatus: ingested.ignoredRunStatus } : {}),
     ...(dynamicRepairRevision ? { dynamicRepairRevision } : {}),
   };
+}
+
+function assertCallbackResultShape(result: PostgresTaskRunCallbackResult): void {
+  if (!result || typeof result !== "object" || Array.isArray(result)) {
+    throw new Error("executor callback must be an object");
+  }
+  for (const field of ["runId", "taskId", "rootSessionId"] as const) {
+    if (typeof result[field] !== "string" || result[field].length === 0) {
+      throw new Error(`executor callback ${field} is required`);
+    }
+  }
+  if (typeof result.ok !== "boolean") throw new Error("executor callback ok is required and must be boolean");
+  if (!Number.isInteger(result.attempts) || result.attempts < 1) {
+    throw new Error("executor callback attempts is required and must be a positive integer");
+  }
+  if (typeof result.attemptId !== "string" || result.attemptId.length === 0) {
+    throw new Error("executor callback attemptId is required");
+  }
+  if (!result.submission || typeof result.submission !== "object" || Array.isArray(result.submission)) {
+    throw new Error("executor callback submission is required and must be an object");
+  }
+  if (!Array.isArray(result.submission.decisions)) {
+    throw new Error("executor callback submission.decisions is required and must be an array");
+  }
+  if (!Array.isArray(result.observations)) {
+    throw new Error("executor callback observations is required and must be an array");
+  }
+  if (!result.artifact || typeof result.artifact !== "object" || Array.isArray(result.artifact)) {
+    throw new Error("executor callback artifact is required and must be an object");
+  }
+  if (!result.metrics || typeof result.metrics !== "object" || Array.isArray(result.metrics)) {
+    throw new Error("executor callback metrics is required and must be an object");
+  }
+  for (const [key, value] of Object.entries(result.metrics)) {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new Error(`executor callback metrics.${key} must be a finite number`);
+    }
+  }
+  if (!Array.isArray(result.events)) {
+    throw new Error("executor callback events is required and must be an array");
+  }
 }
 
 async function finalizeCallbackLifecyclePg(
@@ -602,7 +660,7 @@ async function findCallbackReceiptPg(
   );
 }
 
-async function safeApplyDynamicRepairRevisionPg(
+async function applyDynamicRepairRevisionPg(
   db: SouthstarDb,
   input: Parameters<typeof maybeApplyDynamicRepairRevisionPg>[1],
 ): Promise<DynamicRepairRevisionResult> {
@@ -610,7 +668,7 @@ async function safeApplyDynamicRepairRevisionPg(
     return await maybeApplyDynamicRepairRevisionPg(db, input);
   } catch (error) {
     return {
-      status: "skipped",
+      status: "blocked",
       reason: `dynamic-repair-revision-error:${error instanceof Error ? error.message : String(error)}`,
     };
   }
@@ -648,10 +706,25 @@ async function recordCancelledRunCallbackAuditPg(
 
 async function recordCallbackArtifactRepairMarkersPg(
   db: SouthstarDb,
-  input: { result: PostgresTaskRunCallbackResult; rejectedArtifactRefId: string; rejectedArtifactResourceId: string },
+  input: {
+    result: PostgresTaskRunCallbackResult;
+    acceptedTaskResult: AcceptedTaskResult;
+    availableEvidenceRefs: AvailableEvidenceRef[];
+    rejectedArtifactRefId: string;
+    rejectedArtifactResourceId: string;
+  },
 ): Promise<void> {
   if (input.result.ok) return;
-  const refs = failedArtifactRepairRefs(input.result.artifact);
+  const findingsByRef = new Map<string, string>();
+  for (const decision of input.acceptedTaskResult.decisions) {
+    if (decision.verdict === "passed") continue;
+    const reason = decision.findings.join("; ") || `criterion ${decision.criterionId} was ${decision.verdict}`;
+    for (const evidenceRef of decision.evidenceRefs) {
+      const available = input.availableEvidenceRefs.filter((candidate) => candidate.ref === evidenceRef && candidate.refType === "artifact");
+      if (available.length > 0) findingsByRef.set(evidenceRef, reason);
+    }
+  }
+  const refs = [...findingsByRef.entries()].map(([artifactRefId, reason]) => ({ artifactRefId, reason }));
   if (refs.length === 0) return;
 
   for (const ref of refs) {
@@ -682,26 +755,19 @@ async function recordCallbackArtifactRepairMarkersPg(
   }
 }
 
-function failedArtifactRepairRefs(artifact: unknown): Array<{ artifactRefId: string; reason: string }> {
-  const payload = asRecord(artifact);
-  const summary = nonEmptyString(payload.summary) ?? "consumer validation rejected producer artifact";
-  const refs = new Map<string, string>();
-  for (const artifactRefId of stringArray(payload.failedArtifactRefs)) {
-    refs.set(artifactRefId, summary);
-  }
-  for (const finding of arrayOfRecords(payload.findings)) {
-    const artifactRefId = nonEmptyString(finding.artifactRefId)
-      ?? nonEmptyString(finding.failedArtifactRef)
-      ?? nonEmptyString(finding.sourceArtifactRef)
-      ?? nonEmptyString(finding.artifactRef);
-    if (!artifactRefId) continue;
-    refs.set(artifactRefId, nonEmptyString(finding.reason) ?? nonEmptyString(finding.message) ?? summary);
-  }
-  return [...refs.entries()].map(([artifactRefId, reason]) => ({ artifactRefId, reason }));
-}
-
-function failedArtifactRefIds(artifact: unknown): string[] {
-  return failedArtifactRepairRefs(artifact).map((ref) => ref.artifactRefId);
+function failedArtifactRefIds(
+  submission: AcceptedTaskResult,
+  availableEvidenceRefs: AvailableEvidenceRef[],
+): string[] {
+  const availableArtifactRefs = new Set(
+    availableEvidenceRefs.filter((ref) => ref.refType === "artifact").map((ref) => ref.ref),
+  );
+  return [...new Set(
+    submission.decisions
+      .filter((decision) => decision.verdict !== "passed")
+      .flatMap((decision) => decision.evidenceRefs)
+      .filter((ref) => availableArtifactRefs.has(ref)),
+  )].sort();
 }
 
 async function recordCallbackExceptionDecisionPg(
@@ -784,6 +850,24 @@ async function assertCallbackPersistedSurfacesSafePg(
     evidenceRef: `${handExecutionId}:artifact`,
     value: result.artifact,
   });
+  await assertNoRawCredentialPayloadPg(db, {
+    runId: result.runId,
+    taskId: result.taskId,
+    sessionId: result.rootSessionId,
+    handExecutionId,
+    evidenceRef: `${handExecutionId}:submission`,
+    value: result.submission,
+  });
+  for (const [index, observation] of result.observations.entries()) {
+    await assertNoRawCredentialPayloadPg(db, {
+      runId: result.runId,
+      taskId: result.taskId,
+      sessionId: result.rootSessionId,
+      handExecutionId,
+      evidenceRef: `${handExecutionId}:observations[${index}]`,
+      value: observation,
+    });
+  }
   for (const [index, event] of result.events.entries()) {
     await assertNoRawCredentialPayloadPg(db, {
       runId: result.runId,
@@ -815,13 +899,18 @@ async function assertCallbackMetadataSafePg(
     value: {
       rootSessionId: result.rootSessionId,
       attemptId: result.attemptId,
+      submission: {
+        outputBindingId: result.submission.output?.bindingId,
+        decisionBindingIds: result.submission.decisions.map((decision) => decision.bindingId),
+      },
+      observationRefs: result.observations.map((observation) => observation.ref),
       events: result.events.map(({ eventType, actorType, sessionId }) => ({ eventType, actorType, sessionId })),
     },
   });
 }
 
 function callbackReceiptToken(result: PostgresTaskRunCallbackResult, handExecutionId: string): { idempotencyKey: string; artifactHash: string } {
-  const artifactHash = createHash("sha256").update(stableStringify(result.artifact)).digest("hex");
+  const artifactHash = createHash("sha256").update(stableStringify({ artifact: result.artifact, submission: result.submission, observations: result.observations })).digest("hex");
   const semanticHash = createHash("sha256").update(stableStringify({
     runId: result.runId,
     taskId: result.taskId,
@@ -830,6 +919,8 @@ function callbackReceiptToken(result: PostgresTaskRunCallbackResult, handExecuti
     ok: result.ok,
     attempts: result.attempts,
     artifact: result.artifact,
+    submission: result.submission,
+    observations: result.observations,
     events: result.events,
     metrics: result.metrics,
   })).digest("hex");
@@ -858,10 +949,15 @@ async function artifactContractRefsForTaskPg(
   const task = Array.isArray(tasks)
     ? tasks.map(asRecord).find((candidate) => candidate.id === taskId)
     : undefined;
-  const contractRefs = [...new Set([
-    ...stringArray(task?.requiredArtifactRefs),
-    `task:${taskId}:completion`,
-  ])].sort();
+  if (!task) throw new Error(`workflow manifest is missing task ${taskId}`);
+  const resultContract = parseFrozenTaskResultContract(task.resultContract);
+  const contractRefs = resultContract.outputBinding
+    ? [normalizeArtifactContractRef(resultContract.outputBinding.artifactContractRef)]
+    : [];
+  const declaredRefs = [...new Set(stringArray(task?.requiredArtifactRefs).map(normalizeArtifactContractRef))].sort();
+  if (declaredRefs.join("\u0000") !== [...contractRefs].sort().join("\u0000")) {
+    throw new Error(`task ${taskId} requiredArtifactRefs do not match its frozen result output binding`);
+  }
   const artifactContracts = Array.isArray(manifest.artifactContracts)
     ? manifest.artifactContracts.map(asRecord)
     : [];
@@ -876,56 +972,159 @@ async function artifactContractRefsForTaskPg(
   return { contractRefs, contractVersionRefs };
 }
 
+async function taskResultContractForTaskPg(
+  db: SouthstarDb,
+  runId: string,
+  taskId: string,
+): Promise<FrozenTaskResultContract> {
+  const run = await db.one<{ workflow_manifest_json: unknown }>(
+    "select workflow_manifest_json from southstar.workflow_runs where id = $1",
+    [runId],
+  );
+  const manifest = asRecord(run.workflow_manifest_json);
+  const tasks = Array.isArray(manifest.tasks) ? manifest.tasks.map(asRecord) : [];
+  const task = tasks.find((candidate) => candidate.id === taskId);
+  if (!task) throw new Error(`workflow manifest is missing task ${taskId}`);
+  return parseFrozenTaskResultContract(task.resultContract);
+}
+
+async function persistTaskObservationsPg(
+  db: SouthstarDb,
+  result: PostgresTaskRunCallbackResult,
+  observations: HostObservationV1[],
+): Promise<void> {
+  const attemptId = normalizedAttemptId(result);
+  for (const observation of observations) {
+    const accepted = observation.status === "succeeded";
+    await upsertRuntimeResourcePg(db, {
+      resourceType: "task_observation",
+      resourceKey: observation.ref,
+      runId: result.runId,
+      taskId: result.taskId,
+      sessionId: result.rootSessionId,
+      scope: "task",
+      status: accepted ? "accepted" : "rejected",
+      title: `Task observation ${observation.ref}`,
+      payload: observation,
+      summary: {
+        schemaRef: observation.schemaRef,
+        status: observation.status,
+        sourceEventRef: observation.sourceEventRef,
+        payloadHash: observation.payloadHash,
+      },
+    });
+    await appendHistoryEventPg(db, {
+      runId: result.runId,
+      taskId: result.taskId,
+      sessionId: result.rootSessionId,
+      eventType: "task.observation_captured",
+      actorType: "executor",
+      idempotencyKey: `${attemptId}:observation:${observation.ref}`,
+      payload: {
+        ref: observation.ref,
+        schemaRef: observation.schemaRef,
+        status: observation.status,
+        payloadHash: observation.payloadHash,
+      },
+    });
+  }
+}
+
+async function availableEvidenceRefsForTaskPg(
+  db: SouthstarDb,
+  runId: string,
+  taskId: string,
+): Promise<AvailableEvidenceRef[]> {
+  const artifactRows = await db.query<{
+    resource_key: string;
+    task_id: string | null;
+    payload_json: unknown;
+  }>(
+    `select resource_key, task_id, payload_json
+       from southstar.runtime_resources
+      where run_id = $1
+        and resource_type = 'artifact_ref'
+        and status = 'accepted'
+        and (task_id is null or task_id <> $2)
+      order by created_at, resource_key`,
+    [runId, taskId],
+  );
+  const observationRows = await db.query<{
+    resource_key: string;
+    task_id: string | null;
+    payload_json: unknown;
+  }>(
+    `select resource_key, task_id, payload_json
+       from southstar.runtime_resources
+      where run_id = $1
+        and resource_type = 'task_observation'
+        and status = 'accepted'
+        and (task_id is null or task_id <> $2)
+      order by created_at, resource_key`,
+    [runId, taskId],
+  );
+  const refs: AvailableEvidenceRef[] = [];
+  for (const row of artifactRows.rows) {
+    const payload = asRecord(row.payload_json);
+    for (const contractRef of stringArray(payload.contractRefs)) {
+      refs.push({
+        ref: row.resource_key,
+        refType: "artifact",
+        contractRef,
+        ...(row.task_id ? { sourceTaskId: row.task_id } : {}),
+        status: "accepted",
+      });
+    }
+  }
+  for (const row of observationRows.rows) {
+    const payload = asRecord(row.payload_json);
+    const schemaRef = nonEmptyString(payload.schemaRef);
+    if (!schemaRef) throw new Error(`accepted task observation ${row.resource_key} is missing schemaRef`);
+    refs.push({
+      ref: row.resource_key,
+      refType: "observation",
+      schemaRef,
+      ...(row.task_id ? { sourceTaskId: row.task_id } : {}),
+      status: "accepted",
+    });
+  }
+  return refs;
+}
+
 function normalizeArtifactContractRef(value: string): string {
   return value.replace(/^artifact[.:]/, "");
 }
 
-function artifactType(artifact: unknown): string {
-  if (artifact && typeof artifact === "object" && typeof (artifact as { kind?: unknown }).kind === "string") {
-    return (artifact as { kind: string }).kind;
+function assertTaskObservationsMatchContract(
+  contract: FrozenTaskResultContract,
+  result: PostgresTaskRunCallbackResult,
+  observations: HostObservationV1[],
+): void {
+  const allowedSchemas = new Set(contract.observationBindings.map((binding) => binding.observationSchemaRef));
+  for (const observation of observations) {
+    if (observation.runId !== result.runId || observation.taskId !== result.taskId || observation.attemptId !== normalizedAttemptId(result)) {
+      throw new Error(`host observation ${observation.ref} does not belong to callback ${result.runId}/${result.taskId}/${result.attemptId}`);
+    }
+    if (!allowedSchemas.has(observation.schemaRef)) {
+      throw new Error(`host observation ${observation.ref} schema ${observation.schemaRef} is not declared by the frozen task result contract`);
+    }
   }
-  if (verificationReportPayload(artifact)) return "verification_report";
-  return "callback_artifact";
 }
 
-function semanticCallbackResult(result: PostgresTaskRunCallbackResult): PostgresTaskRunCallbackResult {
-  if (!result.ok) return result;
-  if (!verificationReportIndicatesFailure(result.artifact)) return result;
-  return { ...result, ok: false };
-}
-
-function verificationReportIndicatesFailure(artifact: unknown): boolean {
-  const report = verificationReportPayload(artifact);
-  if (!report) return false;
-
-  if (report.pass === false || report.safeToSave === false) return true;
-
-  const verdict = nonEmptyString(report.verdict) ?? nonEmptyString(report.status) ?? nonEmptyString(report.outcome);
-  if (verdict && ["failed", "fail", "rejected", "blocked", "not-verified", "not_run", "not-run"].includes(verdict.toLowerCase())) {
-    return true;
-  }
-
-  return [...arrayOfRecords(report.testResults), ...arrayOfRecords(report.tests)].some((entry) => {
-    const status = nonEmptyString(entry.status)?.toLowerCase();
-    if (!status || !["failed", "fail", "blocked", "not-verified", "not_run", "not-run"].includes(status)) return false;
-    const gating = nonEmptyString(entry.gating) ?? nonEmptyString(entry.severity);
-    return !gating || ["blocking", "error", "fatal"].includes(gating.toLowerCase());
-  });
-}
-
-function verificationReportPayload(artifact: unknown): Record<string, unknown> | undefined {
-  const payload = asRecord(artifact);
-  if (payload.kind === "verification_report") return payload;
-  if (looksLikeVerificationReport(payload)) return payload;
-  return undefined;
-}
-
-function looksLikeVerificationReport(payload: Record<string, unknown>): boolean {
-  if (Object.keys(payload).length === 0) return false;
-  if (typeof payload.pass === "boolean" || typeof payload.safeToSave === "boolean") return true;
-  if (Array.isArray(payload.testResults) || Array.isArray(payload.blockingTests)) return true;
-  const verdict = nonEmptyString(payload.verdict) ?? nonEmptyString(payload.outcome);
-  return Boolean(verdict && ["passed", "pass", "failed", "fail", "rejected", "blocked", "not-verified"].includes(verdict.toLowerCase()));
+async function artifactTypeForTaskPg(db: SouthstarDb, runId: string, taskId: string): Promise<string> {
+  const taskResultContract = await taskResultContractForTaskPg(db, runId, taskId);
+  if (!taskResultContract.outputBinding) return taskResultContract.schemaVersion;
+  const run = await db.one<{ workflow_manifest_json: unknown }>(
+    "select workflow_manifest_json from southstar.workflow_runs where id = $1",
+    [runId],
+  );
+  const manifest = asRecord(run.workflow_manifest_json);
+  const contracts = Array.isArray(manifest.artifactContracts) ? manifest.artifactContracts.map(asRecord) : [];
+  const outputContractRef = normalizeArtifactContractRef(taskResultContract.outputBinding.artifactContractRef);
+  const contract = contracts.find((candidate) => normalizeArtifactContractRef(nonEmptyString(candidate.id) ?? "") === outputContractRef);
+  const artifactType = nonEmptyString(contract?.artifactType);
+  if (!artifactType) throw new Error(`artifact contract ${outputContractRef} is missing artifactType`);
+  return artifactType;
 }
 
 async function duplicateCallbackOutcome(
@@ -988,10 +1187,6 @@ function isTaskTerminalStatus(status: string): boolean {
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
-
-function arrayOfRecords(value: unknown): Record<string, unknown>[] {
-  return Array.isArray(value) ? value.map(asRecord).filter((item) => Object.keys(item).length > 0) : [];
 }
 
 function stringArray(value: unknown): string[] {

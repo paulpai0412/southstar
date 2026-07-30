@@ -4,6 +4,8 @@ import type { SouthstarDb } from "../db/postgres.ts";
 import { createExecutorBindingPg, getExecutorBindingPg, listExecutorBindingsForRunPg } from "../executor/postgres-bindings.ts";
 import { reconcileExecutorBindingsPg } from "../executor/postgres-reconciler.ts";
 import { ingestTaskRunResultPg, type PostgresTaskRunCallbackResult } from "../executor/postgres-tork-callback.ts";
+import { assertHostObservation, type HostObservationV1 } from "../agent-runner/host-observation.ts";
+import type { TaskResultSubmission } from "../agent-runner/task-result-contract.ts";
 import { decideRecoveryDecisionApprovalPg } from "../exceptions/recovery-approval-service.ts";
 import { createRecoveryDecisionApplier } from "../exceptions/recovery-decision-applier.ts";
 import { RECOVERY_DECISION_SCHEMA_VERSION } from "../exceptions/types.ts";
@@ -429,19 +431,74 @@ function riskTagsForVoiceTranscript(transcript: string): string[] {
 
 function validatedCallbackResultPg(body: unknown): PostgresTaskRunCallbackResult {
   if (!isRecord(body)) throw new Error("callback body must be an object");
+  const submission = parseTaskResultSubmission(body.submission);
+  const observations = parseHostObservations(body.observations);
+  const metrics = requiredRecord(body.metrics, "metrics");
+  for (const [key, value] of Object.entries(metrics)) {
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new Error(`metrics.${key} must be a finite number`);
+    }
+  }
+  const artifact = requiredRecord(body.artifact, "artifact");
+  if (typeof body.ok !== "boolean") throw new Error("ok is required and must be boolean");
+  if (!Number.isInteger(body.attempts) || (body.attempts as number) < 1) {
+    throw new Error("attempts is required and must be a positive integer");
+  }
+  if (!Array.isArray(body.events)) throw new Error("events is required and must be an array");
   return {
     runId: requiredString(body.runId, "runId"),
     taskId: requiredString(body.taskId, "taskId"),
     rootSessionId: requiredString(body.rootSessionId, "rootSessionId"),
-    ok: typeof body.ok === "boolean" ? body.ok : false,
-    attempts: typeof body.attempts === "number" && Number.isFinite(body.attempts) ? body.attempts : 1,
+    ok: body.ok,
+    attempts: body.attempts as number,
     attemptId: requiredString(body.attemptId, "attemptId"),
-    artifact: isRecord(body.artifact) ? body.artifact : {},
-    metrics: isRecord(body.metrics) ? body.metrics : {},
-    events: Array.isArray(body.events) ? body.events.map(validateCallbackEvent) : [],
+    submission,
+    observations,
+    artifact,
+    metrics,
+    events: body.events.map(validateCallbackEvent),
     receivedAt: typeof body.receivedAt === "string" ? body.receivedAt : undefined,
-    materializationRoot: "/tmp/southstar-runs",
+    ...(typeof body.materializationRoot === "string" && body.materializationRoot.length > 0
+      ? { materializationRoot: body.materializationRoot }
+      : {}),
   };
+}
+
+function parseTaskResultSubmission(value: unknown): TaskResultSubmission {
+  if (!isRecord(value)) throw new Error("submission is required and must be an object");
+  if (!Array.isArray(value.decisions)) throw new Error("submission.decisions is required and must be an array");
+  const decisions = value.decisions.map((decision, index) => {
+    if (!isRecord(decision)) throw new Error(`submission.decisions[${index}] must be an object`);
+    const bindingId = requiredString(decision.bindingId, `submission.decisions[${index}].bindingId`);
+    const criterionId = requiredString(decision.criterionId, `submission.decisions[${index}].criterionId`);
+    if (decision.verdict !== "passed" && decision.verdict !== "failed" && decision.verdict !== "blocked") {
+      throw new Error(`submission.decisions[${index}].verdict is invalid`);
+    }
+    const evidenceRefs = requiredStringArray(decision.evidenceRefs, `submission.decisions[${index}].evidenceRefs`);
+    const findings = requiredStringArray(decision.findings, `submission.decisions[${index}].findings`);
+    const verdict = decision.verdict as "passed" | "failed" | "blocked";
+    return { bindingId, criterionId, verdict, evidenceRefs, findings };
+  });
+  let output: TaskResultSubmission["output"];
+  if (value.output !== undefined) {
+    if (!isRecord(value.output)) throw new Error("submission.output must be an object");
+    output = {
+      bindingId: requiredString(value.output.bindingId, "submission.output.bindingId"),
+      payload: requiredRecord(value.output.payload, "submission.output.payload"),
+    };
+  }
+  return { ...(output ? { output } : {}), decisions };
+}
+
+function parseHostObservations(value: unknown): HostObservationV1[] {
+  if (!Array.isArray(value)) throw new Error("observations is required and must be an array");
+  return value.map((observation, index) => {
+    try {
+      return assertHostObservation(observation);
+    } catch (error) {
+      throw new Error(`observations[${index}] is invalid: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  });
 }
 
 function validateCallbackEvent(event: unknown): PostgresTaskRunCallbackResult["events"][number] {
@@ -457,6 +514,18 @@ function validateCallbackEvent(event: unknown): PostgresTaskRunCallbackResult["e
 function requiredString(value: unknown, field: string): string {
   if (typeof value !== "string" || value.length === 0) throw new Error(`${field} is required`);
   return value;
+}
+
+function requiredRecord(value: unknown, field: string): Record<string, unknown> {
+  if (!isRecord(value)) throw new Error(`${field} is required and must be an object`);
+  return value;
+}
+
+function requiredStringArray(value: unknown, field: string): string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || item.length === 0)) {
+    throw new Error(`${field} is required and must be an array of non-empty strings`);
+  }
+  return value as unknown as string[];
 }
 
 function optionalString(value: unknown): string | undefined {

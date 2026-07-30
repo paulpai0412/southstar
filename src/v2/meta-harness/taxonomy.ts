@@ -39,7 +39,6 @@ export const MANAGED_AGENT_SESSION_EVENT_TYPES = [
   "evaluator.completed",
   "checkpoint.created",
   "recovery.decision_recorded",
-  "recovery.execution_submitted",
   "tool_proxy.called",
   "vault_lease.issued",
   "operator.steering_received",

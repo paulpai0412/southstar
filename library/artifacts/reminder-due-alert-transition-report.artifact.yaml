@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.reminder-due-alert-transition-report
 title: "Reminder Due Alert Transition Report"
 scope: "engineering"
@@ -9,29 +9,8 @@ semanticTags:
 artifactType: "reminder-due-alert-transition-report"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "command-output"
-  - "screenshot"
-  - "workspace-snapshot"
-validationRules:
-  - "captures-due-alert-visibility-while-page-open"
-  - "captures-completion-transition-clears-pending-alert"
-  - "captures-five-minute-snooze-reschedule"
-  - "captures-pre-and-post-transition-state"
 schemaRef: "southstar.artifact.reminder_due_alert_transition_report.v1"
-requiredFields:
-  - "dueAlertCase"
-  - "completionTransitionCase"
-  - "snoozeTransitionCase"
-  - "stateSnapshots"
-  - "snoozeDelayMinutes"
-evidenceFields:
-  - "dueAlertCase.commandOutputRef"
-  - "dueAlertCase.screenshotRef"
-  - "completionTransitionCase.screenshotRef"
-  - "completionTransitionCase.workspaceSnapshotRef"
-  - "snoozeTransitionCase.screenshotRef"
-  - "snoozeTransitionCase.workspaceSnapshotRef"
+payloadSchema: {"type":"object","properties":{"dueAlertCase":{"type":["string","number","boolean","object","array"]},"completionTransitionCase":{"type":["string","number","boolean","object","array"]},"snoozeTransitionCase":{"type":["string","number","boolean","object","array"]},"stateSnapshots":{"type":["string","number","boolean","object","array"]},"snoozeDelayMinutes":{"type":["string","number","boolean","object","array"]}},"required":["dueAlertCase","completionTransitionCase","snoozeTransitionCase","stateSnapshots","snoozeDelayMinutes"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
 importDraftId: "library-import-goal-c6cf8d0663ce58657e9d146ff6669b1d"

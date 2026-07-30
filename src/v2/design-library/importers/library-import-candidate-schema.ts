@@ -6,10 +6,8 @@ import type {
   VerificationParameterType,
 } from "./library-candidate-extractor.ts";
 import type { RoleDefinition } from "../runtime-types.ts";
-import { EVIDENCE_KINDS } from "../../artifacts/types.ts";
 import { unsupportedPiRuntimeToolNames } from "../../harness/pi-runtime-tools.ts";
-
-export const LIBRARY_VALIDATION_EVIDENCE_KINDS = EVIDENCE_KINDS;
+import { assertJsonSchema } from "../json-schema.ts";
 
 export const LIBRARY_VERIFICATION_MODES = [
   "deterministic",
@@ -20,7 +18,6 @@ export const LIBRARY_VERIFICATION_MODES = [
 
 export const REQUIREMENT_EVALUATOR_RESULT_SCHEMA_REF = "southstar.requirement_evaluator_result.v2" as const;
 
-const EVIDENCE_KIND_SET = new Set<string>(LIBRARY_VALIDATION_EVIDENCE_KINDS);
 const VERIFICATION_MODES = new Set<string>(LIBRARY_VERIFICATION_MODES);
 
 export const LIBRARY_IMPORT_CANDIDATE_COMMON_FIELDS = [
@@ -38,16 +35,16 @@ export const LIBRARY_IMPORT_CANDIDATE_KIND_FIELDS: Record<LibraryImportCandidate
   agent: ["runtimeRole"],
   skill: [],
   mcp: [],
-  tool: ["operations", "runtimeToolNames"],
+  tool: ["runtimeToolNames", "observationSchemaRefs"],
   domain: ["aliases"],
   capability: ["requiredOperations"],
   artifact: [
-    "artifactType", "mediaTypes", "evidenceKinds", "validationRules", "schemaRef", "requiredFields", "evidenceFields",
+    "artifactType", "mediaTypes", "schemaRef", "payloadSchema",
     "provenanceRequirements", "semanticTags",
   ],
   evaluator: [
-    "validatesArtifactRefs", "requiredInputs", "evidenceKinds", "verificationModes", "verificationProcedures",
-    "evaluators", "onFailure", "independencePolicy", "resultSchemaRef", "failureClassifications", "semanticTags",
+    "validatesArtifactRefs", "requiredInputs", "verificationModes", "verificationProcedures",
+    "evaluators", "independencePolicy", "resultSchemaRef", "failureClassifications", "semanticTags",
   ],
 };
 
@@ -86,14 +83,15 @@ export function normalizeLibraryImportCandidateKindFields(
   }
   if (kind === "tool") {
     const runtimeToolNames = strictStringArray(record.runtimeToolNames, `candidates.${objectKey}.runtimeToolNames`);
+    const observationSchemaRefs = strictStringArray(record.observationSchemaRefs, `candidates.${objectKey}.observationSchemaRefs`);
     const unsupportedRuntimeToolNames = unsupportedPiRuntimeToolNames(runtimeToolNames);
     if (unsupportedRuntimeToolNames.length > 0) {
       throw new Error(`library import tool ${objectKey} has unsupported Pi runtimeToolNames: ${unsupportedRuntimeToolNames.join(", ")}`);
     }
     return {
       ...(description ? { description } : {}),
-      operations: strictStringArray(record.operations, `candidates.${objectKey}.operations`),
       runtimeToolNames,
+      observationSchemaRefs,
     };
   }
   if (kind === "domain") {
@@ -109,32 +107,25 @@ export function normalizeLibraryImportCandidateKindFields(
     };
   }
   if (kind === "artifact") {
-    const evidenceKinds = strictEvidenceKinds(record.evidenceKinds, `candidates.${objectKey}.evidenceKinds`);
     const semanticTags = optionalStringArray(record.semanticTags, `candidates.${objectKey}.semanticTags`);
+    const payloadSchema = assertJsonSchema(record.payloadSchema, `candidates.${objectKey}.payloadSchema`);
     return {
       ...(description ? { description } : {}),
       ...(semanticTags ? { semanticTags } : {}),
       artifactType: requiredNonEmptyString(record.artifactType, `candidates.${objectKey}.artifactType`),
       mediaTypes: strictStringArray(record.mediaTypes, `candidates.${objectKey}.mediaTypes`),
-      evidenceKinds,
-      validationRules: strictStringArray(record.validationRules, `candidates.${objectKey}.validationRules`),
       schemaRef: requiredNonEmptyString(record.schemaRef, `candidates.${objectKey}.schemaRef`),
-      requiredFields: strictStringArray(record.requiredFields, `candidates.${objectKey}.requiredFields`),
-      evidenceFields: stringArray(record.evidenceFields, `candidates.${objectKey}.evidenceFields`),
+      payloadSchema,
       provenanceRequirements: strictStringArray(record.provenanceRequirements, `candidates.${objectKey}.provenanceRequirements`),
     };
   }
 
   const verificationModes = strictVerificationModes(record.verificationModes, `candidates.${objectKey}.verificationModes`);
-  const evidenceKinds = strictEvidenceKinds(record.evidenceKinds, `candidates.${objectKey}.evidenceKinds`);
   const semanticTags = optionalStringArray(record.semanticTags, `candidates.${objectKey}.semanticTags`);
-  const procedures = normalizeVerificationProcedures(record.verificationProcedures, objectKey, verificationModes, evidenceKinds);
+  const procedures = normalizeVerificationProcedures(record.verificationProcedures, objectKey, verificationModes);
   const evaluators = record.evaluators === undefined
     ? undefined
     : normalizeEvaluatorSteps(record.evaluators, objectKey);
-  const onFailure = record.onFailure === undefined
-    ? undefined
-    : normalizeEvaluatorOnFailure(record.onFailure, objectKey);
   const validatesArtifactRefs = strictStringArray(record.validatesArtifactRefs, `candidates.${objectKey}.validatesArtifactRefs`);
   if (validatesArtifactRefs.some((ref) => !ref.startsWith("artifact."))) {
     throw new Error(`library import evaluator ${objectKey} has invalid validatesArtifactRefs`);
@@ -151,11 +142,9 @@ export function normalizeLibraryImportCandidateKindFields(
     ...(semanticTags ? { semanticTags } : {}),
     validatesArtifactRefs,
     requiredInputs: strictStringArray(record.requiredInputs, `candidates.${objectKey}.requiredInputs`),
-    evidenceKinds,
     verificationModes,
     verificationProcedures: procedures,
     ...(evaluators ? { evaluators } : {}),
-    ...(onFailure ? { onFailure } : {}),
     independencePolicy: "independent",
     resultSchemaRef: REQUIREMENT_EVALUATOR_RESULT_SCHEMA_REF,
     failureClassifications: strictStringArray(record.failureClassifications, `candidates.${objectKey}.failureClassifications`),
@@ -227,18 +216,6 @@ function normalizeEvaluatorSteps(
   });
 }
 
-function normalizeEvaluatorOnFailure(value: unknown, objectKey: string): { defaultStrategy: string } {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(`candidates.${objectKey}.onFailure must be an object`);
-  }
-  return {
-    defaultStrategy: requiredNonEmptyString(
-      (value as Record<string, unknown>).defaultStrategy,
-      `candidates.${objectKey}.onFailure.defaultStrategy`,
-    ),
-  };
-}
-
 export function strictStringArray(value: unknown, label: string): string[] {
   if (!Array.isArray(value) || value.length === 0
     || value.some((item) => typeof item !== "string" || item.trim().length === 0)) {
@@ -255,12 +232,6 @@ function stringArray(value: unknown, label: string): string[] {
   return [...new Set(value as string[])];
 }
 
-function strictEvidenceKinds(value: unknown, label: string): string[] {
-  const values = strictStringArray(value, label);
-  if (values.some((item) => !EVIDENCE_KIND_SET.has(item))) throw new Error(`${label} contains unsupported evidenceKinds`);
-  return values;
-}
-
 function strictVerificationModes(
   value: unknown,
   label: string,
@@ -274,7 +245,6 @@ function normalizeVerificationProcedures(
   value: unknown,
   objectKey: string,
   verificationModes: NonNullable<LibraryImportCandidate["verificationModes"]>,
-  evaluatorEvidenceKinds: string[],
 ): NonNullable<LibraryImportCandidate["verificationProcedures"]> {
   if (!Array.isArray(value) || value.length === 0) {
     throw new Error(`candidates.${objectKey}.verificationProcedures must be a non-empty array`);
@@ -286,7 +256,7 @@ function normalizeVerificationProcedures(
     }
     const procedure = item as Record<string, unknown>;
     const unsupported = Object.keys(procedure).filter((key) => ![
-      "id", "procedureVersionRef", "checkKind", "instruction", "allowedEvidenceKinds",
+      "id", "procedureVersionRef", "checkKind", "instruction", "acceptedArtifactContractRefs", "acceptedObservationSchemaRefs",
       "oracleRef", "oracleVersionRef", "parameterSchema",
     ].includes(key));
     if (unsupported.length > 0) {
@@ -300,13 +270,14 @@ function normalizeVerificationProcedures(
       throw new Error(`library import evaluator ${objectKey} procedure ${id} is not declared in verificationModes`);
     }
     const instruction = requiredNonEmptyString(procedure.instruction, `candidates.${objectKey}.verificationProcedures.${index}.instruction`);
-    const allowedEvidenceKinds = strictEvidenceKinds(
-      procedure.allowedEvidenceKinds,
-      `candidates.${objectKey}.verificationProcedures.${index}.allowedEvidenceKinds`,
+    const acceptedArtifactContractRefs = strictStringArray(
+      procedure.acceptedArtifactContractRefs,
+      `candidates.${objectKey}.verificationProcedures.${index}.acceptedArtifactContractRefs`,
     );
-    if (allowedEvidenceKinds.some((kind) => !evaluatorEvidenceKinds.includes(kind))) {
-      throw new Error(`library import evaluator ${objectKey} procedure ${id} contains evidence not declared by the evaluator`);
-    }
+    const acceptedObservationSchemaRefs = stringArray(
+      procedure.acceptedObservationSchemaRefs,
+      `candidates.${objectKey}.verificationProcedures.${index}.acceptedObservationSchemaRefs`,
+    );
     const procedureVersionRef = optionalNonEmptyString(
       procedure.procedureVersionRef,
       `candidates.${objectKey}.verificationProcedures.${index}.procedureVersionRef`,
@@ -330,7 +301,8 @@ function normalizeVerificationProcedures(
       id,
       checkKind: checkKind as NonNullable<LibraryImportCandidate["verificationProcedures"]>[number]["checkKind"],
       instruction,
-      allowedEvidenceKinds,
+      acceptedArtifactContractRefs,
+      acceptedObservationSchemaRefs,
       ...(procedureVersionRef ? { procedureVersionRef } : {}),
       ...(oracleRef ? { oracleRef, oracleVersionRef: oracleVersionRef! } : {}),
       ...(parameterSchema ? { parameterSchema } : {}),

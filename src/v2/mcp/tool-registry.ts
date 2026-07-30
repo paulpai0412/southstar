@@ -5,7 +5,6 @@ import type { RuntimeCommandRequest } from "../ui-api/commands/runtime-command.t
 type RuntimeLoopId =
   | "executor-reconciler"
   | "runnable-task-scheduler"
-  | "recovery-controller"
   | "tork-exception-observer"
   | "recovery-decision-applier";
 
@@ -680,7 +679,7 @@ function optionalStringObject(body: Record<string, unknown>, keys: string[]): Re
 }
 
 function runtimeLoopId(value: unknown): RuntimeLoopId {
-  return enumValue(value, ["executor-reconciler", "runnable-task-scheduler", "recovery-controller", "tork-exception-observer", "recovery-decision-applier"], "loopId");
+  return enumValue(value, ["executor-reconciler", "runnable-task-scheduler", "tork-exception-observer", "recovery-decision-applier"], "loopId");
 }
 
 function enumValue<const T extends readonly string[]>(value: unknown, allowed: T, field: string): T[number] {

@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.bookkeeping-persistence-continuity-evaluator
 title: "Bookkeeping Persistence Continuity Evaluator"
 scope: "software"
@@ -16,10 +16,6 @@ requiredInputs:
   - "snapshotComparisonReport"
   - "restartCommandOutput"
   - "persistenceTestResult"
-evidenceKinds:
-  - "command-output"
-  - "test-result"
-  - "workspace-snapshot"
 verificationModes:
   - "deterministic"
   - "semantic_review"
@@ -27,17 +23,15 @@ verificationProcedures:
   - id: "snapshot-integrity-check"
     checkKind: "deterministic"
     instruction: "Compare pre-refresh, post-refresh, and post-restart snapshots to confirm identical record identities and values, with no duplication or loss."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "test-result"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-persistence-continuity-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "persistence-flow-consistency-review"
     checkKind: "semantic_review"
     instruction: "Review command and test evidence to confirm refresh/restart flow semantics align with the snapshot comparison result and persistence claim."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "test-result"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-persistence-continuity-evidence"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

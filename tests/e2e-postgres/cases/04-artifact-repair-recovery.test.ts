@@ -53,13 +53,13 @@ test("04 artifact repair/recovery: failed callback evidence triggers real recove
         ok: false,
         attempts: 1,
         attemptId,
-        artifact: { summary: "partial artifact missing required evidence" },
+        artifact: { status: "incomplete", changes: [] },
         metrics: { durationMs: 1, toolCalls: 0, retryCount: 0, tokens: 1, costMicrosUsd: 1 },
         events: [{
           eventType: "repair.requested",
           actorType: "root-session",
           sessionId: initialSessionId,
-          payload: { missingFields: ["commandsRun", "testResults"], attempt: 1, repairInstruction: "fill required evidence fields" },
+          payload: { missingFields: ["evidenceRefs"], attempt: 1, repairInstruction: "fill the frozen artifact contract fields" },
         }],
       }),
     });

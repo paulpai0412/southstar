@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.vocabulary-entry-create-list-evaluator
 title: "Vocabulary Entry Create List Evaluator"
 scope: "software"
@@ -15,11 +15,6 @@ requiredInputs:
   - "test-result"
   - "screenshot"
   - "url"
-evidenceKinds:
-  - "command-output"
-  - "test-result"
-  - "screenshot"
-  - "url"
 verificationModes:
   - "deterministic"
   - "browser_interaction"
@@ -28,23 +23,21 @@ verificationProcedures:
   - id: "verify-vocabulary-entry-persistence-tests"
     checkKind: "deterministic"
     instruction: "Validate command output and automated test results prove vocabulary entries are saved and retrieved from local persistence with word, translation, and example fields preserved."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "test-result"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-create-list-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "verify-vocabulary-entry-browser-create-list"
     checkKind: "browser_interaction"
     instruction: "Validate URL and screenshot evidence shows a browser-accessible local UI submission that creates a visible list item containing word, translation, and example."
-    allowedEvidenceKinds:
-      - "url"
-      - "screenshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-create-list-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "verify-vocabulary-entry-cross-evidence-consistency"
     checkKind: "semantic_review"
     instruction: "Cross-check deterministic and browser evidence for consistency between persisted entry records and UI-visible list outcomes."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "test-result"
-      - "screenshot"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-create-list-evidence"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

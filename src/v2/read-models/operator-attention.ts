@@ -360,7 +360,7 @@ function commandsForResource(resourceType: string, input: {
     return executorCommands(input.runId, executorJobId(input.payload), input.status);
   }
   if (resourceType === "approval") return approvalCommands(input.runId, approvalId(input.payload));
-  if (resourceType === "recovery_decision") return recoveryCommands(input.runId, recoveryDecisionId(input.payload), input.status, input.resourceKey);
+  if (resourceType === "recovery_decision") return recoveryCommands(input.runId, recoveryDecisionId(input.payload), input.status);
   if (resourceType === "runtime_exception") {
     return [
       ...input.runId && input.taskId ? taskCommands(input.runId, input.taskId, input.taskStatus ?? "unknown").slice(0, 1) : [],
@@ -457,31 +457,29 @@ export function approvalCommands(runId: string | undefined, approvalIdValue: str
   ];
 }
 
-function recoveryCommands(runId: string | undefined, decisionIdValue: string | undefined, status: string, resourceKey?: string): OperatorCommand[] {
+function recoveryCommands(runId: string | undefined, decisionIdValue: string | undefined, status: string): OperatorCommand[] {
   const hasTarget = Boolean(runId && decisionIdValue);
-  const managed = Boolean(resourceKey?.startsWith("managed-recovery:"));
   const approvalEndpoint = hasTarget ? `/api/v2/runs/${encodeURIComponent(runId!)}/recovery-decisions/${encodeURIComponent(decisionIdValue!)}/approval` : undefined;
   const applyEndpoint = hasTarget ? `/api/v2/runs/${encodeURIComponent(runId!)}/recovery-decisions/${encodeURIComponent(decisionIdValue!)}/apply` : undefined;
   const waiting = status === "waiting_operator_approval";
   const approved = status === "approved" || status === "recorded";
-  const managedReason = "managed recovery decisions are applied by the runtime loop";
   return [
     command("recovery.approve", "Approve Recovery", approvalEndpoint, {
-      enabled: hasTarget && waiting && !managed,
+      enabled: hasTarget && waiting,
       requiresConfirmation: true,
-      disabledReason: managed ? managedReason : !hasTarget ? "recovery decision target is missing" : waiting ? undefined : `recovery decision cannot approve from status ${status}`,
+      disabledReason: !hasTarget ? "recovery decision target is missing" : waiting ? undefined : `recovery decision cannot approve from status ${status}`,
       body: { decision: "approved" },
     }),
     command("recovery.reject", "Reject Recovery", approvalEndpoint, {
-      enabled: hasTarget && waiting && !managed,
+      enabled: hasTarget && waiting,
       requiresConfirmation: true,
-      disabledReason: managed ? managedReason : !hasTarget ? "recovery decision target is missing" : waiting ? undefined : `recovery decision cannot reject from status ${status}`,
+      disabledReason: !hasTarget ? "recovery decision target is missing" : waiting ? undefined : `recovery decision cannot reject from status ${status}`,
       body: { decision: "rejected" },
     }),
     command("recovery.apply", "Apply Recovery", applyEndpoint, {
-      enabled: hasTarget && approved && !managed,
+      enabled: hasTarget && approved,
       requiresConfirmation: true,
-      disabledReason: managed ? managedReason : !hasTarget ? "recovery decision target is missing" : approved ? undefined : `recovery decision cannot apply from status ${status}`,
+      disabledReason: !hasTarget ? "recovery decision target is missing" : approved ? undefined : `recovery decision cannot apply from status ${status}`,
     }),
   ];
 }

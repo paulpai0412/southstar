@@ -5,12 +5,12 @@ import {
   requestedCancelAction,
   type RecoveryProviderActions,
 } from "../executor/provider-actions.ts";
-import type { HandProvider } from "../hands/types.ts";
+import type { HandBinding, HandProvider } from "../hands/types.ts";
 import { persistTerminalGoalOutcomePg } from "../evaluators/goal-outcome.ts";
-import { createPostgresRecoveryController } from "../session-recovery/postgres-controller.ts";
 import { applySessionRecoveryOperationPg } from "../session-recovery/session-operations.ts";
 import { createPostgresSessionStore } from "../session/postgres-session-store.ts";
 import type { SessionStore } from "../session/types.ts";
+import { getHandBindingByRecoveryKeyPg, persistHandBindingPg } from "../meta-harness/postgres-bindings.ts";
 import {
   appendHistoryEventPg,
   getResourceByKeyPg,
@@ -98,9 +98,13 @@ type RecoveryDecisionApplierDeps = {
   providerActions?: RecoveryProviderActions;
 };
 
-type ManagedRecoveryDecisionApplierDeps = RecoveryDecisionApplierDeps & {
+type BrainRecoveryDecisionApplierDeps = RecoveryDecisionApplierDeps & {
   sessionStore: SessionStore;
   brainProvider: BrainProvider;
+  handProvider: HandProvider;
+};
+
+type ReprovisionRecoveryDecisionApplierDeps = RecoveryDecisionApplierDeps & {
   handProvider: HandProvider;
 };
 
@@ -281,7 +285,7 @@ async function applyWakeNewBrainPath(input: RecoveryPathHandlerInput): Promise<R
   }
 
   try {
-    return await applyWakeNewBrainMutation(input.deps as ManagedRecoveryDecisionApplierDeps, {
+    return await applyWakeNewBrainMutation(input.deps as BrainRecoveryDecisionApplierDeps, {
       decision: input.decision,
       executionResourceKey: input.executionResourceKey,
       now: input.now,
@@ -324,7 +328,7 @@ async function applyReprovisionHandPath(input: RecoveryPathHandlerInput): Promis
   }
 
   try {
-    const result = await applyReprovisionMutation(input.deps as ManagedRecoveryDecisionApplierDeps, {
+    const result = await applyReprovisionMutation(input.deps as ReprovisionRecoveryDecisionApplierDeps, {
       decision: input.decision,
       executionResourceKey: input.executionResourceKey,
       now: input.now,
@@ -534,7 +538,7 @@ async function applyDynamicRepairRevisionPreconditionPg(
   );
   if (!revision) return null;
 
-  const reason = "dynamic repair revision already applied for failed validation task";
+  const reason = "dynamic repair revision already applied for failed task";
   const terminalDecision = await supersedeDecision(db, {
     decision: input.decision,
     executionResourceKey: input.executionResourceKey,
@@ -1020,7 +1024,7 @@ async function reopenTerminalRunForTaskRecoveryPg(
 }
 
 async function applyWakeNewBrainMutation(
-  deps: ManagedRecoveryDecisionApplierDeps,
+  deps: BrainRecoveryDecisionApplierDeps,
   input: {
     decision: RuntimeRecoveryDecisionRecord;
     executionResourceKey: string;
@@ -1206,7 +1210,7 @@ async function performAndStageSessionRecovery(
 }
 
 async function applyReprovisionMutation(
-  deps: ManagedRecoveryDecisionApplierDeps,
+  deps: ReprovisionRecoveryDecisionApplierDeps,
   input: {
     decision: RuntimeRecoveryDecisionRecord;
     executionResourceKey: string;
@@ -1347,7 +1351,7 @@ async function lockRecoveryExecutionForUpdatePg(
 
 async function performAndStageReprovisionRecovery(
   db: SouthstarDb,
-  deps: ManagedRecoveryDecisionApplierDeps,
+  deps: ReprovisionRecoveryDecisionApplierDeps,
   input: {
     decision: RuntimeRecoveryDecisionRecord;
     taskId: string;
@@ -1361,26 +1365,36 @@ async function performAndStageReprovisionRecovery(
     taskId: input.taskId,
     handExecutionId: input.handExecutionId,
   });
-  const managed = await createPostgresRecoveryController({
-    db,
-    sessionStore: createPostgresSessionStore(db),
-    brainProvider: deps.brainProvider,
-    handProvider: deps.handProvider,
-  }).recover({
+  const checkpoint = await createPostgresSessionStore(db).createCheckpoint({
+    id: `checkpoint-${input.decision.decisionId}-reprovision-hand`,
     runId: input.decision.payload.runId,
     taskId: input.taskId,
     sessionId: context.sessionId,
-    strategy: "reprovision-hand",
-    reason: input.decision.payload.reason,
+    resourceKey: `${input.decision.resourceKey}:before-reprovision`,
+    checkpointType: "before-recovery",
+    summary: `Before recovery reprovision-hand: ${input.decision.payload.reason}`,
+    eventRange: {
+      fromSequence: 0,
+      toSequence: await maxSessionSequence(db, input.decision.payload.runId, context.sessionId, 0),
+    },
+    refs: { recoveryDecisionIds: [input.decision.decisionId] },
+    metrics: { path: "reprovision-hand", providerAction: "requested" },
+  });
+  const replacement = await provisionRecoveryHand(db, deps.handProvider, {
+    decision: input.decision,
+    taskId: input.taskId,
     handName: requiredRecoveryField(handNameFromBinding(context.oldHandBinding), "old hand binding handName"),
-    handResources: handResourcesFromDecision(input.decision),
   });
 
   const evidence = await reprovisionRecoveryExecutionEvidence({
     decision: input.decision,
     taskId: input.taskId,
     context,
-    managed,
+    replacement: {
+      recoveryDecisionId: input.decision.decisionId,
+      beforeRecoveryCheckpointId: checkpoint.id,
+      handBindingId: replacement.id,
+    },
     providerId: deps.handProvider.providerId,
     providerActions: deps.providerActions,
     now: input.now,
@@ -1410,9 +1424,27 @@ async function performAndStageReprovisionRecovery(
   };
 }
 
+async function provisionRecoveryHand(
+  db: SouthstarDb,
+  handProvider: HandProvider,
+  input: { decision: RuntimeRecoveryDecisionRecord; taskId: string; handName: string },
+): Promise<HandBinding> {
+  const existing = await getHandBindingByRecoveryKeyPg(db, input.decision.resourceKey);
+  if (existing) return existing;
+  const binding = await handProvider.provision({
+    runId: input.decision.payload.runId,
+    taskId: input.taskId,
+    handName: input.handName,
+    resources: {},
+    recoveryKey: input.decision.resourceKey,
+  });
+  await persistHandBindingPg(db, binding);
+  return binding;
+}
+
 async function performAndStageWakeNewBrainRecovery(
   db: SouthstarDb,
-  deps: ManagedRecoveryDecisionApplierDeps,
+  deps: BrainRecoveryDecisionApplierDeps,
   input: {
     decision: RuntimeRecoveryDecisionRecord;
     taskId: string;
@@ -1741,11 +1773,10 @@ async function reprovisionRecoveryExecutionEvidence(input: {
   decision: RuntimeRecoveryDecisionRecord;
   taskId: string;
   context: ReprovisionRecoveryContext;
-  managed: {
+  replacement: {
     recoveryDecisionId: string;
     beforeRecoveryCheckpointId: string;
     handBindingId?: string;
-    executionEventId: string;
   };
   providerId: string;
   providerActions?: RecoveryProviderActions;
@@ -1776,14 +1807,14 @@ async function reprovisionRecoveryExecutionEvidence(input: {
   stateChanges.push(
     {
       resourceType: "session_checkpoint",
-      resourceKey: input.managed.beforeRecoveryCheckpointId,
+      resourceKey: input.replacement.beforeRecoveryCheckpointId,
       toStatus: "created",
       reason: "reprovision-hand before-recovery checkpoint",
     },
-    ...(input.managed.handBindingId
+    ...(input.replacement.handBindingId
       ? [{
         resourceType: "hand_binding",
-        resourceKey: input.managed.handBindingId,
+        resourceKey: input.replacement.handBindingId,
         toStatus: "provisioned",
         reason: "reprovision-hand replacement",
       }]
@@ -1834,13 +1865,12 @@ async function reprovisionRecoveryExecutionEvidence(input: {
     providerId: input.providerId,
     action: "provision",
     status: "succeeded",
-    evidenceRef: input.managed.handBindingId,
+    evidenceRef: input.replacement.handBindingId,
     attemptedAt: input.now,
     succeededAt: input.now,
     metadata: {
-      managedRecoveryDecisionId: input.managed.recoveryDecisionId,
-      beforeRecoveryCheckpointId: input.managed.beforeRecoveryCheckpointId,
-      executionEventId: input.managed.executionEventId,
+      recoveryDecisionId: input.replacement.recoveryDecisionId,
+      beforeRecoveryCheckpointId: input.replacement.beforeRecoveryCheckpointId,
     },
   });
 
@@ -1997,13 +2027,13 @@ function recoveryActionTerminalAt(
   return action?.succeededAt ?? action?.completedAt ?? action?.attemptedAt;
 }
 
-async function maxSessionSequence(db: SouthstarDb, runId: string, sessionId: string, fallback: number): Promise<number> {
+async function maxSessionSequence(db: SouthstarDb, runId: string, sessionId: string, minimumSequence: number): Promise<number> {
   const row = await db.maybeOne<{ max_sequence: number | string | null }>(
     "select max(sequence) as max_sequence from southstar.workflow_history where run_id = $1 and session_id = $2",
     [runId, sessionId],
   );
-  const value = Number(row?.max_sequence ?? fallback);
-  return Number.isFinite(value) ? Math.max(value, fallback) : fallback;
+  const value = Number(row?.max_sequence ?? minimumSequence);
+  return Number.isFinite(value) ? Math.max(value, minimumSequence) : minimumSequence;
 }
 
 function simpleRecoveryTerminalAt(
@@ -2025,8 +2055,6 @@ function missingTaskOrHandReason(decision: RuntimeRecoveryDecisionRecord): strin
 
 function missingReprovisionDeps(deps: RecoveryDecisionApplierDeps): string[] {
   const missing: string[] = [];
-  if (!deps.sessionStore) missing.push("sessionStore");
-  if (!deps.brainProvider) missing.push("brainProvider");
   if (!deps.handProvider) missing.push("handProvider");
   return missing;
 }
@@ -2094,11 +2122,6 @@ function handNameFromBinding(binding: RuntimeResourceRecord | null): string | un
 function providerIdFromBinding(binding: RuntimeResourceRecord | null): string | undefined {
   if (!binding || !isPlainObject(binding.payload)) return undefined;
   return stringValue(binding.payload.providerId);
-}
-
-function handResourcesFromDecision(decision: RuntimeRecoveryDecisionRecord): Record<string, unknown> {
-  const payload = decision.payload as RecoveryDecisionPayload & Record<string, unknown>;
-  return isPlainObject(payload.handResources) ? payload.handResources : {};
 }
 
 async function claimRecoveryDecisionApplyingPg(

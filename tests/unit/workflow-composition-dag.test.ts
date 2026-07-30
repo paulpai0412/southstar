@@ -29,7 +29,6 @@ test("buildWorkflowDagFromCompositionPlanText maps composer JSON into a renderab
         inputArtifactRefs: [],
         outputArtifactRefs: [],
         evaluatorProfileRef: "evaluator.software-plan-quality",
-        recoveryStrategyRefs: [],
         rationale: "Start with context.",
       },
       {
@@ -48,7 +47,6 @@ test("buildWorkflowDagFromCompositionPlanText maps composer JSON into a renderab
         inputArtifactRefs: [],
         outputArtifactRefs: [],
         evaluatorProfileRef: "evaluator.software-feature-quality",
-        recoveryStrategyRefs: [],
         rationale: "Make the change.",
       },
     ],

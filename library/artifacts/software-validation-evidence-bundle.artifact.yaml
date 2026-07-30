@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.software-validation-evidence-bundle
 title: "Software Validation Evidence Bundle"
 scope: "software"
@@ -6,30 +6,8 @@ status: approved
 artifactType: "validation-evidence-bundle"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "artifact-ref"
-  - "command-output"
-  - "screenshot"
-  - "test-result"
-  - "url"
-  - "workspace-snapshot"
-validationRules:
-  - "Require explicit mapping from each evidence item to one or more requirement criteria."
-  - "Reject evidence items whose kind is outside the contract evidenceKinds list."
-  - "Require stable locators or embedded references for every evidence item."
-  - "Require captured timestamps and collector identity for all evidence items."
-  - "Require consistency checks between declared evidence summary and itemized evidence list."
 schemaRef: "southstar.artifact.software_validation_evidence_bundle.v1"
-requiredFields:
-  - "artifactId"
-  - "summary"
-  - "evidenceItems"
-  - "evidenceItems[].kind"
-  - "evidenceItems[].locator"
-  - "evidenceItems[].criterionRefs"
-  - "evidenceItems[].capturedAt"
-  - "provenance"
-evidenceFields: []
+payloadSchema: {"type":"object","properties":{"artifactId":{"type":["string","number","boolean","object","array"]},"summary":{"type":["string","number","boolean","object","array"]},"evidenceItems":{"type":["string","number","boolean","object","array"]},"evidenceItems[]":{"type":"object","properties":{"kind":{"type":["string","number","boolean","object","array"]},"locator":{"type":["string","number","boolean","object","array"]},"criterionRefs":{"type":["string","number","boolean","object","array"]},"capturedAt":{"type":["string","number","boolean","object","array"]}},"required":["kind","locator","criterionRefs","capturedAt"],"additionalProperties":false},"provenance":{"type":["string","number","boolean","object","array"]}},"required":["artifactId","summary","evidenceItems","evidenceItems[]","provenance"],"additionalProperties":false}
 provenanceRequirements:
   - "Record collector identity and execution context."
   - "Record source revision or run identifier for traceability."

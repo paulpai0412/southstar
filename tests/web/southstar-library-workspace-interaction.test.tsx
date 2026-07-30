@@ -686,7 +686,7 @@ test("coverage Requirement and AC nodes carry their source statements into the v
               id: "req-r1",
               statement: "使用者可以新增與查看記帳項目。",
               acceptanceCriteria: ["新增後清單立即顯示資料。"],
-              criterionIntent: [{ id: "criterion-ac1", statement: "新增後清單立即顯示資料。", evidenceIntent: ["screenshot"] }],
+              criterionIntent: [{ id: "criterion-ac1", statement: "新增後清單立即顯示資料。" }],
             }],
           }),
         }]}
@@ -707,7 +707,7 @@ test("coverage Requirement and AC nodes carry their source statements into the v
     const selected = await page.evaluate(() => (window as any).__selectedCoverageNodeContent);
     assert.equal(selected.objectKey, "ac:req-r1:criterion-ac1");
     assert.equal(selected.metadata.statement, "新增後清單立即顯示資料。");
-    assert.deepEqual(selected.metadata.evidenceIntent, ["screenshot"]);
+    assert.equal(selected.metadata.statement, "新增後清單立即顯示資料。");
   });
 });
 

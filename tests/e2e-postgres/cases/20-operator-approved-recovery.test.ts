@@ -37,7 +37,7 @@ test("20 operator approved recovery path: rollback decision is marked approval-r
 
     const decisions = await listResourcesPg(harness.db, { resourceType: "recovery_decision" });
     const decision = findRuntimeResource(decisions, (resource) => resource.payload.exceptionId === exception.exceptionId);
-    assert.equal(decision.payload.path, "rollback-workspace");
+    assert.equal(decision.payload.path, "rollback-session");
     assert.equal(decision.payload.operatorApprovalRequired, true);
     assert.equal(decision.status, "waiting_operator_approval");
 
@@ -51,7 +51,7 @@ test("20 operator approved recovery path: rollback decision is marked approval-r
     assert.equal(readModel.exceptions.some((item) => item.resourceKey === exception.resourceKey && item.kind === "tork_running_hang"), true);
     assert.equal(readModel.recoveryDecisions.some((item) => (
       item.exceptionId === exception.exceptionId
-      && item.path === "rollback-workspace"
+      && item.path === "rollback-session"
       && item.operatorApprovalRequired === true
     )), true);
 

@@ -5,7 +5,6 @@ import { observeTorkHandExecutionExceptionsPg } from "../executor/tork-observer.
 import type { RecoveryProviderActions } from "../executor/provider-actions.ts";
 import type { HandProvider } from "../hands/types.ts";
 import { createRunnableTaskScheduler } from "../scheduler/runnable-task-scheduler.ts";
-import { createPostgresRecoveryController } from "../session-recovery/postgres-controller.ts";
 import type { SessionStore } from "../session/types.ts";
 
 export type RuntimeLoopController = {
@@ -14,7 +13,7 @@ export type RuntimeLoopController = {
 };
 
 export type ManagedRuntimeLoopPlanItem = {
-  id: "executor-reconciler" | "runnable-task-scheduler" | "recovery-controller" | "tork-exception-observer" | "recovery-decision-applier";
+  id: "executor-reconciler" | "runnable-task-scheduler" | "tork-exception-observer" | "recovery-decision-applier";
   intervalMs: number;
 };
 
@@ -38,18 +37,9 @@ type ActiveRunRow = {
   id: string;
 };
 
-type FailedBindingRow = {
-  resource_type: "brain_binding" | "hand_binding";
-  resource_key: string;
-  run_id: string | null;
-  task_id: string | null;
-  session_id: string | null;
-};
-
 export function createManagedRuntimeLoopPlan(input: { schedulerIntervalMs: number; recoveryIntervalMs: number }): ManagedRuntimeLoopPlanItem[] {
   return [
     { id: "runnable-task-scheduler", intervalMs: input.schedulerIntervalMs },
-    { id: "recovery-controller", intervalMs: input.recoveryIntervalMs },
     { id: "tork-exception-observer", intervalMs: input.recoveryIntervalMs },
     { id: "recovery-decision-applier", intervalMs: input.recoveryIntervalMs },
   ];
@@ -78,14 +68,6 @@ export function createManagedRuntimeLoopRunners(input: ManagedRuntimeLoopDeps): 
     sessionStore: input.sessionStore,
     handProvider: input.handProvider,
   });
-  const recoveryController = input.brainProvider
-    ? createPostgresRecoveryController({
-      db: input.db,
-      sessionStore: input.sessionStore,
-      brainProvider: input.brainProvider,
-      handProvider: input.handProvider,
-    })
-    : undefined;
   const recoveryDecisionApplier = createRecoveryDecisionApplier({
     db: input.db,
     sessionStore: input.sessionStore,
@@ -112,25 +94,6 @@ export function createManagedRuntimeLoopRunners(input: ManagedRuntimeLoopDeps): 
         return { processedRuns, failedRuns: failedRunIds.length, failedRunIds };
       },
     },
-    ...(recoveryController ? [{
-      id: "recovery-controller",
-      intervalMs: input.recoveryIntervalMs,
-      runOnce: async () => {
-        let recoveredBindings = 0;
-        for (const binding of await listRecoverableBindings(input.db, true)) {
-          if (!binding.run_id || !binding.task_id || !binding.session_id) continue;
-          await recoveryController.recover({
-            runId: binding.run_id,
-            taskId: binding.task_id,
-            sessionId: binding.session_id,
-            strategy: binding.resource_type === "brain_binding" ? "wake-new-brain" : "reprovision-hand",
-            reason: `managed runtime loop recovery for ${binding.resource_key}`,
-          });
-          recoveredBindings += 1;
-        }
-        return { recoveredBindings };
-      },
-    }] : []),
     {
       id: "tork-exception-observer",
       intervalMs: input.recoveryIntervalMs,
@@ -223,16 +186,4 @@ async function listActiveRunIds(db: SouthstarDb): Promise<string[]> {
     "select id from southstar.workflow_runs where status in ('scheduling', 'running') order by updated_at, id",
   );
   return rows.rows.map((row) => row.id);
-}
-
-async function listRecoverableBindings(db: SouthstarDb, includeBrainBindings: boolean): Promise<FailedBindingRow[]> {
-  const rows = await db.query<FailedBindingRow>(
-    `select resource_type, resource_key, run_id, task_id, session_id
-       from southstar.runtime_resources
-      where resource_type = any($1::text[])
-        and status in ('failed', 'lost')
-      order by updated_at, resource_type, resource_key`,
-    [includeBrainBindings ? ["brain_binding", "hand_binding"] : ["hand_binding"]],
-  );
-  return rows.rows;
 }

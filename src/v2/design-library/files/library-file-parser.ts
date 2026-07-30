@@ -10,6 +10,7 @@ import type {
 import {
   normalizeLibraryImportCandidateKindFields,
 } from "../importers/library-import-candidate-schema.ts";
+import { assertJsonSchema } from "../json-schema.ts";
 
 type ParsedContent =
   | { ok: true; data: Record<string, unknown>; body: string }
@@ -39,7 +40,7 @@ const FILE_FORMATS: Array<{
     suffix: ".tool.yaml",
     kind: "tool",
     objectKind: "tool_definition",
-    schemaVersion: "southstar.library.tool_definition_file.v1",
+    schemaVersion: "southstar.library.tool_definition_file.v2",
   },
   {
     suffix: ".mcp.yaml",
@@ -75,7 +76,7 @@ const FILE_FORMATS: Array<{
     suffix: ".artifact.yaml",
     kind: "artifact",
     objectKind: "artifact_contract",
-    schemaVersion: "southstar.library.artifact_contract_file.v1",
+    schemaVersion: "southstar.library.artifact_contract_file.v2",
   },
   {
     suffix: ".domain.yaml",
@@ -87,7 +88,7 @@ const FILE_FORMATS: Array<{
     suffix: ".evaluator.yaml",
     kind: "evaluator",
     objectKind: "evaluator_profile",
-    schemaVersion: "southstar.library.evaluator_profile_file.v1",
+    schemaVersion: "southstar.library.evaluator_profile_file.v2",
   },
   {
     suffix: ".policy.yaml",
@@ -153,6 +154,31 @@ export function parseLibraryFileContent(input: { path: string; content: string }
           "runtime_tool_binding_unsupported",
         ));
       }
+    }
+    const observationSchemaRefs = parsed.data.observationSchemaRefs;
+    if (!Array.isArray(observationSchemaRefs) || observationSchemaRefs.length === 0
+      || observationSchemaRefs.some((value) => typeof value !== "string" || value.trim().length === 0)) {
+      issues.push(error("observationSchemaRefs", "observationSchemaRefs must contain at least one schema ref", "observation_schema_ref_required"));
+    }
+  }
+
+  if (format.kind === "artifact") {
+    try {
+      assertJsonSchema(parsed.data.payloadSchema, "payloadSchema");
+    } catch (cause) {
+      issues.push(error("payloadSchema", cause instanceof Error ? cause.message : String(cause), "payload_schema_invalid"));
+    }
+    for (const key of ["mediaTypes", "provenanceRequirements"]) {
+      if (!isNonEmptyStringArray(parsed.data[key])) issues.push(error(key, `${key} must be a non-empty string array`, "artifact_contract_field_invalid"));
+    }
+  }
+
+  if (format.kind === "evaluator") {
+    if (!isNonEmptyStringArray(parsed.data.validatesArtifactRefs)) {
+      issues.push(error("validatesArtifactRefs", "validatesArtifactRefs must be a non-empty string array", "evaluator_contract_field_invalid"));
+    }
+    if (!Array.isArray(parsed.data.verificationProcedures) || parsed.data.verificationProcedures.length === 0) {
+      issues.push(error("verificationProcedures", "verificationProcedures must be a non-empty array", "evaluator_contract_field_invalid"));
     }
   }
 
@@ -398,13 +424,13 @@ function validatePolicyDefinition(
     issues.push(error("policyKind", "policyKind must be context, session, memory, or workspace", "policy_kind_required"));
     return;
   }
-  const requiredFields: Record<string, string[]> = {
+  const requiredKeysByPolicy: Record<string, string[]> = {
     context: ["maxInputTokens", "memoryPolicyRef", "includeAgentsMd", "includeWorkspaceSummary"],
     session: ["checkpointOn", "allowFork", "allowReset", "allowRollback"],
     memory: ["providerRef", "scopes", "maxInjectedTokens", "maxCandidates", "requireWriteApproval", "allowedKinds", "ranking", "compression"],
     workspace: ["provider", "snapshotAtTaskStart", "snapshotAtAcceptedArtifact", "forkOnCheckerReject", "rollbackOnTestFailure"],
   };
-  for (const field of requiredFields[policyKind]!) {
+  for (const field of requiredKeysByPolicy[policyKind]!) {
     if (value[field] === undefined) issues.push(error(field, `${field} is required for ${policyKind} policy`, "policy_field_required"));
   }
   if (policyKind === "context" && typeof value.memoryPolicyRef !== "string") {

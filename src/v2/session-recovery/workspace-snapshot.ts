@@ -1,7 +1,4 @@
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { lstat, readFile, readdir } from "node:fs/promises";
-import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import type { SouthstarDb } from "../db/postgres.ts";
 import { getResourceByKeyPg, upsertRuntimeResourcePg, type RuntimeResourceRecord } from "../stores/postgres-runtime-store.ts";
@@ -18,7 +15,7 @@ export async function captureWorkspaceSnapshotForTaskPg(
     [input.runId],
   );
   const runtimeContext = asRecord(row?.runtime_context_json);
-  const projectRoot = input.projectRoot ?? stringValue(runtimeContext.projectRoot) ?? stringValue(runtimeContext.cwd);
+  const projectRoot = input.projectRoot ?? stringValue(runtimeContext.projectRoot);
   if (!projectRoot) return null;
 
   const resourceKey = `workspace_snapshot:${input.runId}:${input.taskId}:${input.attemptId}`;
@@ -53,73 +50,40 @@ export async function captureWorkspaceSnapshotForTaskPg(
     });
     return { resourceKey, status };
   } catch (caught) {
-    try {
-      const filesystem = await captureFilesystemFingerprint(projectRoot);
-      await upsertRuntimeResourcePg(db, {
-        resourceType: "workspace_snapshot",
-        resourceKey,
-        runId: input.runId,
-        taskId: input.taskId,
-        sessionId: input.sessionId,
-        scope: "workspace",
-        status: "captured",
-        title: "Filesystem workspace snapshot",
-        payload: {
-          schemaVersion: WORKSPACE_SNAPSHOT_SCHEMA_VERSION,
-          provider: "filesystem",
-          projectRoot,
-          rootHash: filesystem.rootHash,
-          fileCount: filesystem.fileCount,
-          samplePaths: filesystem.samplePaths,
-          cleanAtCapture: false,
-          evidenceOnly: true,
-          gitError: caught instanceof Error ? caught.message : String(caught),
-          capturedAt: now,
-        },
-        summary: {
-          provider: "filesystem",
-          rootHash: filesystem.rootHash,
-          fileCount: filesystem.fileCount,
-          reason: "project is not a Git repository; snapshot is evidence-only",
-        },
-      });
-      return { resourceKey, status: "captured" };
-    } catch (filesystemError) {
-      await upsertRuntimeResourcePg(db, {
-        resourceType: "workspace_snapshot",
-        resourceKey,
-        runId: input.runId,
-        taskId: input.taskId,
-        sessionId: input.sessionId,
-        scope: "workspace",
-        status: "skipped",
-        title: "Workspace snapshot skipped",
-        payload: {
-          schemaVersion: WORKSPACE_SNAPSHOT_SCHEMA_VERSION,
-          provider: "none",
-          projectRoot,
-          error: caught instanceof Error ? caught.message : String(caught),
-          filesystemError: filesystemError instanceof Error ? filesystemError.message : String(filesystemError),
-          capturedAt: now,
-        },
-        summary: { provider: "none", reason: "Git and filesystem snapshots unavailable" },
-      });
-      return { resourceKey, status: "skipped" };
-    }
+    const error = caught instanceof Error ? caught.message : String(caught);
+    await upsertRuntimeResourcePg(db, {
+      resourceType: "workspace_snapshot",
+      resourceKey,
+      runId: input.runId,
+      taskId: input.taskId,
+      sessionId: input.sessionId,
+      scope: "workspace",
+      status: "blocked",
+      title: "Git workspace snapshot blocked",
+      payload: {
+        schemaVersion: WORKSPACE_SNAPSHOT_SCHEMA_VERSION,
+        provider: "git",
+        projectRoot,
+        error,
+        capturedAt: now,
+      },
+      summary: { provider: "git", reason: error },
+    });
+    return { resourceKey, status: "blocked" };
   }
 }
 
 export async function restoreWorkspaceSnapshotPg(
   db: SouthstarDb,
   input: { runId: string; taskId: string; workspaceSnapshotRef: string },
-): Promise<{ provider: "git" | "none"; action: "restored" | "skipped"; reason?: string }> {
+): Promise<{ provider: "git"; action: "restored" }> {
   const resource = await getResourceByKeyPg(db, "workspace_snapshot", input.workspaceSnapshotRef);
   if (!resource || resource.runId !== input.runId || resource.taskId !== input.taskId) {
     throw new Error(`workspace snapshot not found: ${input.workspaceSnapshotRef}`);
   }
   const payload = asRecord(resource.payload);
   if (payload.provider !== "git" || payload.cleanAtCapture !== true) {
-    return { provider: "none", action: "skipped", reason: "snapshot is evidence-only or not clean-at-capture" };
+    throw new Error(`workspace snapshot is not restorable: ${input.workspaceSnapshotRef}`);
   }
   const repoRoot = requireString(payload.repoRoot, "workspace snapshot repoRoot");
   const commitSha = requireString(payload.commitSha, "workspace snapshot commitSha");
@@ -132,69 +96,13 @@ export async function restoreWorkspaceSnapshotPg(
 
 export function usableWorkspaceSnapshotRefs(resources: Array<Pick<RuntimeResourceRecord, "resourceType" | "resourceKey" | "status">>): string[] {
   return resources
-    .filter((resource) => resource.resourceType === "workspace_snapshot" && ["available", "captured", "created", "succeeded"].includes(resource.status))
+    .filter((resource) => resource.resourceType === "workspace_snapshot" && resource.status === "captured")
     .map((resource) => resource.resourceKey);
 }
 
 async function git(cwd: string, args: string[]): Promise<string> {
   const { stdout } = await execFileAsync("git", ["-C", cwd, ...args], { maxBuffer: 1024 * 1024 });
   return stdout.trim();
-}
-
-const GENERATED_WORKSPACE_SEGMENTS = new Set([
-  ".git",
-  ".next",
-  ".nuxt",
-  ".pnpm",
-  ".turbo",
-  ".yarn",
-  "build",
-  "coverage",
-  "dist",
-  "node_modules",
-  "out",
-]);
-const MAX_FINGERPRINT_FILE_BYTES = 5 * 1024 * 1024;
-const MAX_FINGERPRINT_FILES = 10_000;
-
-async function captureFilesystemFingerprint(projectRoot: string): Promise<{
-  rootHash: string;
-  fileCount: number;
-  samplePaths: string[];
-}> {
-  const files: Array<{ path: string; size: number; sha256: string }> = [];
-  await walkFilesystem(projectRoot, projectRoot, files);
-  files.sort((left, right) => left.path.localeCompare(right.path));
-  const rootHash = createHash("sha256").update(JSON.stringify(files)).digest("hex");
-  return {
-    rootHash,
-    fileCount: files.length,
-    samplePaths: files.slice(0, 200).map((file) => file.path),
-  };
-}
-
-async function walkFilesystem(
-  projectRoot: string,
-  directory: string,
-  files: Array<{ path: string; size: number; sha256: string }>,
-): Promise<void> {
-  if (files.length >= MAX_FINGERPRINT_FILES) return;
-  const entries = await readdir(directory, { withFileTypes: true });
-  for (const entry of entries) {
-    if (files.length >= MAX_FINGERPRINT_FILES || GENERATED_WORKSPACE_SEGMENTS.has(entry.name)) continue;
-    const absolutePath = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      await walkFilesystem(projectRoot, absolutePath, files);
-      continue;
-    }
-    if (!entry.isFile()) continue;
-    const stat = await lstat(absolutePath);
-    const content = stat.size <= MAX_FINGERPRINT_FILE_BYTES ? await readFile(absolutePath) : undefined;
-    const sha256 = createHash("sha256")
-      .update(content ?? `${stat.size}:${stat.mtimeMs}`)
-      .digest("hex");
-    files.push({ path: relative(projectRoot, absolutePath), size: stat.size, sha256 });
-  }
 }
 
 function asRecord(value: unknown): Record<string, unknown> {

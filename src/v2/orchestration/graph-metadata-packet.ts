@@ -170,7 +170,7 @@ function toEdge(edge: Awaited<ReturnType<typeof listLibraryEdges>>[number]): Gra
 }
 
 function compactRuntimeState(kind: LibraryDefinitionKind, state: Record<string, unknown>): Record<string, unknown> {
-  if (kind === "tool_definition") return pickDefined(state, ["runtimeToolNames", "operations", "allowedCommands", "access"]);
+  if (kind === "tool_definition") return pickDefined(state, ["runtimeToolNames", "observationSchemaRefs"]);
   if (kind === "mcp_tool_grant") return pickDefined(state, ["serverId", "allowedTools"]);
   if (kind === "skill_spec") return pickDefined(state, ["allowedTools", "requiredMounts", "mcpRequirements", "artifactContracts", "sourcePath", "assetBundlePath"]);
   if (kind === "agent_definition") return pickDefined(state, ["runtimeRole"]);

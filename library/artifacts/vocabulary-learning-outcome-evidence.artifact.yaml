@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.vocabulary-learning-outcome-evidence
 title: "Vocabulary Learning Outcome Evidence Artifact"
 scope: "engineering"
@@ -13,33 +13,8 @@ semanticTags:
 artifactType: "vocabulary-learning-outcome-report"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "artifact-ref"
-  - "command-output"
-  - "screenshot"
-  - "test-result"
-  - "url"
-  - "workspace-snapshot"
-validationRules:
-  - "entries-include-word-translation-example"
-  - "empty-required-fields-produce-visible-blocking-validation"
-  - "quiz-answer-records-include-prompt-submitted-answer-and-correctness"
-  - "accuracy-metrics-include-session-and-cumulative-values"
-  - "evidence-references-align-to-declared-evidence-kinds"
 schemaRef: "southstar.artifact.vocabulary_learning_outcome_report.v2"
-requiredFields:
-  - "vocabularyEntries"
-  - "quizAnswerRecords"
-  - "sessionAccuracy"
-  - "cumulativeAccuracy"
-  - "uiValidationSummary"
-evidenceFields:
-  - "artifactRefs"
-  - "screenshotRefs"
-  - "urlRefs"
-  - "workspaceSnapshotRefs"
-  - "testResultRefs"
-  - "commandOutputRefs"
+payloadSchema: {"type":"object","properties":{"vocabularyEntries":{"type":["string","number","boolean","object","array"]},"quizAnswerRecords":{"type":["string","number","boolean","object","array"]},"sessionAccuracy":{"type":["string","number","boolean","object","array"]},"cumulativeAccuracy":{"type":["string","number","boolean","object","array"]},"uiValidationSummary":{"type":["string","number","boolean","object","array"]}},"required":["vocabularyEntries","quizAnswerRecords","sessionAccuracy","cumulativeAccuracy","uiValidationSummary"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
   - "local-browser-session"

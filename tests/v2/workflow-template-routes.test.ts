@@ -109,7 +109,6 @@ function compositionPlan(goalContract?: GoalContractV1): WorkflowCompositionPlan
       inputArtifactRefs: [],
       outputArtifactRefs: ["artifact.implementation_plan"],
       evaluatorProfileRef: "evaluator.software-plan-quality",
-      recoveryStrategyRefs: ["retry-same-agent"],
       rationale: "Use software explorer.",
     }, {
       id: "verify-plan",
@@ -140,7 +139,6 @@ function compositionPlan(goalContract?: GoalContractV1): WorkflowCompositionPlan
       inputArtifactRefs: ["artifact.implementation_plan"],
       outputArtifactRefs: [],
       evaluatorProfileRef: "evaluator.software-plan-quality",
-      recoveryStrategyRefs: ["retry-same-agent"],
       rationale: "Use a separate downstream task to evaluate the plan artifact.",
     }],
     rejectedCandidates: [],

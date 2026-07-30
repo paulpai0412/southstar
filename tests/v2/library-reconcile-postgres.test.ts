@@ -7,10 +7,7 @@ import test from "node:test";
 import { openSouthstarDb } from "../../src/v2/db/postgres.ts";
 import type { WorkflowRunInput } from "../../src/v2/stores/postgres-runtime-store.ts";
 import { createWorkflowRunPg, getResourceByKeyPg, getWorkflowRunPg, upsertRuntimeResourcePg } from "../../src/v2/stores/postgres-runtime-store.ts";
-import type { UpsertLibraryObjectInput } from "../../src/v2/design-library/library-graph-store.ts";
 import {
-  createLibraryObject,
-  findLibraryEdgesFrom,
   findLibraryObjectByKey,
   listLibraryEdges,
 } from "../../src/v2/design-library/library-graph-store.ts";
@@ -57,20 +54,6 @@ test("reconcile rolls back graph and readiness when approved content is invalid"
     );
     assert.equal((await loadLibraryReadinessPg(db))?.snapshotHash, before.snapshotHash);
     assert.equal(await findLibraryObjectByKey(db, "skill.bad"), null);
-  });
-});
-
-test("removed file-backed object is deprecated while unrelated graph object is untouched", async () => {
-  await withPostgresTestDb(async (db) => {
-    const root = await createMinimalReadyLibraryRoot({ extraSkill: "skill.removed" });
-    await createLibraryObject(db, unrelatedGeneratedObject("profile.runtime-generated"));
-    await reconcileLibraryFilesPg(db, { root, trigger: "startup" });
-    await rm(join(root, "skills", "extra.skill.md"));
-    const result = await reconcileLibraryFilesPg(db, { root, trigger: "startup" });
-    assert.deepEqual(result.deprecatedObjectKeys, ["skill.removed"]);
-    assert.equal((await findLibraryObjectByKey(db, "skill.removed"))?.status, "deprecated");
-    assert.equal((await findLibraryEdgesFrom(db, "skill.removed", { status: "inactive" })).length, 1);
-    assert.equal((await findLibraryObjectByKey(db, "profile.runtime-generated"))?.status, "approved");
   });
 });
 
@@ -490,25 +473,11 @@ async function createLibraryRoot(files: Record<string, string>): Promise<string>
   return root;
 }
 
-async function createMinimalReadyLibraryRoot(input: { extraSkill?: string } = {}): Promise<string> {
+async function createMinimalReadyLibraryRoot(): Promise<string> {
   return createLibraryRoot({
     "skills/goal.skill.md": approvedSkill("skill.goal-any", "goal_design"),
     "skills/composer.skill.md": approvedSkill("skill.composer-any", "composer_guidance"),
-    ...(input.extraSkill ? {
-      "skills/extra.skill.md": approvedSkill(input.extraSkill, "worker", ["tool.extra"]),
-      "tools/extra.tool.yaml": "schemaVersion: southstar.library.tool_definition_file.v1\nid: tool.extra\ntitle: Extra Tool\nscope: global\nstatus: approved\nruntimeToolNames:\n  - read\noperations:\n  - read_file\n",
-    } : {}),
   });
-}
-
-function unrelatedGeneratedObject(objectKey: string): UpsertLibraryObjectInput {
-  return {
-    objectKey,
-    objectKind: "agent_profile",
-    status: "approved",
-    headVersionId: `${objectKey}@runtime`,
-    state: { scope: "global", source: "runtime-generated" },
-  };
 }
 
 function frozenRunInput(snapshot: Record<string, unknown>): WorkflowRunInput {

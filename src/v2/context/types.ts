@@ -20,7 +20,6 @@ export type GoalRequirementContext = {
     evidenceTaskIds?: string[];
     evaluatorTaskIds: string[];
     criterionIds: string[];
-    requiredEvidenceKinds: string[];
   }>;
 };
 
@@ -43,6 +42,7 @@ export type ContextPacket = {
   selectedMemories: ContextBlock[];
   selectedKnowledgeCards: ContextBlock[];
   priorArtifacts: ContextBlock[];
+  priorObservations?: ContextBlock[];
   /** Confirmed goal-scoped visual contracts linked to this task's requirements. */
   uiInteractionContracts?: UiInteractionContractV1[];
   checkpointSummary?: ContextBlock;
@@ -63,6 +63,7 @@ export type ManagedContextSourceRefs = {
   transformRefs: Array<{ id: string; kind: "summary" | "filter" | "redaction"; sourceEventIds: string[] }>;
   checkpointRefs: string[];
   artifactRefs?: string[];
+  observationRefs?: string[];
   failureArtifactRefs?: string[];
   memoryRefs?: string[];
   rollbackMarkerRefs?: string[];
@@ -79,6 +80,7 @@ export type ContextBlock = {
     | "memory"
     | "knowledge_card"
     | "artifact"
+    | "observation"
     | "checkpoint"
     | "skill"
     | "mcp"

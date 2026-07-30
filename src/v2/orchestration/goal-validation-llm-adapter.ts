@@ -163,6 +163,7 @@ function validationCandidatesWithProposal(
       artifactRef,
       linked.sort((left, right) => left.objectKey.localeCompare(right.objectKey)),
     ])),
+    approvedObservationSchemaRefs: approved.approvedObservationSchemaRefs,
     ...(approved.approvedOracleRefs ? { approvedOracleRefs: approved.approvedOracleRefs } : {}),
     ...(approved.approvedOracleVersionRefs ? { approvedOracleVersionRefs: approved.approvedOracleVersionRefs } : {}),
   };
@@ -178,11 +179,8 @@ function proposalCandidateObject(candidate: LibraryImportCandidate): LibraryObje
       artifactType: candidate.artifactType,
       ...(candidate.semanticTags ? { semanticTags: candidate.semanticTags } : {}),
       mediaTypes: candidate.mediaTypes,
-      evidenceKinds: candidate.evidenceKinds,
-      validationRules: candidate.validationRules,
       schemaRef: candidate.schemaRef,
-      requiredFields: candidate.requiredFields,
-      evidenceFields: candidate.evidenceFields,
+      payloadSchema: candidate.payloadSchema,
       provenanceRequirements: candidate.provenanceRequirements,
     }
     : {
@@ -193,7 +191,6 @@ function proposalCandidateObject(candidate: LibraryImportCandidate): LibraryObje
       validatesArtifactRefs: candidate.validatesArtifactRefs,
       ...(candidate.semanticTags ? { semanticTags: candidate.semanticTags } : {}),
       requiredInputs: candidate.requiredInputs,
-      evidenceKinds: candidate.evidenceKinds,
       verificationModes: candidate.verificationModes,
       verificationProcedures: candidate.verificationProcedures,
       independencePolicy: candidate.independencePolicy,
@@ -216,6 +213,7 @@ export function buildGoalValidationImportRequest(input: {
   goalContractHash: string;
   requirementDraft: GoalRequirementDraftV1;
   resolution: GoalValidationResolutionV2;
+  approvedObservationSchemaRefs?: readonly string[];
 }): { payload: Record<string, unknown>; prompt: string; coverageConstraints: LibraryImportCoverageConstraint[] } {
   const gapRequirementIds = new Set(input.resolution.gaps.map((gap) => gap.requirementId));
   const draftById = new Map(input.requirementDraft.requirements.map((requirement) => [requirement.id, requirement]));
@@ -240,21 +238,32 @@ export function buildGoalValidationImportRequest(input: {
     const targetCriterionIds = gap.criterionIds.length > 0
       ? new Set(gap.criterionIds)
       : new Set(requirement?.acceptanceCriteria.map((criterion) => criterion.id) ?? []);
+    if (!requirement) throw new Error(`draft Requirement ${gap.requirementId} is missing`);
+    if (!contractRequirement) throw new Error(`confirmed Requirement ${gap.requirementId} is missing`);
+    const criterionStatements = requirement.acceptanceCriteria
+      .filter((criterion) => targetCriterionIds.has(criterion.id))
+      .map((criterion) => {
+        const confirmedCriterion = contractRequirement.acceptanceCriteria.find((candidate) => candidate.id === criterion.id);
+        if (!confirmedCriterion || confirmedCriterion.requiredAssurance.length !== 1) {
+          throw new Error(`confirmed Criterion ${criterion.id} must preserve exactly one required assurance`);
+        }
+        return {
+          criterionId: criterion.id,
+          statement: criterion.observableClaim,
+          requiredAssurance: confirmedCriterion.requiredAssurance[0]!,
+        };
+      });
+    if (criterionStatements.length !== targetCriterionIds.size) {
+      throw new Error(`Requirement ${gap.requirementId} does not preserve every targeted Criterion`);
+    }
     return {
       gapRef: gap.gapRef,
       requirementId: gap.requirementId,
       criterionIds: [...targetCriterionIds].sort(),
-      requiredEvidenceKinds: [...new Set(
-        requirement?.acceptanceCriteria
-          .filter((criterion) => targetCriterionIds.has(criterion.id))
-          .flatMap((criterion) => criterion.evidenceIntent) ?? [],
-      )].sort(),
       blocking: gap.blocking,
       gapKind: gap.kind,
-      ...(contractRequirement ? { requirementStatement: contractRequirement.statement } : {}),
-      criterionStatements: requirement?.acceptanceCriteria
-        .filter((criterion) => targetCriterionIds.has(criterion.id))
-        .map((criterion) => ({ criterionId: criterion.id, statement: criterion.observableClaim })) ?? [],
+      requirementStatement: contractRequirement.statement,
+      criterionStatements,
       expectedOutcomeArtifacts: requirement?.expectedOutcomeArtifacts ?? [],
       verificationIntent: requirement?.verificationIntent ?? [],
       ...(contractRequirement?.semanticTags ? { semanticTags: [...contractRequirement.semanticTags] } : {}),
@@ -277,7 +286,6 @@ export function buildGoalValidationImportRequest(input: {
         criterionIntent: draftById.get(requirement.id)?.acceptanceCriteria.map((criterion) => ({
           id: criterion.id,
           statement: criterion.observableClaim,
-          evidenceIntent: criterion.evidenceIntent,
         })) ?? [],
         verificationIntent: draftById.get(requirement.id)?.verificationIntent ?? [],
       })),
@@ -287,12 +295,14 @@ export function buildGoalValidationImportRequest(input: {
     prompt: [
       "Create one complete reusable Library candidate proposal that closes the full current set of confirmed blocking Goal validation gaps in the source document.",
       "Do not return a partial batch. Every blocking gapRef must be covered in candidateCoverageTargets before this proposal can be reviewed or installed.",
-      "Create candidateCoverageTargets at Criterion granularity: preserve every supplied criterionId, observable claim, single required assurance, and evidence intent. Never merge multiple Criteria into a broad requirement-only target or use one candidate pair to hide incompatible Criterion evidence requirements.",
+      "Create candidateCoverageTargets at Criterion granularity: preserve every supplied criterionId, observable claim, and single required assurance. Never merge multiple Criteria into a broad requirement-only target.",
       "Candidates may be artifact contracts and evaluator profiles required by those gaps, including their necessary validatesArtifactRefs relationship. Reuse one compatible contract across multiple gaps when its governed evidence shape and procedure genuinely cover them.",
       "Do not create unrelated domain, capability, agent, skill, tool, MCP, workflow, or Goal-specific filename candidates.",
-      "Preserve the supplied Requirement and criterion meaning. Do not invent Acceptance Criteria or evidence kinds.",
+      "Preserve the supplied Requirement and criterion meaning. Do not invent Acceptance Criteria.",
       "Preserve the supplied Requirement semanticTags. Every targeted artifact and evaluator candidate must declare semanticTags covering every supplied Requirement tag; an existing candidate without compatible tags is not a valid reuse.",
       "Prefer a boundedExistingCandidateRef when it is compatible; otherwise propose reusable domain-scoped candidates.",
+      `Approved Tool Definition observation schemas: ${JSON.stringify([...new Set(input.approvedObservationSchemaRefs ?? [])].sort())}`,
+      "acceptedObservationSchemaRefs must be a subset of the Approved Tool Definition observation schemas above. Do not invent browser, DOM, Playwright, screenshot, or domain-specific observation schema refs. Use an empty array when the evaluator can validate the accepted artifact without an observation.",
       `ConfirmedGapCount: ${input.resolution.gaps.length}`,
     ].join("\n"),
     coverageConstraints,
@@ -305,10 +315,10 @@ async function rankGoalValidationCandidatesWithLlm(
 ): Promise<GoalValidationCandidateRecommendationV1[]> {
   const prompt = [
     "Rank only the supplied approved artifact contracts and evaluator profiles for exactly one confirmed Criterion within one Goal Requirement.",
-    "Return exactly one JSON object and no markdown: {\"recommendations\":[{\"artifactRef\":\"artifact.example\",\"evaluatorRef\":\"evaluator.example\",\"verificationMode\":\"deterministic\",\"procedureRef\":\"procedure.example\",\"typedParameters\":{},\"expectedEvidenceKinds\":[\"test-result\"],\"reason\":\"...\",\"artifactVersionRef\":\"...\",\"evaluatorVersionRef\":\"...\"}]}",
+    "Return exactly one JSON object and no markdown: {\"recommendations\":[{\"artifactRef\":\"artifact.example\",\"evaluatorRef\":\"evaluator.example\",\"verificationMode\":\"deterministic\",\"procedureRef\":\"procedure.example\",\"typedParameters\":{},\"reason\":\"...\",\"artifactVersionRef\":\"...\",\"evaluatorVersionRef\":\"...\"}]}",
     "Allowed verificationMode values: deterministic, browser_interaction, semantic_review, human_approval.",
-    "Use only refs and versionRefs supplied below. Return at most one recommendation for this Criterion. expectedEvidenceKinds must be a subset of this Criterion's evidenceIntent values. Return an empty recommendations array when no compatible approved pair exists.",
-    "This recommendation is for exactly one immutable Criterion identity. Preserve its criterion id/version, requiredAssurance, observableClaim, verificationIntent, and evidence intent; do not combine this Criterion with another Criterion or return a pair that would require cross-Criterion evidence.",
+    "Use only refs and versionRefs supplied below. Return at most one recommendation for this Criterion. Return an empty recommendations array when no compatible approved pair exists.",
+    "This recommendation is for exactly one immutable Criterion identity. Preserve its criterion id/version, requiredAssurance, observableClaim, and verificationIntent; do not combine this Criterion with another Criterion.",
     "Compatibility is semantic as well as structural. The artifact schema, required fields, validation rules, evaluator inputs, and selected procedure must be able to verify the Requirement statement and this Criterion's observableClaim. Do not select a generic evidence container when the Requirement explicitly demands a domain-specific persisted outcome.",
     "When Requirement.semanticTags is present, both the selected artifact and evaluator must declare semanticTags covering every Requirement tag. A user-approved Library candidate is not automatically compatible with every Goal. Return an empty recommendations array when semantic metadata is missing or does not cover the Requirement.",
     "If the selected procedure declares parameterSchema, typedParameters must provide only values matching that schema and all required parameters. If it declares an oracleRef/oracleVersionRef, preserve both exact immutable refs; never invent an oracle or parameter value.",
@@ -345,9 +355,6 @@ export function rankGoalValidationCandidatesFromProposal(input: {
   const requiredAssurance = new Set(
     input.rankInput.requirement.acceptanceCriteria.flatMap((criterion) => criterion.requiredAssurance),
   );
-  const expectedEvidenceKinds = uniqueStrings(
-    input.rankInput.requirement.acceptanceCriteria.flatMap((criterion) => criterion.evidenceIntent),
-  );
   const targetedCriteriaByArtifact = new Map<string, Set<string>>();
   for (const target of input.coverageTargets) {
     if (target.requirementId !== input.rankInput.contractRequirement.id) continue;
@@ -369,11 +376,11 @@ export function rankGoalValidationCandidatesFromProposal(input: {
         if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return false;
         const value = candidate as Record<string, unknown>;
         const checkKind = value.checkKind;
-        const allowedEvidenceKinds = asStringArray(value.allowedEvidenceKinds);
+        const acceptedArtifactContractRefs = asStringArray(value.acceptedArtifactContractRefs);
         return typeof checkKind === "string"
           && modes.includes(checkKind)
           && requiredAssurance.has(checkKind as GoalValidationCandidateRecommendationV1["verificationMode"])
-          && expectedEvidenceKinds.every((kind) => allowedEvidenceKinds.includes(kind));
+          && acceptedArtifactContractRefs.includes(artifact.ref);
       });
       if (!procedure || typeof procedure !== "object" || Array.isArray(procedure)) continue;
       const procedureRecord = procedure as Record<string, unknown>;
@@ -383,7 +390,6 @@ export function rankGoalValidationCandidatesFromProposal(input: {
         evaluatorRef: evaluator.ref,
         verificationMode: procedureRecord.checkKind as GoalValidationCandidateRecommendationV1["verificationMode"],
         procedureRef: procedureRecord.id,
-        expectedEvidenceKinds,
         reason: "LLM proposal coverage target; host-validated artifact/evaluator pair",
         ...(artifact.versionRef ? { artifactVersionRef: artifact.versionRef } : {}),
         ...(evaluator.versionRef ? { evaluatorVersionRef: evaluator.versionRef } : {}),
@@ -425,7 +431,6 @@ export function rankGoalValidationCandidatesFromValidatedOverlay(input: {
     evaluatorRef: criterionBinding.evaluatorProfileRef,
     verificationMode: criterionBinding.verificationMode,
     procedureRef: criterionBinding.procedureRef,
-    expectedEvidenceKinds: criterionBinding.expectedEvidenceKinds,
     artifactVersionRef: criterionBinding.artifactContractVersionRef,
     evaluatorVersionRef: criterionBinding.evaluatorProfileVersionRef,
     reason: "Previously validated binding retained during Library proposal validation.",
@@ -438,26 +443,19 @@ function asStringArray(value: unknown): string[] {
     : [];
 }
 
-function uniqueStrings(values: string[]): string[] {
-  return [...new Set(values)];
-}
-
 function normalizeGoalValidationRecommendation(value: unknown, index: number): GoalValidationCandidateRecommendationV1 {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`Goal validation recommendation ${index} must be an object`);
   }
   const record = value as Record<string, unknown>;
   assertExactKeys(record, new Set([
-    "artifactRef", "evaluatorRef", "verificationMode", "procedureRef", "typedParameters", "expectedEvidenceKinds", "reason",
+    "artifactRef", "evaluatorRef", "verificationMode", "procedureRef", "typedParameters", "reason",
     "artifactVersionRef", "evaluatorVersionRef",
   ]), `Goal validation recommendation ${index}`);
   const verificationMode = requiredString(record.verificationMode, "verificationMode", String(index));
   if (!["deterministic", "browser_interaction", "semantic_review", "human_approval"].includes(verificationMode)) {
     throw new Error(`Goal validation recommendation ${index} has unsupported verificationMode: ${verificationMode}`);
   }
-  const evidenceKinds = record.expectedEvidenceKinds === undefined
-    ? undefined
-    : stringArray(record.expectedEvidenceKinds, `Goal validation recommendation ${index}.expectedEvidenceKinds`);
   const typedParameters = record.typedParameters === undefined
     ? undefined
     : record.typedParameters && typeof record.typedParameters === "object" && !Array.isArray(record.typedParameters)
@@ -469,7 +467,6 @@ function normalizeGoalValidationRecommendation(value: unknown, index: number): G
     verificationMode: verificationMode as GoalValidationCandidateRecommendationV1["verificationMode"],
     procedureRef: requiredString(record.procedureRef, "procedureRef", String(index)),
     ...(typedParameters ? { typedParameters } : {}),
-    ...(evidenceKinds ? { expectedEvidenceKinds: evidenceKinds } : {}),
     ...(optionalString(record.reason) ? { reason: optionalString(record.reason) } : {}),
     ...(optionalString(record.artifactVersionRef) ? { artifactVersionRef: optionalString(record.artifactVersionRef) } : {}),
     ...(optionalString(record.evaluatorVersionRef) ? { evaluatorVersionRef: optionalString(record.evaluatorVersionRef) } : {}),

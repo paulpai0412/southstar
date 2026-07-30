@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.flashcard-deck-contract-validator
 title: "Flashcard Deck Contract Validator"
 scope: "general"
@@ -18,17 +18,12 @@ verificationProcedures:
   - id: "procedure.flashcard-deck-contract"
     checkKind: "deterministic"
     instruction: "Validate the flashcard deck contract fields and card identity rules from the produced artifact."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "test-result"
-      - "file-diff"
+    acceptedArtifactContractRefs:
+      - "artifact.flashcard-deck-contract"
+    acceptedObservationSchemaRefs: []
 failureClassifications:
   - "contract_violation"
   - "card_identity_violation"
-evidenceKinds:
-  - "artifact-ref"
-  - "test-result"
-  - "file-diff"
 importDraftId: "library-import-draft-251a9454-7eb0-40e8-96da-6fb0e39c5bc3"
 importCandidateKey: "evaluator.flashcard-deck-contract-validator"
 importSourcePath: "Library-chat-prompt.md"

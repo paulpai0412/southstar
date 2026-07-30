@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.verification_report
 title: Verification Report
 scope: software
@@ -7,18 +7,6 @@ artifactType: verification_report
 mediaTypes:
   - application/json
 schemaRef: schema.verification-report.v1
-requiredFields:
-  - verdict
-  - checks
-  - evidenceRefs
-evidenceFields:
-  - checks
-  - evidenceRefs
-validationRules:
-  - rule.verdict-supported-by-checks
-  - rule.verification-evidence-resolvable
-evidenceKinds:
-  - test-result
-  - command-output
+payloadSchema: {"type":"object","properties":{"verdict":{"type":["string","number","boolean","object","array"]},"checks":{"type":["string","number","boolean","object","array"]},"evidenceRefs":{"type":["string","number","boolean","object","array"]}},"required":["verdict","checks","evidenceRefs"],"additionalProperties":false}
 provenanceRequirements:
   - independent-verification-run

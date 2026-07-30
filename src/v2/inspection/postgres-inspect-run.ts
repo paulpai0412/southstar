@@ -21,8 +21,7 @@ export async function inspectRunPg(db: SouthstarDb, input: { runId: string }): P
   const supersededTaskIds = await supersededDynamicRepairTaskIdsPg(db, input.runId, acceptedArtifactTaskIds);
   const inspectedTasks = tasks.map((task) => inspectTask(task, resources, supersededTaskIds));
   const counts = countInspection(tasks, resources, supersededTaskIds);
-  const stopConditionStatus = aggregateStopConditionStatus(resources.stopConditions);
-  const gates = evaluateRuntimeInspectionGates({ runStatus: run.status, counts, stopConditionStatus });
+  const gates = evaluateRuntimeInspectionGates({ counts });
   const causes = [...inspectedTasks.flatMap((task) => task.causes), ...gateCauses(gates)];
   const primaryCause = causes.find((cause) => cause.severity === "blocking") ?? null;
   return {
@@ -42,12 +41,6 @@ export async function inspectRunPg(db: SouthstarDb, input: { runId: string }): P
   };
 }
 
-function aggregateStopConditionStatus(stopConditions: RuntimeResource[]): string | undefined {
-  if (stopConditions.length === 0) return undefined;
-  if (stopConditions.every((resource) => resource.status === "passed")) return "passed";
-  return stopConditions.find((resource) => resource.status !== "passed")?.status ?? "failed";
-}
-
 async function resourcesForRun(db: SouthstarDb, runId: string): Promise<RunResources> {
   const rows = (await db.query<ResourceRow>(
     `select * from southstar.runtime_resources
@@ -58,8 +51,6 @@ async function resourcesForRun(db: SouthstarDb, runId: string): Promise<RunResou
       "artifact",
       ARTIFACT_REF_RESOURCE_TYPE,
       "evidence_packet",
-      "validator_result",
-      "stop_condition_result",
       "hand_execution",
       "task_execution_intent",
       "tool_proxy_policy",
@@ -74,8 +65,6 @@ async function resourcesForRun(db: SouthstarDb, runId: string): Promise<RunResou
     artifacts: rows.filter((row) => row.resourceType === "artifact"),
     artifactRefs: rows.filter((row) => row.resourceType === ARTIFACT_REF_RESOURCE_TYPE),
     evidencePackets: rows.filter((row) => row.resourceType === "evidence_packet"),
-    validators: rows.filter((row) => row.resourceType === "validator_result"),
-    stopConditions: rows.filter((row) => row.resourceType === "stop_condition_result"),
     toolProxyViolations: rows.filter((row) => row.resourceType === "tool_proxy_violation"),
   };
 }
@@ -83,7 +72,6 @@ async function resourcesForRun(db: SouthstarDb, runId: string): Promise<RunResou
 function inspectTask(task: WorkflowTaskRow, resources: RunResources, supersededTaskIds: ReadonlySet<string>): InspectedTask {
   const artifacts = latestTaskAttemptResources([...resources.artifacts, ...resources.artifactRefs], task.id);
   const evidencePackets = latestTaskAttemptResources(resources.evidencePackets, task.id);
-  const validators = latestTaskAttemptResources(resources.validators, task.id);
   const binding = resources.executorBindings.filter((resource) => resource.taskId === task.id).at(-1);
   const handExecution = resources.handExecutions.filter((resource) => resource.taskId === task.id).at(-1);
   const causes: InspectionCause[] = [];
@@ -98,11 +86,6 @@ function inspectTask(task: WorkflowTaskRow, resources: RunResources, supersededT
   }
   for (const evidence of evidencePackets) {
     if (evidence.status === "incomplete") causes.push({ code: "incomplete_evidence", severity: "blocking", taskId: task.id, resourceRef: evidence.id, message: `Evidence packet incomplete for task ${task.id}` });
-  }
-  for (const validator of validators) {
-    if (validator.status === "failed" && asRecord(validator.payload).blocking === true) {
-      causes.push({ code: "blocking_validator_failed", severity: "blocking", taskId: task.id, resourceRef: validator.id, message: `Blocking validator failed for task ${task.id}` });
-    }
   }
   const bindingPayload = asRecord(binding?.payload);
   const handExecutionPayload = asRecord(handExecution?.payload);
@@ -134,12 +117,6 @@ function inspectTask(task: WorkflowTaskRow, resources: RunResources, supersededT
       latestStatus: evidencePackets.at(-1)?.status,
       resourceRefs: evidencePackets.map((resource) => resource.id),
       missingKinds: [],
-    },
-    validators: {
-      passed: validators.filter((resource) => resource.status === "passed").length,
-      failedBlocking: validators.filter((resource) => resource.status === "failed" && asRecord(resource.payload).blocking === true).length,
-      failedNonBlocking: validators.filter((resource) => resource.status === "failed" && asRecord(resource.payload).blocking !== true).length,
-      latestFailedBlockingRef: validators.filter((resource) => resource.status === "failed" && asRecord(resource.payload).blocking === true).at(-1)?.id,
     },
     causes,
   };
@@ -205,9 +182,8 @@ async function supersededDynamicRepairTaskIdsPg(
   for (const row of rows) {
     const payload = asRecord(row.payload_json);
     const rootFailedTaskId = stringField(payload.rootFailedTaskId) ?? stringField(payload.originalFailedTaskId);
-    const newTaskIds = stringArray(payload.newTaskIds);
-    const reconnectTargetTaskId = newTaskIds.at(-1);
-    if (rootFailedTaskId && reconnectTargetTaskId && acceptedArtifactTaskIds.has(reconnectTargetTaskId)) {
+    const reconnectTargetTaskIds = stringArray(payload.reconnectTargetTaskIds);
+    if (rootFailedTaskId && reconnectTargetTaskIds.some((taskId) => acceptedArtifactTaskIds.has(taskId))) {
       superseded.add(rootFailedTaskId);
     }
   }
@@ -216,7 +192,7 @@ async function supersededDynamicRepairTaskIdsPg(
 
 function missingInspection(runId: string): RunInspection {
   const counts = emptyCounts();
-  const gates = evaluateRuntimeInspectionGates({ runStatus: "missing", counts });
+  const gates = evaluateRuntimeInspectionGates({ counts });
   return {
     runId,
     status: "missing",
@@ -237,16 +213,8 @@ function countInspection(
   supersededTaskIds: ReadonlySet<string> = new Set(),
 ): RunInspectionCounts {
   const currentEvidencePackets = currentTaskAttemptResources(resources.evidencePackets, supersededTaskIds);
-  const currentValidators = currentTaskAttemptResources(resources.validators, supersededTaskIds);
   const acceptedArtifactRefs = resources.artifactRefs.filter((resource) => resource.status === "accepted");
-  const evaluatorArtifactRefs = acceptedArtifactRefs.filter((resource) => {
-    const payload = asRecord(resource.payload);
-    return stringArray(payload.evaluatorResultRefs).length > 0 || stringArray(payload.evidenceRefs).length > 0;
-  });
-  const evidenceRequiredArtifactRefs = evaluatorArtifactRefs.length > 0
-    ? evaluatorArtifactRefs.length
-    : acceptedArtifactRefs.length;
-  const oversizedPayloadRows = [...resources.artifacts, ...resources.artifactRefs, ...resources.evidencePackets, ...resources.validators]
+  const oversizedPayloadRows = [...resources.artifacts, ...resources.artifactRefs, ...resources.evidencePackets]
     .concat(resources.handExecutions, resources.taskExecutionIntents, resources.toolProxyViolations)
     .filter((resource) => JSON.stringify(resource.payload).length > 50_000).length;
   return {
@@ -260,7 +228,6 @@ function countInspection(
     resources: {
       acceptedArtifacts: resources.artifacts.filter((resource) => resource.status === "accepted").length,
       acceptedArtifactRefs: acceptedArtifactRefs.length,
-      evidenceRequiredArtifactRefs,
       needsRepairArtifacts: resources.artifacts.filter((resource) => resource.status === "needs_repair").length,
       rejectedArtifacts: resources.artifacts.filter((resource) => resource.status === "rejected").length,
       handExecutions: resources.handExecutions.length,
@@ -268,7 +235,6 @@ function countInspection(
       blockingToolProxyViolations: resources.toolProxyViolations.filter((resource) => resource.status === "blocking").length,
       completeEvidencePackets: currentEvidencePackets.filter((resource) => resource.status === "complete").length,
       incompleteEvidencePackets: currentEvidencePackets.filter((resource) => resource.status === "incomplete").length,
-      blockingValidatorFailures: currentValidators.filter((resource) => resource.status === "failed" && asRecord(resource.payload).blocking === true).length,
       oversizedPayloadRows,
     },
   };
@@ -276,27 +242,6 @@ function countInspection(
 
 function gateCauses(gates: ReturnType<typeof evaluateRuntimeInspectionGates>): InspectionCause[] {
   const causes: InspectionCause[] = [];
-  if (gates.completedTasks.verdict === "failed") {
-    causes.push({
-      code: "completed_tasks_gate_failed",
-      severity: "blocking",
-      message: `Completed tasks gate failed: expected ${gates.completedTasks.expected}; actual ${String(gates.completedTasks.actual)}`,
-    });
-  }
-  if (gates.acceptedArtifactRefsEqualCompletedTasks.verdict === "failed") {
-    causes.push({
-      code: "artifact_ref_gate_failed",
-      severity: "blocking",
-      message: `Artifact ref gate failed: expected ${gates.acceptedArtifactRefsEqualCompletedTasks.expected}; actual ${JSON.stringify(gates.acceptedArtifactRefsEqualCompletedTasks.actual)}`,
-    });
-  }
-  if (gates.completeEvidenceEqualAcceptedArtifacts.verdict === "failed") {
-    causes.push({
-      code: "evidence_gate_failed",
-      severity: "blocking",
-      message: `Evidence gate failed: expected ${gates.completeEvidenceEqualAcceptedArtifacts.expected}; actual ${JSON.stringify(gates.completeEvidenceEqualAcceptedArtifacts.actual)}`,
-    });
-  }
   if (gates.blockingToolProxyViolationsZero.verdict === "failed") {
     causes.push({
       code: "tool_proxy_violation",
@@ -309,13 +254,6 @@ function gateCauses(gates: ReturnType<typeof evaluateRuntimeInspectionGates>): I
       code: "payload_too_large",
       severity: "blocking",
       message: `Payload size gate failed: expected ${gates.payloadSizeWithinLimit.expected}; actual ${String(gates.payloadSizeWithinLimit.actual)}`,
-    });
-  }
-  if (gates.stopConditionPassed.verdict === "failed") {
-    causes.push({
-      code: gates.stopConditionPassed.actual === "missing" ? "stop_condition_missing" : "stop_condition_failed",
-      severity: "blocking",
-      message: `Stop condition gate failed: ${String(gates.stopConditionPassed.actual)}`,
     });
   }
   return causes;
@@ -336,7 +274,6 @@ function emptyCounts(): RunInspectionCounts {
     resources: {
       acceptedArtifacts: 0,
       acceptedArtifactRefs: 0,
-      evidenceRequiredArtifactRefs: 0,
       needsRepairArtifacts: 0,
       rejectedArtifacts: 0,
       handExecutions: 0,
@@ -344,7 +281,6 @@ function emptyCounts(): RunInspectionCounts {
       blockingToolProxyViolations: 0,
       completeEvidencePackets: 0,
       incompleteEvidencePackets: 0,
-      blockingValidatorFailures: 0,
       oversizedPayloadRows: 0,
     },
   };
@@ -371,8 +307,6 @@ type RunResources = {
   artifacts: RuntimeResource[];
   artifactRefs: RuntimeResource[];
   evidencePackets: RuntimeResource[];
-  validators: RuntimeResource[];
-  stopConditions: RuntimeResource[];
   toolProxyViolations: RuntimeResource[];
 };
 type ResourceRow = { id: string; resource_type: string; task_id: string | null; status: string; payload_json: unknown };

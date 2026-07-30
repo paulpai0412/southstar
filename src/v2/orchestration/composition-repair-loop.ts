@@ -8,7 +8,7 @@ import type {
 import type { WorkflowComposer } from "./composer.ts";
 import type { PlannerDraftProgressListener } from "../ui-api/postgres-run-api.ts";
 import { validateWorkflowCompositionPlan } from "./composition-validator.ts";
-import { LlmComposerOutputError } from "./llm-composer.ts";
+import { LlmComposerOutputError, WORKFLOW_COMPOSITION_REPAIR_REF_FIELDS } from "./llm-composer.ts";
 import type { GoalContractV1 } from "./goal-contract.ts";
 import type { GoalDesignPackage } from "./goal-design.ts";
 import type { RuntimeBindingCapabilities } from "./runtime-binding-capabilities.ts";
@@ -135,14 +135,15 @@ const NON_REPAIRABLE_ISSUE_CODES = new Set([
   "profile_does_not_allow_vault_lease",
   "profile_does_not_allow_instruction",
   "agent_does_not_produce_artifact",
-  "evaluator_does_not_validate_artifact",
   "requirement_missing_producer",
   "requirement_missing_artifact",
   "requirement_missing_evaluator",
   "requirement_evaluator_not_independent",
-  "requirement_missing_evidence",
   "input_artifact_not_satisfied",
   "policy_conflict",
+  "unknown_template",
+  "required_template_mismatch",
+  "template_slot_not_allowed",
 ]);
 
 async function validateComposition(
@@ -167,7 +168,7 @@ export function applyBoundedCompositionPatch(
   if (!Array.isArray(patch.operations) || patch.operations.length !== 1) throw new Error("workflow composition repair must contain exactly one operation");
   const operation = patch.operations[0]!;
   if (operation.op === "replace-ref") {
-    const allowedFields = new Set(["agentDefinitionRef", "agentProfileRef", "evaluatorProfileRef", "contextPolicyRef", "workspacePolicyRef"]);
+    const allowedFields = new Set<string>(WORKFLOW_COMPOSITION_REPAIR_REF_FIELDS);
     if (!allowedFields.has(operation.field)) throw new Error(`workflow composition repair cannot replace field ${String(operation.field)}`);
     const task = base.tasks.find((candidate) => candidate.id === operation.taskId);
     if (!task) throw new Error(`workflow composition repair task not found: ${operation.taskId}`);
@@ -184,13 +185,13 @@ export function applyBoundedCompositionPatch(
     const allowedFields = new Set([
       "name", "responsibility", "nodePromptSpec", "agentDefinitionRef", "agentProfileRef", "instructionRefs",
       "skillRefs", "toolGrantRefs", "mcpGrantRefs", "vaultLeasePolicyRefs", "inputArtifactRefs", "outputArtifactRefs",
-      "evaluatorProfileRef", "contextPolicyRef", "workspacePolicyRef", "workspaceMutation", "recoveryStrategyRefs", "rationale",
+      "evaluatorProfileRef", "contextPolicyRef", "workspacePolicyRef", "workspaceMutation", "rationale",
     ]);
     const changedFields = Object.keys(operation.task).filter((field) => contentHashForPayload(current[field as keyof typeof current]) !== contentHashForPayload(operation.task[field as keyof typeof operation.task]));
     if (changedFields.length === 0 || changedFields.some((field) => !allowedFields.has(field))) throw new Error("workflow composition repair changed a forbidden or empty task field set");
     return { ...base, tasks: base.tasks.map((candidate) => candidate.id === operation.taskId ? operation.task : candidate) };
   }
-  throw new Error(`workflow composition repair operation ${operation.op} is not supported`);
+  throw new Error("invalid workflow composition repair operation");
 }
 
 function sameIssueSet(left: Array<{ code: string; path: string; message: string }>, right: Array<{ code: string; path: string; message: string }>): boolean {

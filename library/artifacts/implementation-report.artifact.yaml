@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.implementation_report
 title: Implementation Report
 scope: software
@@ -7,17 +7,6 @@ artifactType: implementation_report
 mediaTypes:
   - application/json
 schemaRef: schema.implementation-report.v1
-requiredFields:
-  - status
-  - changes
-  - evidenceRefs
-evidenceFields:
-  - evidenceRefs
-validationRules:
-  - rule.implementation-changes-non-empty
-  - rule.implementation-evidence-resolvable
-evidenceKinds:
-  - artifact-ref
-  - file-diff
+payloadSchema: {"type":"object","properties":{"status":{"type":["string","number","boolean","object","array"]},"changes":{"type":["string","number","boolean","object","array"]},"evidenceRefs":{"type":["string","number","boolean","object","array"]}},"required":["status","changes","evidenceRefs"],"additionalProperties":false}
 provenanceRequirements:
   - workspace-change-set

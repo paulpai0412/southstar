@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.note-webapp-session-validation-evidence
 title: "Anonymous Session Note Web App Validation Evidence"
 scope: "software"
@@ -13,25 +13,8 @@ artifactType: "note-webapp-session-validation-evidence"
 mediaTypes:
   - "text/html"
   - "application/json"
-evidenceKinds:
-  - "screenshot"
-  - "url"
-  - "artifact-ref"
-validationRules:
-  - "Must include URL evidence showing direct entry to the target web app without an authentication gate."
-  - "Must include screenshot evidence for initial page state showing note input and note list regions in one interface."
-  - "Must include screenshot evidence showing a submitted note appearing in the list without a page reload."
-  - "Must include screenshot evidence after explicit reload showing session-only note data is not retained."
-  - "Must include an artifact-ref to replayable interaction/output evidence that links the observed states and assertions."
 schemaRef: "southstar.artifact.note_webapp_session_validation_evidence.v1"
-requiredFields:
-  - "entryUrl"
-  - "initialInterfaceScreenshot"
-  - "postSubmitWithoutReloadScreenshot"
-  - "postReloadScreenshot"
-  - "interactionEvidenceArtifactRef"
-  - "assertionSummary"
-evidenceFields: []
+payloadSchema: {"type":"object","properties":{"entryUrl":{"type":["string","number","boolean","object","array"]},"initialInterfaceScreenshot":{"type":["string","number","boolean","object","array"]},"postSubmitWithoutReloadScreenshot":{"type":["string","number","boolean","object","array"]},"postReloadScreenshot":{"type":["string","number","boolean","object","array"]},"interactionEvidenceArtifactRef":{"type":["string","number","boolean","object","array"]},"assertionSummary":{"type":["string","number","boolean","object","array"]}},"required":["entryUrl","initialInterfaceScreenshot","postSubmitWithoutReloadScreenshot","postReloadScreenshot","interactionEvidenceArtifactRef","assertionSummary"],"additionalProperties":false}
 provenanceRequirements:
   - "Evidence must be captured from a real browser interaction session against the evaluated web app URL."
   - "All screenshots and URL evidence must originate from the same evaluation run context."

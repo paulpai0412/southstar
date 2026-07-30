@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import type { AgentHarness, HarnessRunInput, HarnessRunResult } from "../harness/types.ts";
 import { createPiSdkAgentHarness } from "../harness/pi-sdk-harness.ts";
-import type { ArtifactEvidenceRequirement } from "./root-session.ts";
 import { runTaskEnvelope, type TaskRunResult } from "./task-runner.ts";
 import { refreshTaskEnvelopeV2Prompt, type TaskEnvelopeV2 } from "./task-envelope.ts";
 
@@ -26,8 +25,6 @@ export async function runAgentRunnerCli(
     const result = await (async () => {
       try {
         return await runTaskEnvelope(refreshedEnvelope, createAgentHarness(options, refreshedEnvelope), {
-          requiredFields: options.requiredFields ?? requiredFieldsFromEnvelope(refreshedEnvelope),
-          evidenceRequirements: evidenceRequirementsFromEnvelope(refreshedEnvelope),
           attemptId: options.attemptId,
         });
       } finally {
@@ -139,13 +136,11 @@ export function parseAgentRunnerArgs(argv: string[], env: Record<string, string 
   if (!envelopePath) throw new Error("--envelope or SOUTHSTAR_ENVELOPE_PATH is required");
   const attemptId = flagValue(argv, "--attempt-id") ?? env.SOUTHSTAR_ATTEMPT_ID;
   if (!attemptId) throw new Error("--attempt-id or SOUTHSTAR_ATTEMPT_ID is required");
-  const requiredFields = flagValue(argv, "--required-fields")?.split(",").map((field) => field.trim()).filter(Boolean);
   return {
     envelopePath,
     harnessEndpoint,
     harnessProvider: harnessEndpoint ? "http" as const : "pi-sdk" as const,
     harnessKind: flagValue(argv, "--harness-kind") ?? env.SOUTHSTAR_HARNESS_KIND,
-    requiredFields,
     resultPath: flagValue(argv, "--result") ?? env.SOUTHSTAR_RESULT_PATH,
     callbackUrl: flagValue(argv, "--callback-url") ?? env.SOUTHSTAR_CALLBACK_URL,
     heartbeatUrl: flagValue(argv, "--heartbeat-url") ?? env.SOUTHSTAR_HEARTBEAT_URL,
@@ -195,11 +190,8 @@ function createHttpHarness(endpoint: string): AgentHarness {
         throw new Error(`harness request failed: ${response.status} ${text}`);
       }
       const payload = JSON.parse(text) as HarnessRunResult;
-      if (!payload.artifact || !Array.isArray(payload.progress)) {
-        throw new Error("harness response must include artifact and progress");
-      }
-      if (payload.commandExecutions !== undefined || "runtimeCommandExecutions" in payload.artifact) {
-        throw new Error("HTTP harness cannot attest host command executions");
+      if (!payload.submission || !Array.isArray(payload.observations) || !Array.isArray(payload.progress)) {
+        throw new Error("harness response must include submission, observations, and progress");
       }
       return payload;
     },
@@ -306,7 +298,6 @@ export async function refreshEnvelopeContext(url: string, envelope: TaskEnvelope
       text?: string;
       artifactRefs?: string[];
       evidencePacketRefs?: string[];
-      validatorResultRefs?: string[];
     };
   };
   const text = payload.upstreamContext?.text?.trim();
@@ -319,7 +310,7 @@ export async function refreshEnvelopeContext(url: string, envelope: TaskEnvelope
         ...envelope.contextPacket.priorArtifacts,
         {
           id: `upstream-${envelope.runId}-${envelope.taskId}`,
-          sourceType: "artifact",
+          sourceType: "artifact" as const,
           title: "Accepted upstream artifacts",
           text,
           sourceRef: payload.upstreamContext?.artifactRefs?.join(","),
@@ -339,38 +330,11 @@ function flagValue(argv: string[], flag: string): string | undefined {
 }
 
 export function timeoutFromEnvelope(envelope: TaskEnvelopeV2): number {
-  const taskTimeoutMs = (envelope.agentProfile.budgetPolicy.maxWallTimeSeconds ?? 180) * 1000;
-  return Math.max(120_000, taskTimeoutMs - 30_000);
-}
-
-function requiredFieldsFromEnvelope(envelope: TaskEnvelopeV2): string[] {
-  const requiredFields = envelope.artifactContracts.flatMap((contract) => contract.requiredFields);
-  const hasCriterionChecks = (envelope.evaluatorPipeline?.evaluators ?? []).some((evaluator) => {
-    const config = evaluator.config;
-    return Boolean(config && typeof config === "object" && !Array.isArray(config)
-      && typeof (config as Record<string, unknown>).criterionId === "string"
-      && ((config as Record<string, unknown>).criterionId as string).trim().length > 0);
-  });
-  return [...new Set([
-    ...requiredFields,
-    ...(hasCriterionChecks ? ["verifiedArtifactRefs", "evidenceRecords", "criteriaResults"] : []),
-  ])];
-}
-
-function evidenceRequirementsFromEnvelope(envelope: TaskEnvelopeV2): ArtifactEvidenceRequirement[] {
-  return (envelope.evaluatorPipeline?.evaluators ?? []).flatMap((evaluator) => {
-    const config = evaluator.config;
-    if (!config || typeof config !== "object" || Array.isArray(config)) return [];
-    const criterionId = typeof config.criterionId === "string" && config.criterionId.trim().length > 0
-      ? config.criterionId.trim()
-      : undefined;
-    const expectedEvidenceKinds = Array.isArray(config.expectedEvidenceKinds)
-      ? config.expectedEvidenceKinds.filter((kind): kind is string => typeof kind === "string" && kind.trim().length > 0)
-      : [];
-    return criterionId && expectedEvidenceKinds.length > 0
-      ? [{ criterionId, expectedEvidenceKinds: [...new Set(expectedEvidenceKinds)] }]
-      : [];
-  });
+  const seconds = envelope.agentProfile.budgetPolicy.maxWallTimeSeconds;
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) {
+    throw new Error(`task ${envelope.taskId} requires a positive maxWallTimeSeconds policy`);
+  }
+  return seconds * 1000;
 }
 
 function numberFromEnv(value: string | undefined): number | undefined {

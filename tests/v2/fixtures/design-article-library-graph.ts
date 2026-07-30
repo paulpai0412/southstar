@@ -102,7 +102,7 @@ const OBJECTS: readonly SeedObject[] = [
       role: "checker",
       content: [
         "Verify article/article.html and the harness-created article/offline-proof.png.",
-        "Return pass=true, verifiedArtifactRefs containing the exact upstream ArtifactRef, and browserEvidence with url http://127.0.0.1/article/article.html and screenshots [{path: 'article/offline-proof.png'}].",
+        "Use only accepted ArtifactRef and ObservationRef values supplied in the task envelope. Submit the frozen TaskResult contract with the exact refs for the accepted article artifact and collected host observations; do not invent evidence or report raw browser fields.",
         "Reject external assets, missing semantic structure, unreadable content, or any network publication.",
       ].join(" "),
       variables: ["goalPrompt", "responsibility"],
@@ -353,7 +353,7 @@ function beautifulArticleSkill(): SeedObject {
       instructions: [
         "Read input.md and create article/article.html as a polished semantic article with inline CSS and no external assets.",
         "The builder writes only inside the workspace and never deploys, publishes, fetches network content, or accesses secrets.",
-        "The browser verifier checks the existing article/offline-proof.png and returns pass=true, the exact upstream verifiedArtifactRefs, browserEvidence.url http://127.0.0.1/article/article.html, and browserEvidence.screenshots path article/offline-proof.png.",
+        "The browser verifier checks the existing article/offline-proof.png and submits the frozen TaskResult contract with exact accepted ArtifactRef and ObservationRef values from its task envelope. Evidence must come from collected host observations, never invented fields or unexecuted commands.",
       ].join(" "),
       allowedTools: ["workspace-read", "workspace-write", "shell-command"],
       requiredMounts: ["workspace"],
@@ -398,8 +398,15 @@ function articleHtmlArtifactContract(): SeedObject {
     objectKind: "artifact_contract",
     state: {
       artifactType: "article_html",
-      requiredFields: ["summary"],
-      evidenceFields: ["summary", "verifiedArtifactRefs", "browserEvidence"],
+      schemaRef: "schema.article_html.v1",
+      payloadSchema: {
+        type: "object",
+        required: ["summary"],
+        properties: { summary: { type: "string", minLength: 1 } },
+        additionalProperties: false,
+      },
+      mediaTypes: ["text/html", "application/json"],
+      provenanceRequirements: ["workspace-artifact"],
     },
   };
 }
@@ -409,9 +416,21 @@ function articleBrowserEvaluator(): SeedObject {
     objectKey: "evaluator.article-browser",
     objectKind: "evaluator_profile",
     state: {
-      stage: "verify",
-      requiredArtifact: "artifact.article_html",
-      requiredEvidenceKinds: ["artifact-ref", "url", "screenshot"],
+      title: "Article browser evaluator",
+      validatesArtifactRefs: ["artifact.article_html"],
+      requiredInputs: ["accepted-artifact"],
+      verificationModes: ["browser_interaction"],
+      verificationProcedures: [{
+        id: "procedure.article-browser",
+        checkKind: "browser_interaction",
+        instruction: "Verify the accepted article artifact in its rendered host.",
+        acceptedArtifactContractRefs: ["artifact.article_html"],
+        acceptedObservationSchemaRefs: ["southstar.observation.tool_execution.v1"],
+      }],
+      independencePolicy: "independent",
+      resultSchemaRef: "southstar.requirement_evaluator_result.v2",
+      failureClassifications: ["verification-check-failed"],
+      evaluators: [{ id: "article-browser-schema", kind: "schema", config: {}, required: true }],
     },
   };
 }

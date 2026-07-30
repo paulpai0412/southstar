@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.vocabulary-entry-ui-evaluator
 title: "Vocabulary Entry UI Requirement Evaluator"
 scope: "software"
@@ -14,13 +14,6 @@ validatesArtifactRefs:
   - "artifact.vocabulary-entry-ui-evidence"
 requiredInputs:
   - "artifact.vocabulary-entry-ui-evidence"
-evidenceKinds:
-  - "screenshot"
-  - "url"
-  - "artifact-ref"
-  - "workspace-snapshot"
-  - "command-output"
-  - "test-result"
 verificationModes:
   - "deterministic"
   - "browser_interaction"
@@ -28,31 +21,27 @@ verificationProcedures:
   - id: "check-vocabulary-entry-requirement-closure"
     checkKind: "deterministic"
     instruction: "Perform requirement-level closure verification by jointly evaluating browser evidence, persistence artifacts, workspace snapshot, and local test outputs to confirm vocabulary entry creation, list rendering, persisted reload visibility, and required validation-test success."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "url"
-      - "artifact-ref"
-      - "workspace-snapshot"
-      - "command-output"
-      - "test-result"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-ui-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "check-vocabulary-entry-ui-render"
     checkKind: "browser_interaction"
     instruction: "Verify browser-visible interaction evidence shows submission of a valid word, translation, and example creates one rendered list item with matching values."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-ui-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "check-vocabulary-entry-persistence"
     checkKind: "deterministic"
     instruction: "Verify persisted dataset references and workspace snapshot prove entries created through the UI remain available after reload or restart."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-ui-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "check-vocabulary-entry-tests"
     checkKind: "deterministic"
     instruction: "Verify command output and test-result evidence confirm local automated tests for add/list behavior and required-field validation pass."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "test-result"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-ui-evidence"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

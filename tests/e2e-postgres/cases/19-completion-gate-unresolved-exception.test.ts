@@ -24,7 +24,7 @@ test("19 completion gate unresolved exception: gate fails until blocking excepti
       producer: { actorType: "hand", providerId: "tork" },
       artifactType: "implementation_report",
       status: "accepted",
-      content: { kind: "implementation_report", summary: "done" },
+      content: { status: "complete", changes: ["implemented"], evidenceRefs: ["source-event"] },
       contractRefs: [`task:${taskId}:completion`],
       summary: "accepted implementation report",
       evidenceRefs: [],

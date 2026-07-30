@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.webapp-calculator-validation-evidence
 title: "Webapp Calculator Validation Evidence"
 scope: "engineering"
@@ -14,28 +14,8 @@ semanticTags:
 artifactType: "calculator-webapp-validation-evidence"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "screenshot"
-  - "url"
-  - "command-output"
-  - "test-result"
-validationRules:
-  - "rule.url-and-ui-visibility-evidence-required"
-  - "rule.arithmetic-operation-results-required"
-  - "rule.invalid-input-and-division-by-zero-results-required"
-  - "rule.evidence-kind-traceability-required"
 schemaRef: "southstar.artifact.calculator_webapp_validation_evidence.v1"
-requiredFields:
-  - "pageUrl"
-  - "uiControlInventory"
-  - "operationResults"
-  - "errorScenarioResults"
-  - "evidenceIndex"
-evidenceFields:
-  - "urlEvidence"
-  - "screenshotEvidence"
-  - "commandOutputEvidence"
-  - "testResultEvidence"
+payloadSchema: {"type":"object","properties":{"pageUrl":{"type":["string","number","boolean","object","array"]},"uiControlInventory":{"type":["string","number","boolean","object","array"]},"operationResults":{"type":["string","number","boolean","object","array"]},"errorScenarioResults":{"type":["string","number","boolean","object","array"]},"evidenceIndex":{"type":["string","number","boolean","object","array"]}},"required":["pageUrl","uiControlInventory","operationResults","errorScenarioResults","evidenceIndex"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
 importDraftId: "library-import-goal-4cb0278d17c95d8633c7178266c1f6ad"

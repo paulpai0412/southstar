@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { TorkExecutorProvider } from "../../src/v2/executor/tork-provider.ts";
 import type { TorkJobProjection } from "../../src/v2/executor/tork-projection.ts";
 import type { SouthstarWorkflowManifest } from "../../src/v2/manifests/types.ts";
+import { implementationReportContract, implementationResultContract } from "./fixtures/runtime-manifest-primitives.ts";
 
 test("TorkExecutorProvider submits through Tork without leaking provider details into workflow manifest", async () => {
   const workflow = workflowManifest();
@@ -45,16 +46,22 @@ test("TorkExecutorProvider submits through Tork without leaking provider details
 });
 
 function workflowManifest(): SouthstarWorkflowManifest {
+  const artifactContract = implementationReportContract();
   return {
     schemaVersion: "southstar.v2",
     workflowId: "wf-provider",
     title: "Provider workflow",
     goalPrompt: "implement provider boundary",
+    domain: "software",
+    intent: "implement_feature",
+    artifactContracts: [artifactContract],
     tasks: [{
       id: "task-implement",
       name: "Implement provider boundary",
       domain: "software",
       dependsOn: [],
+      requiredArtifactRefs: ["implementation_report"],
+      resultContract: implementationResultContract("task-implement"),
       execution: {
         engine: "tork",
         image: "southstar/pi-agent:local",
@@ -64,8 +71,8 @@ function workflowManifest(): SouthstarWorkflowManifest {
         timeoutSeconds: 900,
         infraRetry: { maxAttempts: 1 },
       },
-      rootSession: { validator: "schema-evaluator-v1", maxRepairAttempts: 2 },
-      subagents: [{ id: "impl", harnessId: "codex", prompt: "implement", requiredArtifacts: ["implementation-report"] }],
+      rootSession: { maxRepairAttempts: 2 },
+      subagents: [{ id: "impl", harnessId: "codex", prompt: "implement", requiredArtifacts: ["implementation_report"] }],
     }],
     harnessDefinitions: [{
       id: "codex",
@@ -79,12 +86,9 @@ function workflowManifest(): SouthstarWorkflowManifest {
       supportsSteering: true,
       supportsProgress: true,
     }],
-    evaluators: [{ id: "schema-evaluator-v1", kind: "schema", artifactTypes: ["implementation-report"], requiredFields: ["summary"] }],
-    vaultPolicy: { leaseTtlSeconds: 900, mountMode: "ephemeral-file" },
-    mcpServers: [],
-    mcpGrants: [],
-    progressPolicy: { firstEventWithinSeconds: 10, minEventsPerLongTask: 3 },
-    steeringPolicy: { enabled: true, acceptedSignals: ["pause", "resume", "revise-prompt", "repair"] },
-    learningPolicy: { recordMemoryDeltas: true, recordWorkflowLearnings: true },
+    contextPolicies: [],
+    sessionPolicies: [],
+    memoryPolicies: [],
+    workspacePolicies: [],
   };
 }

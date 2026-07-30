@@ -758,6 +758,12 @@ function validateValidationBindings(pkg: GoalDesignPackageV3, issues: GoalDesign
     for (const child of criterionBindings) {
       if (!child || typeof child !== "object" || Array.isArray(child)
         || !child.criterionContract || typeof child.criterionContract !== "object" || Array.isArray(child.criterionContract)
+        || !Object.keys(child).every((key) => [
+          "criterionContract", "artifactContractRef", "artifactContractVersionRef", "evaluatorProfileRef",
+          "evaluatorProfileVersionRef", "verificationMode", "procedureRef", "procedureVersionRef",
+          "oracleRef", "oracleVersionRef", "typedParameters", "parameterSchema", "independence",
+          "failureClassifications",
+        ].includes(key))
       ) {
         childrenValid = false;
         criteriaMatch = false;
@@ -790,9 +796,6 @@ function validateValidationBindings(pkg: GoalDesignPackageV3, issues: GoalDesign
         || !nonEmpty(child.evaluatorProfileVersionRef)
         || !verificationModes.has(child.verificationMode)
         || !nonEmpty(child.procedureRef)
-        || !Array.isArray(child.expectedEvidenceKinds)
-        || child.expectedEvidenceKinds.length === 0
-        || child.expectedEvidenceKinds.some((kind) => !nonEmpty(kind))
         || child.independence !== "independent"
         || !Array.isArray(child.failureClassifications)
         || child.failureClassifications.some((kind) => !nonEmpty(kind))

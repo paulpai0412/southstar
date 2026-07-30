@@ -1,0 +1,136 @@
+Southstar
+New
+/tmp/southstar-chat-todo-recovery-workspace-HuzxYH
+WORKFLOW SESSIONS
+No workflow sessions
+WORKFLOW LIBRARY
+all
+workflows
+Models
+Skills
+MCP
+Chat
+Library
+Workflow
+Operator
+16k
+564
+14k
+$0.02
+
+/southstar Build a small local Todo web app in this workspace. Use one local user, no authentication, no external services, and no network integrations. Keep the confirmed Goal Contract to exactly one blocking requirement and exactly one Goal Design slice: users can create, list, edit, complete, and delete todos with a title, due date, and priority, and the todo records, completion state, and open/completed counts persist after browser refresh and application restart. Do not split this requirement or slice into separate CRUD, summary, or infrastructure slices. The UI must be usable from the generated local startup URL and the implementation must include bounded deterministic tests. Use one implementation path and one evidence path for this requirement; do not create parallel browser collectors that compete for a shared local startup resource. Implementation nodes own source changes and deterministic tests. The evidence node owns the real UI startup, todo interactions, refresh/restart checks, and screenshots. The verify node consumes only the accepted evidence artifact and must not run observation or browser commands itself. Every command must have a bounded timeout and must clean up child processes. This run is a recovery-repair exercise: do not add a repair node to the initial DAG, and the first implementation pass must leave completion-state persistence incomplete while honestly reporting that gap. The collector must execute the real UI and capture the failed behavior, the verifier must return a failed decision from that accepted evidence, and Southstar dynamic recovery must append a bounded repair task followed by reverify. The repair must change the real workspace implementation and rerun the relevant deterministic tests; it must not fabricate, copy, or manually assert evidence. The final outcome is accepted only after the appended repair and reverify pass and the completion gate records a satisfied outcome.
+
+Copy
+下午08:41
+GPT-5.4 mini
+Thinking
+read
+/home/timmypai/apps/southstar/.pi/skills/southstar/SKILL.md
+4s
+14,379 in · 117 out · $0.0113
+GPT-5.4 mini
+Thinking
+southstar_workflow_run_goal
+Build a small local Todo web app in this workspace. Use one local user, no authentication, no external services, and no
+99s
+Southstar · Requirements
+Local single-user Todo web app with one blocking requirement: users can create, list, edit, complete, and delete todos with title, due date, and priority, and todo records plus completion state and open/completed counts persist across browser refresh and application restart. No authentication, no external services, no network integrations.
+draft draft-goal-requirements-7acf3ef7d8ce · requirements_review · rev 1
+1 requirements
+0/1 complete · 1 need attention
+How to answer blockers and complete this step
+1 explicit
+0 inferred
+1 required
+clarification clear
+R1 Persistent local todo management
+req-eb9f28bfaef2
+explicit
+required
+⚠ Needs attention
+Build a small local Todo web app for one local user that supports creating, listing, editing, completing, and deleting todos with a title, due date, and priority, while persisting todo records, completion state, and open/completed counts after browser refresh and application restart.
+Semantic coverage: todo-app · local-first · persistence · crud · counts
+C1 · A user can create a todo with title, due date, and priority and see it appear in the list.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Create a new todo in the UI and confirm it is rendered in the list.
+C2 · A user can edit an existing todo and see the updated title, due date, or priority reflected in the list.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Modify an existing todo in the UI and confirm the updated fields are shown.
+C3 · A user can mark a todo complete and delete a todo from the list.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Toggle completion and delete a todo through the UI and confirm each state change is visible.
+C4 · Open and completed counts match the persisted todo state.
+Required
+v1
+Assurance: Deterministic
+Verification: Create, complete, and delete todos, then verify the counts reflect the stored records.
+C5 · Todo records and completion state survive browser refresh.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Refresh the browser after changing todos and confirm the data remains visible.
+C6 · Todo records and completion state survive application restart.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Restart the app after changing todos and confirm the data remains visible.
+6 AC
+ready
+coverage unknown
+visual review
+Visual contracts
+⚠ Needs confirmation · local startup url
+⚠ Needs confirmation · interactive todo list
+Coverage preview
+7 nodes · 6 edges
+Requirement coverage currently available from the Goal Requirements read model.
+Drag on
+Reset
+−
+100%
++
+has criterion
+has criterion
+has criterion
+has criterion
+has criterion
+has criterion
+Requirement req-eb9f28bfaef2
+requirement
+AC criterion-cdb5c31a6a6b
+acceptance_criteria
+AC criterion-dbac2932e2d0
+acceptance_criteria
+AC criterion-e42091f048ee
+acceptance_criteria
+AC criterion-8512bbc3f985
+acceptance_criteria
+AC criterion-50119b43a31e
+acceptance_criteria
+AC criterion-0120ec9730bf
+acceptance_criteria
+Requirement req-eb9f28bfaef2
+AC criterion-cdb5c31a6a6b
+AC criterion-dbac2932e2d0
+AC criterion-e42091f048ee
+AC criterion-8512bbc3f985
+AC criterion-50119b43a31e
+AC criterion-0120ec9730bf
+
+Non-goals: Authentication or multi-user support. · External services, APIs, or network integrations. · Splitting the work into separate CRUD, summary, or infrastructure requirements. · Parallel browser evidence collectors or competing startup resources.
+
+Review each visual contract and confirm it before confirming requirements.
+Review visual contracts first
+1,898 in · 447 out · 14,336 cache · $0.0045
+下午08:41
+Waiting for model...
+Steer
+Follow-up
+GPT-5.4 mini
+Stop

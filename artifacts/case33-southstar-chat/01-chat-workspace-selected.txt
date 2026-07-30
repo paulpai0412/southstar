@@ -1,6 +1,6 @@
 Southstar
 New
-/tmp/southstar-chat-e2e-workspace-TqQKXO
+/tmp/southstar-chat-e2e-workspace-RgBVW9
 No sessions found
 EXPLORER
 README.md
@@ -13,10 +13,11 @@ Workflow
 Operator
 π
 Southstar Mission Engine
-▍
+make it pretty.▍
 web v0.7.0
 pi v0.80.2
 Send
+GPT-5.4
 auto
 default
 Compact

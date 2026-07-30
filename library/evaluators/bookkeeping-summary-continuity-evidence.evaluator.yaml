@@ -1,0 +1,46 @@
+schemaVersion: southstar.library.evaluator_profile_file.v2
+id: evaluator.bookkeeping-summary-continuity-evidence
+title: "Bookkeeping Summary Continuity Evaluator"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "summary-reconciliation"
+  - "persistence-continuity"
+validatesArtifactRefs:
+  - "artifact.bookkeeping-summary-continuity-evidence"
+requiredInputs:
+  - "artifact.bookkeeping-summary-continuity-evidence"
+verificationModes:
+  - "browser_interaction"
+  - "deterministic"
+  - "semantic_review"
+verificationProcedures:
+  - id: "summary-browser-reconciliation"
+    checkKind: "browser_interaction"
+    instruction: "Verify startup URL and screenshots demonstrate displayed income, expense, and balance values for a known transaction set and that UI values match reported reconciliation totals."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-summary-continuity-evidence"
+    acceptedObservationSchemaRefs: []
+  - id: "summary-deterministic-tests"
+    checkKind: "deterministic"
+    instruction: "Verify command outputs and deterministic test results confirm summary calculation and balance-derivation suites pass locally."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-summary-continuity-evidence"
+    acceptedObservationSchemaRefs: []
+  - id: "summary-continuity-semantic-review"
+    checkKind: "semantic_review"
+    instruction: "Review continuity evidence to confirm transaction records and totals remain unchanged after browser refresh and after stopping/restarting the application."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-summary-continuity-evidence"
+    acceptedObservationSchemaRefs: []
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "artifact-schema-invalid"
+  - "missing-required-evidence"
+  - "summary-reconciliation-failed"
+  - "continuity-not-demonstrated"
+  - "deterministic-tests-failed"
+importDraftId: "library-import-goal-46358af4b4e8fcb5d55acae67ec97c96"
+importCandidateKey: "evaluator.bookkeeping-summary-continuity-evidence"

@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { AgentMessage, ExtensionUiRequest, GoalDesignContent, GoalRequirementSelection, GoalRequirementsContent, GoalSliceSelection, LibraryImportCandidatesContent, SessionInfo, SessionTreeNode, WorkspaceSurface } from "@/lib/types";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { AgentMessage, ExtensionUiRequest, GoalDesignContent, GoalRequirementSelection, GoalRequirementsContent, GoalSliceSelection, LibraryImportCandidatesContent, SessionInfo, SessionTreeNode, ToolCallContent, ToolResultMessage, WorkspaceSurface } from "@/lib/types";
 import type { GoalRequirementsConfirmation, GoalRequirementsConfirmationResult } from "./GoalRequirementListBlock";
-import { MessageView } from "./MessageView";
+import { goalRequirementDraftIdFromToolCall, MessageView } from "./MessageView";
 import { WorkflowDagBlock } from "./WorkflowDagBlock";
 import { GoalSlicePlanBlock } from "./GoalSlicePlanBlock";
 import { ChatInput, type ChatInputHandle } from "./ChatInput";
@@ -138,6 +138,12 @@ function latestGoalRequirementsContent(messages: unknown[], streamingContent?: u
     }
   }
   return null;
+}
+
+function hasGoalRequirementsBlock(message: AgentMessage, draftId: string): boolean {
+  return message.role === "assistant" && message.content.some((block) => (
+    block.type === "goalRequirements" && block.draftId === draftId
+  ));
 }
 
 function Typewriter({ phrases }: { phrases: string[] }) {
@@ -294,6 +300,13 @@ export function ChatWindow({ session, newSessionCwd, onAgentEnd, onSessionCreate
 
   const visibleMessages = messages.filter((m) => m.role === "user" || m.role === "assistant");
   const messageRefs = useMessageRefs(visibleMessages.length);
+  const toolResultsMap = useMemo(() => {
+    const results = new Map<string, ToolResultMessage>();
+    for (const message of messages) {
+      if (message.role === "toolResult") results.set((message as ToolResultMessage).toolCallId, message as ToolResultMessage);
+    }
+    return results;
+  }, [messages]);
 
   const goalDesignContentForViewer = goalDesignContentOverride ?? latestGoalDesignContent(messages);
   const goalDesignAlreadyRendered = Boolean(goalDesignContentForViewer && (
@@ -302,6 +315,15 @@ export function ChatWindow({ session, newSessionCwd, onAgentEnd, onSessionCreate
   ));
   const goalRequirementContentForViewer = goalRequirementContentOverride
     ?? latestGoalRequirementsContent(messages, streamState.streamingMessage);
+  const goalLibraryCandidateOwnerIndex = goalLibraryImportCandidatesOverride && goalRequirementContentForViewer
+    ? messages.findLastIndex((message) => (
+      hasGoalRequirementsBlock(message, goalRequirementContentForViewer.draftId)
+      || (message.role === "assistant" && message.content.some((block) => (
+        block.type === "toolCall"
+        && goalRequirementDraftIdFromToolCall(block as ToolCallContent, toolResultsMap) === goalRequirementContentForViewer.draftId
+      )))
+    ))
+    : -1;
 
   const latestWorkflowDagKey = workflowMode
     ? (() => {
@@ -539,12 +561,6 @@ export function ChatWindow({ session, newSessionCwd, onAgentEnd, onSessionCreate
               <ExtensionWidgets widgets={aboveEditorWidgets} />
 
             {(() => {
-              const toolResultsMap = new Map<string, import("@/lib/types").ToolResultMessage>();
-              for (const msg of messages) {
-                if (msg.role === "toolResult") {
-                  toolResultsMap.set((msg as import("@/lib/types").ToolResultMessage).toolCallId, msg as import("@/lib/types").ToolResultMessage);
-                }
-              }
               let lastUserIdx = -1;
               for (let i = messages.length - 1; i >= 0; i--) {
                 if (messages[i].role === "user") { lastUserIdx = i; break; }
@@ -593,7 +609,7 @@ export function ChatWindow({ session, newSessionCwd, onAgentEnd, onSessionCreate
                     onGoalRequirementSelect={onGoalRequirementSelect}
                     onConfirmRequirements={handleHostConfirmRequirements}
                     goalRequirementContentOverride={goalRequirementContentForViewer}
-                    goalLibraryImportCandidatesOverride={goalLibraryImportCandidatesOverride}
+                    goalLibraryImportCandidatesOverride={idx === goalLibraryCandidateOwnerIndex ? goalLibraryImportCandidatesOverride : null}
                     onGoalValidationResume={goalDesignAlreadyRendered ? undefined : onGoalValidationResume}
                     onGoalContractSelect={onGoalContractSelect}
                     onWorkflowGoalRevise={onWorkflowGoalRevise}

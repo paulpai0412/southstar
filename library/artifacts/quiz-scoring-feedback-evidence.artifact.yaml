@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.quiz-scoring-feedback-evidence
 title: "Quiz Scoring Feedback Evidence"
 scope: "software"
@@ -12,21 +12,8 @@ mediaTypes:
   - "application/json"
   - "image/png"
   - "text/plain"
-evidenceKinds:
-  - "screenshot"
-  - "command-output"
-  - "test-result"
-validationRules:
-  - "must include per-question correctness judgments linked to a submitted quiz result"
-  - "must include displayed score totals and aggregate correctness summary"
-  - "must include deterministic scoring check outputs that reconcile totals with per-question judgments"
 schemaRef: "southstar.artifact.quiz_scoring_feedback_record.v1"
-requiredFields:
-  - "perQuestionEvaluations"
-  - "scoreTotals"
-  - "uiFeedbackEvidence"
-  - "scoringCheckEvidence"
-evidenceFields: []
+payloadSchema: {"type":"object","properties":{"perQuestionEvaluations":{"type":["string","number","boolean","object","array"]},"scoreTotals":{"type":["string","number","boolean","object","array"]},"uiFeedbackEvidence":{"type":["string","number","boolean","object","array"]},"scoringCheckEvidence":{"type":["string","number","boolean","object","array"]}},"required":["perQuestionEvaluations","scoreTotals","uiFeedbackEvidence","scoringCheckEvidence"],"additionalProperties":false}
 provenanceRequirements:
   - "derived-from-quiz-submission"
   - "includes-ui-and-deterministic-test-evidence"

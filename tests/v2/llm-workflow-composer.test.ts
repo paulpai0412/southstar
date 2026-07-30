@@ -53,9 +53,10 @@ test("LLM composer sends the complete candidate packet and explicit output schem
   assert.match(prompts[0] ?? "", /DagAndAgentProfileSop:/);
   assert.match(prompts[0] ?? "", /Choose task count and workerKind dynamically/i);
   assert.match(prompts[0] ?? "", /do not pre-add repair\/reverify nodes/i);
-  assert.match(prompts[0] ?? "", /Runtime dynamic repair request goals, generate only the additional bounded repair and reverify tasks/i);
-  assert.match(prompts[0] ?? "", /repair task must use workerKind=repair_worker/i);
-  assert.match(prompts[0] ?? "", /reverify task must use workerKind=validation_worker/i);
+  assert.match(prompts[0] ?? "", /runtime repair requests, generate only the smallest bounded continuation/i);
+  assert.match(prompts[0] ?? "", /Do not assume a repair\/reverify pair/i);
+  assert.match(prompts[0] ?? "", /declared result, observation, and decision ownership/i);
+  assert.match(prompts[0] ?? "", /appended tasks whose dependencies and reconnect target are justified by the frozen contracts/i);
   assert.match(prompts[0] ?? "", /agentProfile\.execution must include all Docker\/Tork worker input/);
   assert.match(prompts[0] ?? "", /Treat workerKind, provider, model, thinkingLevel, harnessRef, and execution\.image as runtime binding data/i);
   assert.doesNotMatch(prompts[0] ?? "", /Never pair provider=codex or harnessRef=codex with southstar\/pi-agent:local/i);
@@ -73,7 +74,8 @@ test("LLM composer sends the complete candidate packet and explicit output schem
   assert.match(prompts[0] ?? "", /evaluatorProfileRef, toolGrantRefs, and artifact refs are different kinds and can never be used as agentDefinitionRef/i);
   assert.match(prompts[0] ?? "", /Never invent generated\.\* refs for primitive fields/i);
   assert.match(prompts[0] ?? "", /EvaluatorArtifactCompatibility:/);
-  assert.match(prompts[0] ?? "", /A task evaluatorProfileRef must be paired with outputArtifactRefs that appear in that evaluator's compatibility list/i);
+  assert.match(prompts[0] ?? "", /EvaluatorArtifactCompatibility is authoritative when a verify\/review task declares a distinct evaluator output binding/i);
+  assert.match(prompts[0] ?? "", /Each task owns at most one output artifact contract/i);
   assert.match(prompts[0] ?? "", /CandidatePacketSummary:/);
   assert.match(prompts[0] ?? "", /template.keep-19/);
   assert.match(prompts[0] ?? "", /template.drop-20/);
@@ -96,6 +98,7 @@ test("LLM composer sends the complete candidate packet and explicit output schem
   assert.match(prompts[0] ?? "", /read_only.*shared_write.*append_only/i);
   assert.equal(typeof WORKFLOW_COMPOSITION_PLAN_JSON_SCHEMA.$defs.task.properties.id.type, "string");
   assert.equal(WORKFLOW_COMPOSITION_PLAN_JSON_SCHEMA.$defs.task.properties.requirementIds.type, "array");
+  assert.equal(WORKFLOW_COMPOSITION_PLAN_JSON_SCHEMA.$defs.task.properties.outputArtifactRefs.maxItems, 1);
   assert.equal("minItems" in WORKFLOW_COMPOSITION_PLAN_JSON_SCHEMA.$defs.task.properties.requirementIds, false);
   assert.equal(
     WORKFLOW_COMPOSITION_PLAN_JSON_SCHEMA.$defs.task.required.includes("requirementIds"),
@@ -262,7 +265,7 @@ test("LLM composer freezes V3 Criterion validation binding evaluator and artifac
   assert.match(prompts[0] ?? "", /matching frozen artifactContractRef/i);
   assert.match(prompts[0] ?? "", /outcome producer or evidence task must emit.*frozen artifactContractRef/i);
   assert.match(prompts[0] ?? "", /preserve Criterion granularity in nodePromptSpec/i);
-  assert.match(prompts[0] ?? "", /required assurance.*procedure.*expected evidence kinds/i);
+  assert.match(prompts[0] ?? "", /required assurance.*procedure.*accepted artifact contract refs.*accepted observation schema refs/i);
   assert.match(prompts[0] ?? "", new RegExp(goalDesignPackage.validationBindings[0]!.criterionBindings[0]!.evaluatorProfileRef));
   assert.match(prompts[0] ?? "", new RegExp(goalDesignPackage.validationBindings[0]!.criterionBindings[0]!.evaluatorProfileVersionRef));
   assert.match(prompts[0] ?? "", /Do not use a validation binding id as evaluatorProfileRef/i);
@@ -364,6 +367,21 @@ test("LLM composer parser accepts strict contract payload", () => {
     "implement-feature",
     "verify-feature",
   ]);
+});
+
+test("LLM composer parser rejects tasks with multiple output artifact contracts", () => {
+  const plan = validPlan();
+  plan.tasks[1]!.outputArtifactRefs = ["artifact.implementation", "artifact.test-report"];
+
+  assert.throws(
+    () => parseWorkflowCompositionPlanFromText(JSON.stringify(plan), 20_000),
+    (error: unknown) =>
+      error instanceof LlmComposerOutputError
+      && error.issues.some((issue) =>
+        issue.path === "tasks.1.outputArtifactRefs"
+        && /at most one artifact contract/.test(issue.message)
+      ),
+  );
 });
 
 test("LLM composer parser rejects oversized output", () => {
@@ -649,7 +667,6 @@ function task(
     inputArtifactRefs: [],
     outputArtifactRefs,
     evaluatorProfileRef,
-    recoveryStrategyRefs: ["retry-same-agent"],
     nodePromptSpec: {
       nodeType: id.includes("verify") ? "verify" : id.includes("understand") ? "plan" : "implement",
       goal: `Complete ${id} for the requested feature.`,
@@ -763,7 +780,6 @@ function goalDesignPackageV3() {
         evaluatorProfileVersionRef: "evaluator.frozen-main@v3",
         verificationMode: criterion.requiredAssurance[0]!,
         procedureRef: "procedure.run-tests",
-        expectedEvidenceKinds: ["test-result"],
         independence: "independent" as const,
         failureClassifications: ["implementation_gap"],
       })),

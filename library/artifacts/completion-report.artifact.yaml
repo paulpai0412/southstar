@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.completion_report
 title: Completion Report
 scope: software
@@ -7,16 +7,6 @@ artifactType: completion_report
 mediaTypes:
   - application/json
 schemaRef: schema.completion-report.v1
-requiredFields:
-  - status
-  - summary
-  - evidenceRefs
-evidenceFields:
-  - evidenceRefs
-validationRules:
-  - rule.completion-status-valid
-  - rule.completion-evidence-resolvable
-evidenceKinds:
-  - artifact-ref
+payloadSchema: {"type":"object","properties":{"status":{"type":["string","number","boolean","object","array"]},"summary":{"type":["string","number","boolean","object","array"]},"evidenceRefs":{"type":["string","number","boolean","object","array"]}},"required":["status","summary","evidenceRefs"],"additionalProperties":false}
 provenanceRequirements:
   - accepted-workflow-artifacts

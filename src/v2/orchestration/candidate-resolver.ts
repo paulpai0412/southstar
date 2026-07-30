@@ -28,6 +28,8 @@ export type ApprovedValidationCandidatesV1 = {
   artifactContracts: LibraryObjectSummary[];
   evaluatorProfiles: LibraryObjectSummary[];
   evaluatorProfilesByArtifact: Record<string, LibraryObjectSummary[]>;
+  /** Observation schemas emitted by at least one approved Tool Definition. */
+  approvedObservationSchemaRefs: Set<string>;
   /** Approved validator/oracle primitives referenced by executable procedures. */
   approvedOracleRefs?: Set<string>;
   approvedOracleVersionRefs?: Map<string, string>;
@@ -68,10 +70,15 @@ export async function resolveApprovedValidationCandidates(
     .filter((object) => object.headVersionId !== null);
   const oracleRefs = new Set(oracleObjects.map((object) => object.objectKey));
   const oracleVersionRefs = new Map(oracleObjects.map((object) => [object.objectKey, object.headVersionId!]));
+  const approvedObservationSchemaRefs = new Set(
+    (await findApprovedLibraryObjectsByKind(db, "tool_definition"))
+      .flatMap((object) => stringArray(object.state.observationSchemaRefs)),
+  );
   return {
     artifactContracts: artifacts,
     evaluatorProfiles: evaluators,
     evaluatorProfilesByArtifact,
+    approvedObservationSchemaRefs,
     approvedOracleRefs: oracleRefs,
     approvedOracleVersionRefs: oracleVersionRefs,
   };
@@ -239,4 +246,10 @@ function summary(
       ? state.title
       : ref;
   return { ref, versionRef, kind, displayName, state, reason };
+}
+
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    : [];
 }

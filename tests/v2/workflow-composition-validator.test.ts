@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { seedSoftwareLibraryGraph } from "./fixtures/software-library-graph.ts";
 import { upsertLibraryEdge, upsertLibraryObject } from "../../src/v2/design-library/library-graph-store.ts";
-import type { WorkflowCompositionPlan, WorkflowCompositionTask } from "../../src/v2/design-library/types.ts";
+import type { WorkflowCompositionPlan, WorkflowCompositionTask, WorkflowNodePromptSpec } from "../../src/v2/design-library/types.ts";
 import { resolveWorkflowCandidates } from "../../src/v2/orchestration/candidate-resolver.ts";
 import { validateWorkflowCompositionPlan } from "../../src/v2/orchestration/composition-validator.ts";
 import {
@@ -32,7 +32,7 @@ test("stored Goal Requirement Coverage parser rejects malformed persisted projec
   }), undefined);
 });
 
-test("validator rejects legacy stored-profile compositions when graph metadata is active", async () => {
+test("validator rejects stored-profile compositions when graph metadata is authoritative", async () => {
   const db = await createTestPostgresDb();
   try {
     await seedSoftwareLibraryGraph(db);
@@ -81,13 +81,13 @@ test("validator rejects an unbound validation-only evaluator before compilation"
         title: "Validation-only evaluator",
         validatesArtifactRefs: ["artifact.implementation_report"],
         requiredInputs: ["artifact-ref", "requirement-context"],
-        evidenceKinds: ["test-result"],
         verificationModes: ["deterministic"],
         verificationProcedures: [{
           id: "procedure.validation-only",
           checkKind: "deterministic",
           instruction: "Check the implementation evidence.",
-          allowedEvidenceKinds: ["test-result"],
+          acceptedArtifactContractRefs: ["artifact.implementation_report"],
+          acceptedObservationSchemaRefs: [],
         }],
         independencePolicy: "independent",
         resultSchemaRef: "southstar.requirement_evaluator_result.v2",
@@ -287,7 +287,7 @@ test("validator rejects selected artifacts not produced by selected agent", asyn
   }
 });
 
-test("validator rejects legacy stored-profile bugfix compositions when graph metadata is active", async () => {
+test("validator rejects stored-profile bugfix compositions when graph metadata is authoritative", async () => {
   const db = await createTestPostgresDb();
   try {
     await seedSoftwareLibraryGraph(db);
@@ -305,7 +305,7 @@ test("validator rejects legacy stored-profile bugfix compositions when graph met
   }
 });
 
-test("validator does not re-enable legacy stored profiles for code quality review ordering", async () => {
+test("validator does not re-enable stored profiles for code quality review ordering", async () => {
   const db = await createTestPostgresDb();
   try {
     await seedSoftwareLibraryGraph(db);
@@ -434,11 +434,9 @@ test("coverage maps every blocking requirement to producer and independent evalu
       evaluatorProfileVersionRef: "evaluator.software-verification-quality@test",
       verificationMode: goalContract.requirements[0]!.acceptanceCriteria[0]!.requiredAssurance[0],
       procedureRef: "procedure.run-tests",
-      expectedEvidenceKinds: ["test-result"],
     }],
     criterionIds: [goalContract.requirements[0]!.acceptanceCriteria[0]!.id],
     acceptanceCriteria: [goalContract.requirements[0]!.acceptanceCriteria[0]!.observableClaim],
-    requiredEvidenceKinds: ["test-result"],
   });
 });
 
@@ -452,7 +450,7 @@ test("node classification gives explicit prompt type precedence over ambiguous s
   const inferredVerifier = { ...explicitVerifier, nodePromptSpec: undefined };
 
   assert.equal(classifyWorkflowCompositionTask(explicitVerifier), "verify");
-  assert.equal(classifyWorkflowCompositionTask(inferredVerifier), "verify");
+  assert.equal(classifyWorkflowCompositionTask(inferredVerifier), undefined);
 });
 
 test("evidence nodes are classified separately and excluded from outcome producers", () => {
@@ -922,6 +920,7 @@ function validComposition(goalContract = softwareGoalContract()): WorkflowCompos
         ["instruction.software-explorer"],
         ["artifact.implementation_plan"],
         "evaluator.software-plan-quality",
+        "plan",
       ),
       task(
         "review-spec",
@@ -934,6 +933,7 @@ function validComposition(goalContract = softwareGoalContract()): WorkflowCompos
         ["instruction.software-spec-reviewer"],
         ["artifact.implementation_plan"],
         "evaluator.software-plan-quality",
+        "review",
       ),
       task(
         "implement-feature",
@@ -946,6 +946,7 @@ function validComposition(goalContract = softwareGoalContract()): WorkflowCompos
         ["instruction.software-maker"],
         ["artifact.implementation_report"],
         "evaluator.software-feature-quality",
+        "implement",
       ),
       task(
         "verify-feature",
@@ -958,6 +959,7 @@ function validComposition(goalContract = softwareGoalContract()): WorkflowCompos
         ["instruction.software-checker"],
         ["artifact.verification_report"],
         "evaluator.software-verification-quality",
+        "verify",
       ),
       task(
         "review-code-quality",
@@ -970,6 +972,7 @@ function validComposition(goalContract = softwareGoalContract()): WorkflowCompos
         ["instruction.software-code-quality-reviewer"],
         ["artifact.verification_report"],
         "evaluator.software-verification-quality",
+        "review",
       ),
       task(
         "summarize-completion",
@@ -1009,7 +1012,6 @@ function validGoalDesignPackageV3(goalContract: GoalContractV1) {
         evaluatorProfileVersionRef: "evaluator.software-verification-quality@test",
         verificationMode: criterion.requiredAssurance[0]!,
         procedureRef: "procedure.run-tests",
-        expectedEvidenceKinds: ["test-result"],
         independence: "independent" as const,
         failureClassifications: ["implementation_gap"],
       };
@@ -1073,6 +1075,7 @@ function simpleBugfixComposition(): WorkflowCompositionPlan {
         ["instruction.software-maker"],
         ["artifact.implementation_report"],
         "evaluator.software-feature-quality",
+        "implement",
       ),
       task(
         "verify-fix",
@@ -1085,6 +1088,7 @@ function simpleBugfixComposition(): WorkflowCompositionPlan {
         ["instruction.software-checker"],
         ["artifact.verification_report"],
         "evaluator.software-verification-quality",
+        "verify",
       ),
     ],
     rejectedCandidates: [],
@@ -1191,7 +1195,6 @@ function coverageTask(input: {
     inputArtifactRefs: [],
     outputArtifactRefs: input.outputArtifactRefs,
     evaluatorProfileRef: input.evaluatorProfileRef ?? `evaluator.${input.id}`,
-    recoveryStrategyRefs: [],
     rationale: input.id,
   };
 }
@@ -1225,14 +1228,14 @@ function task(
   instructionRefs: string[],
   outputArtifactRefs: string[],
   evaluatorProfileRef: string,
-  nodeType?: "summary",
+  nodeType: WorkflowNodePromptSpec["nodeType"],
 ): WorkflowCompositionTask {
   return {
     id,
     name: id,
     responsibility: id,
     requirementIds,
-    ...(nodeType ? { nodePromptSpec: nodePromptSpec(nodeType, outputArtifactRefs) } : {}),
+    nodePromptSpec: nodePromptSpec(nodeType, outputArtifactRefs),
     dependsOn,
     templateSlotRef: id,
     agentDefinitionRef,
@@ -1245,7 +1248,6 @@ function task(
     inputArtifactRefs: [],
     outputArtifactRefs,
     evaluatorProfileRef,
-    recoveryStrategyRefs: ["retry-same-agent"],
     rationale: id,
   };
 }

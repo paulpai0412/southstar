@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.todo-web-ui-interaction-evidence
 title: "Todo Web UI Interaction Evidence Package"
 scope: "engineering"
@@ -13,28 +13,8 @@ mediaTypes:
   - "application/json"
   - "image/png"
   - "text/uri-list"
-evidenceKinds:
-  - "artifact-ref"
-  - "screenshot"
-  - "url"
-validationRules:
-  - "must include navigable page URL evidence tied to captured UI state"
-  - "must include interaction-step assertions for visible structure and task-entry outcomes"
-  - "must include linked implementation artifact references for behavior provenance"
-  - "must record timestamped evidence entries with stable step identifiers"
 schemaRef: "southstar.artifact.web_ui_interaction_evidence_package.v1"
-requiredFields:
-  - "entryUrl"
-  - "implementationArtifactRefs"
-  - "screenshots"
-  - "interactionSteps"
-  - "assertions"
-  - "capturedAt"
-evidenceFields:
-  - "implementationArtifactRefs"
-  - "screenshots"
-  - "interactionSteps"
-  - "assertions"
+payloadSchema: {"type":"object","properties":{"entryUrl":{"type":["string","number","boolean","object","array"]},"implementationArtifactRefs":{"type":["string","number","boolean","object","array"]},"screenshots":{"type":["string","number","boolean","object","array"]},"interactionSteps":{"type":["string","number","boolean","object","array"]},"assertions":{"type":["string","number","boolean","object","array"]},"capturedAt":{"type":["string","number","boolean","object","array"]}},"required":["entryUrl","implementationArtifactRefs","screenshots","interactionSteps","assertions","capturedAt"],"additionalProperties":false}
 provenanceRequirements:
   - "evidence must be produced from the same execution context as the referenced implementation artifacts"
   - "each screenshot must map to a recorded interaction step and URL"

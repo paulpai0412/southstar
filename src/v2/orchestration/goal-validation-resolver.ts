@@ -39,7 +39,6 @@ export type GoalValidationCandidateRecommendationV1 = {
   verificationMode: RequirementValidationMode;
   procedureRef: string;
   typedParameters?: Record<string, unknown>;
-  expectedEvidenceKinds?: string[];
   reason?: string;
   artifactVersionRef?: string;
   evaluatorVersionRef?: string;
@@ -214,77 +213,65 @@ export async function resolveGoalValidationWithCandidates(
     const evaluatorPreview = uniqueCandidates(
       Object.values(evaluatorCandidatesByArtifact).flat(),
     );
-    const criterionResults = criteriaGaps.length > 0
-      ? []
-      : await Promise.all(contractRequirement.acceptanceCriteria.map(async (criterion) => {
-          const verificationMode = criterion.requiredAssurance[0]!;
-          const draftCriterion = requirement.acceptanceCriteria.find((candidate) => candidate.id === criterion.id)!;
-          // The ranker resolves one requested check at a time. The frozen
-          // binding below preserves the immutable atomic Criterion contract.
-          const criterionForMode = {
-            ...criterion,
-            requiredAssurance: [verificationMode],
+    const criterionResults: Array<Awaited<ReturnType<typeof resolveRequirementAttempt>>> = [];
+    if (criteriaGaps.length === 0) {
+      // Each rank call opens a real provider session. Keep the confirmed
+      // Criteria ordered and bounded instead of flooding the provider with
+      // concurrent sessions for one Goal validation.
+      for (const criterion of contractRequirement.acceptanceCriteria) {
+        const verificationMode = criterion.requiredAssurance[0]!;
+        const draftCriterion = requirement.acceptanceCriteria.find((candidate) => candidate.id === criterion.id)!;
+        // The ranker resolves one requested check at a time. The frozen
+        // binding below preserves the immutable atomic Criterion contract.
+        const criterionForMode = {
+          ...criterion,
+          requiredAssurance: [verificationMode],
+        };
+        const draftCriterionForMode = {
+          ...draftCriterion,
+          requiredAssurance: [verificationMode],
+        };
+        const criterionRequirement = {
+          ...contractRequirement,
+          blocking: criterion.blocking,
+          acceptanceCriteria: [criterionForMode],
+        };
+        const criterionDraft = {
+          ...requirement,
+          blocking: criterion.blocking,
+          acceptanceCriteria: [draftCriterionForMode],
+        };
+        const rankings = await rank(input.ranker, {
+          goalContract: input.goalContract,
+          contractRequirement: criterionRequirement,
+          requirement: criterionDraft,
+          artifactCandidates,
+          evaluatorCandidatesByArtifact,
+          artifactContractCandidates: artifactCandidates,
+          evaluatorCandidates: evaluatorCandidatesByArtifact,
+        });
+        const attempt = await resolveRequirementAttempt({
+          contractRequirement: criterionRequirement,
+          requirement: criterionDraft,
+          criterionIds: [criterion.id],
+          candidates,
+          rankings,
+        });
+        if (attempt.binding) {
+          attempt.binding = {
+            ...attempt.binding,
+            criterionContract: {
+              ...criterion,
+              verificationIntent: [...criterion.verificationIntent],
+              requiredAssurance: [...criterion.requiredAssurance],
+            },
           };
-          const draftCriterionForMode = {
-            ...draftCriterion,
-            requiredAssurance: [verificationMode],
-          };
-          const criterionRequirement = {
-            ...contractRequirement,
-            blocking: criterion.blocking,
-            acceptanceCriteria: [criterionForMode],
-          };
-          const criterionDraft = {
-            ...requirement,
-            blocking: criterion.blocking,
-            acceptanceCriteria: [draftCriterionForMode],
-          };
-          const rankings = await rank(input.ranker, {
-            goalContract: input.goalContract,
-            contractRequirement: criterionRequirement,
-            requirement: criterionDraft,
-            artifactCandidates,
-            evaluatorCandidatesByArtifact,
-            artifactContractCandidates: artifactCandidates,
-            evaluatorCandidates: evaluatorCandidatesByArtifact,
-          });
-          const attempt = await resolveRequirementAttempt({
-            contractRequirement: criterionRequirement,
-            requirement: criterionDraft,
-            criterionIds: [criterion.id],
-            candidates,
-            rankings,
-          });
-          if (attempt.binding) {
-            attempt.binding = {
-              ...attempt.binding,
-              criterionContract: {
-                ...criterion,
-                verificationIntent: [...criterion.verificationIntent],
-                requiredAssurance: [...criterion.requiredAssurance],
-              },
-            };
-          }
-          return attempt;
-        }));
+        }
+        criterionResults.push(attempt);
+      }
+    }
     const criterionBindings = criterionResults.flatMap((result) => result.binding ? [result.binding] : []);
     const attemptGaps = criterionResults.flatMap((result) => result.gaps);
-    const assuranceEvidenceGaps = contractRequirement.acceptanceCriteria.flatMap((criterion) => {
-      const draftCriterion = requirement.acceptanceCriteria.find((candidate) => candidate.id === criterion.id)!;
-      const boundEvidenceKinds = new Set(criterionBindings
-        .filter((binding) => binding.criterionContract.id === criterion.id)
-        .flatMap((binding) => binding.expectedEvidenceKinds));
-      const missingEvidenceKinds = draftCriterion.evidenceIntent.filter((kind) => !boundEvidenceKinds.has(kind));
-      return missingEvidenceKinds.length === 0
-        ? []
-        : [gap({
-          kind: "evidence",
-          requirementId: contractRequirement.id,
-          criterionIds: [criterion.id],
-          blocking: criterion.blocking,
-          message: `Required evidence kinds are not covered by the resolved assurance checks: ${missingEvidenceKinds.join(", ")}`,
-        })];
-    });
     const missingKinds = new Set<"artifact" | "evaluator" | "capability" | "domain">(
       criterionResults.flatMap((result) => [...result.missingKinds]),
     );
@@ -334,11 +321,11 @@ export async function resolveGoalValidationWithCandidates(
         requirementNumber: requirementIndex + 1,
         requirementCount: activeRequirements.length,
         status,
-        gapCount: criteria.gaps.length + attemptGaps.length + assuranceEvidenceGaps.length,
+        gapCount: criteria.gaps.length + attemptGaps.length,
       },
     });
     return {
-      gaps: [...criteriaGaps, ...attemptGaps, ...assuranceEvidenceGaps],
+      gaps: [...criteriaGaps, ...attemptGaps],
       ...(binding ? { binding } : {}),
       preview,
     };
@@ -369,9 +356,9 @@ export async function resolveGoalValidationWithCandidates(
     const previewArtifactRefs = preview?.artifactCandidates.map((candidate) => candidate.ref) ?? [];
     const previewEvaluatorRefs = preview?.evaluatorCandidates.map((candidate) => candidate.ref) ?? [];
     const candidateRefs = item.kind === "artifact"
-      ? previewArtifactRefs.length > 0 ? previewArtifactRefs : candidates.artifactContracts.map((candidate) => candidate.objectKey)
+      ? previewArtifactRefs
       : item.kind === "evaluator" || item.kind === "edge" || item.kind === "procedure" || item.kind === "oracle" || item.kind === "evidence" || item.kind === "independence"
-        ? previewEvaluatorRefs.length > 0 ? previewEvaluatorRefs : candidates.evaluatorProfiles.map((candidate) => candidate.objectKey)
+        ? previewEvaluatorRefs
         : [];
     return candidateRefs.length > 0 ? { ...item, candidateRefs } : item;
   });
@@ -567,6 +554,7 @@ async function resolveRequirementAttempt(input: {
       artifact,
       evaluator,
       recommendation,
+      approvedObservationSchemaRefs: input.candidates.approvedObservationSchemaRefs,
       approvedOracleRefs: input.candidates.approvedOracleRefs,
       approvedOracleVersionRefs: input.candidates.approvedOracleVersionRefs,
     });
@@ -590,12 +578,12 @@ function buildBinding(input: {
   artifact: LibraryObjectSummary;
   evaluator: LibraryObjectSummary;
   recommendation: GoalValidationCandidateRecommendationV1;
+  approvedObservationSchemaRefs: Set<string>;
   approvedOracleRefs?: Set<string>;
   approvedOracleVersionRefs?: Map<string, string>;
 }): { binding?: CriterionValidationBindingV1; gaps: GoalValidationGapV1[]; missingKinds?: Set<"artifact" | "evaluator" | "capability" | "domain"> } {
   const state = input.evaluator.state;
   const criterionContract = input.contractRequirement.acceptanceCriteria[0]!;
-  const draftCriterion = input.requirement.acceptanceCriteria[0]!;
   if (criterionContract.requiredAssurance.length !== 1
     || criterionContract.requiredAssurance[0] !== input.recommendation.verificationMode) {
     return {
@@ -729,33 +717,38 @@ function buildBinding(input: {
       })],
     };
   }
-  const rankerEvidenceKinds = uniqueStrings(input.recommendation.expectedEvidenceKinds ?? []);
-  const expectedEvidenceKinds = rankerEvidenceKinds.length > 0
-    ? rankerEvidenceKinds
-    : uniqueStrings(draftCriterion.evidenceIntent);
-  const inventedEvidenceKinds = rankerEvidenceKinds.filter((kind) => !expectedEvidenceKinds.includes(kind));
-  const procedureEvidenceKinds = uniqueStrings(stringArray(procedure.allowedEvidenceKinds));
-  const evaluatorEvidenceKinds = uniqueStrings(stringArray(state.evidenceKinds));
-  const artifactEvidenceKinds = uniqueStrings(stringArray(input.artifact.state.evidenceKinds));
+  const acceptedArtifactContractRefs = uniqueStrings(stringArray(procedure.acceptedArtifactContractRefs));
+  const acceptedObservationSchemaRefs = uniqueStrings(stringArray(procedure.acceptedObservationSchemaRefs));
+  const unsupportedObservationSchemaRefs = acceptedObservationSchemaRefs.filter(
+    (schemaRef) => !input.approvedObservationSchemaRefs.has(schemaRef),
+  );
+  if (unsupportedObservationSchemaRefs.length > 0) {
+    return {
+      gaps: [gap({
+        kind: "procedure",
+        requirementId: input.contractRequirement.id,
+        criterionIds: input.criterionIds,
+        requestedRef: input.recommendation.procedureRef,
+        blocking: input.contractRequirement.blocking,
+        message: `Verification procedure references observation schemas without an approved Tool Definition owner: ${unsupportedObservationSchemaRefs.join(", ")}`,
+      })],
+    };
+  }
+  const validatesArtifactRefs = uniqueStrings(stringArray(state.validatesArtifactRefs));
   const resultSchemaRef = typeof state.resultSchemaRef === "string" ? state.resultSchemaRef.trim() : "";
   const procedureInstruction = typeof procedure.instruction === "string" ? procedure.instruction.trim() : "";
-  const unsupportedByProcedure = expectedEvidenceKinds.filter((kind) => !procedureEvidenceKinds.includes(kind));
-  const unsupportedByEvaluator = expectedEvidenceKinds.filter((kind) => !evaluatorEvidenceKinds.includes(kind));
-  const unsupportedByArtifact = expectedEvidenceKinds.filter((kind) => !artifactEvidenceKinds.includes(kind));
-  if (resultSchemaRef !== REQUIREMENT_EVALUATOR_RESULT_SCHEMA_REF || !procedureInstruction
-    || procedureEvidenceKinds.length === 0 || evaluatorEvidenceKinds.length === 0 || artifactEvidenceKinds.length === 0
-    || inventedEvidenceKinds.length > 0 || unsupportedByProcedure.length > 0 || unsupportedByEvaluator.length > 0 || unsupportedByArtifact.length > 0) {
-    const details = [
-      resultSchemaRef !== REQUIREMENT_EVALUATOR_RESULT_SCHEMA_REF ? `evaluator resultSchemaRef must be ${REQUIREMENT_EVALUATOR_RESULT_SCHEMA_REF}` : "",
-      !procedureInstruction ? "verification procedure instruction is missing" : "",
-      procedureEvidenceKinds.length === 0 ? "verification procedure allowedEvidenceKinds is missing" : "",
-      evaluatorEvidenceKinds.length === 0 ? "evaluator evidenceKinds is missing" : "",
-      artifactEvidenceKinds.length === 0 ? "artifact evidenceKinds is missing" : "",
-      inventedEvidenceKinds.length > 0 ? `ranker invented evidence kinds ${inventedEvidenceKinds.join(", ")}` : "",
-      unsupportedByProcedure.length > 0 ? `procedure does not allow ${unsupportedByProcedure.join(", ")}` : "",
-      unsupportedByEvaluator.length > 0 ? `evaluator does not allow ${unsupportedByEvaluator.join(", ")}` : "",
-      unsupportedByArtifact.length > 0 ? `artifact does not accept ${unsupportedByArtifact.join(", ")}` : "",
-    ].filter(Boolean).join("; ");
+  const artifactRef = input.artifact.objectKey;
+  const contractIssues = [
+    resultSchemaRef !== REQUIREMENT_EVALUATOR_RESULT_SCHEMA_REF
+      ? `evaluator resultSchemaRef must be ${REQUIREMENT_EVALUATOR_RESULT_SCHEMA_REF}` : "",
+    !procedureInstruction ? "verification procedure instruction is missing" : "",
+    acceptedArtifactContractRefs.length === 0 ? "verification procedure acceptedArtifactContractRefs is missing" : "",
+    !acceptedArtifactContractRefs.includes(artifactRef)
+      ? `verification procedure does not accept artifact contract ${artifactRef}` : "",
+    !validatesArtifactRefs.includes(artifactRef)
+      ? `evaluator does not validate artifact contract ${artifactRef}` : "",
+  ].filter(Boolean);
+  if (contractIssues.length > 0) {
     return {
       gaps: [gap({
         kind: "evidence",
@@ -763,7 +756,7 @@ function buildBinding(input: {
         criterionIds: input.criterionIds,
         requestedRef: input.recommendation.procedureRef,
         blocking: input.contractRequirement.blocking,
-        message: `Evidence compatibility failed: ${details}`,
+        message: `Executable result contract compatibility failed: ${contractIssues.join("; ")}`,
       })],
     };
   }
@@ -784,7 +777,6 @@ function buildBinding(input: {
       procedureVersionRef,
       ...(oracleRef ? { oracleRef, oracleVersionRef } : {}),
       ...(Object.keys(parameterSchema).length > 0 ? { parameterSchema, typedParameters } : {}),
-      expectedEvidenceKinds,
       independence: "independent" as const,
       failureClassifications: stringArray(input.evaluator.state.failureClassifications),
     },

@@ -1,0 +1,22 @@
+schemaVersion: southstar.library.artifact_contract_file.v2
+id: artifact.bookkeeping-crud-evidence
+title: "Bookkeeping Transaction CRUD Evidence"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "transaction-crud"
+  - "local-ledger"
+artifactType: "bookkeeping-transaction-crud-evidence"
+mediaTypes:
+  - "application/json"
+schemaRef: "southstar.artifact.bookkeeping_transaction_crud_evidence.v1"
+payloadSchema: {"type":"object","required":["startupUrl","commandOutputs","screenshots","testResults","operationEvidence","ledgerPersistence"],"properties":{"startupUrl":{"type":"string"},"screenshots":{"type":"array","items":{"type":"object","required":["label","path"],"properties":{"path":{"type":"string"},"label":{"type":"string"},"capturedAt":{"type":"string"}}}},"testResults":{"type":"array","items":{"type":"object","required":["suite","passed"],"properties":{"suite":{"type":"string"},"passed":{"type":"boolean"},"summary":{"type":"string"},"reportPath":{"type":"string"}}}},"commandOutputs":{"type":"array","items":{"type":"object","required":["argv","exitCode","stdout"],"properties":{"argv":{"type":"array","items":{"type":"string"}},"stderr":{"type":"string"},"stdout":{"type":"string"},"exitCode":{"type":"number"},"capturedAt":{"type":"string"}}}},"ledgerPersistence":{"type":"object","required":["recordsPersisted"],"properties":{"recordCount":{"type":"number"},"recordsPersisted":{"type":"boolean"},"storageMechanism":{"type":"string"}}},"operationEvidence":{"type":"array","items":{"type":"object","required":["operation","date","description","amount","visibleInList"],"properties":{"date":{"type":"string","pattern":"^\\d{4}-\\d{2}-\\d{2}$"},"amount":{"type":"number","exclusiveMinimum":0},"operation":{"enum":["create","list","edit","delete"],"type":"string"},"description":{"type":"string"},"visibleInList":{"type":"boolean"},"transactionType":{"enum":["income","expense"],"type":"string"}}}}}}
+provenanceRequirements:
+  - "workspace-artifact"
+  - "command-output"
+  - "screenshot"
+  - "test-result"
+  - "url"
+importDraftId: "library-import-goal-46358af4b4e8fcb5d55acae67ec97c96"
+importCandidateKey: "artifact.bookkeeping-crud-evidence"

@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.reproducible-validation-evidence-map
 title: "Reproducible Validation Evidence Map"
 scope: "software"
@@ -6,29 +6,8 @@ status: approved
 artifactType: "reproducible_validation_evidence_map"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "artifact-ref"
-  - "command-output"
-  - "file-diff"
-  - "test-result"
-  - "workspace-snapshot"
-validationRules:
-  - "Must include at least two executions of the same verification command set with captured exit codes and success status."
-  - "Must assert exit code consistency across reruns and include supporting command-output evidence."
-  - "Must include requirement-to-evidence mapping entries for each blocking requirement under validation scope."
-  - "Must include file-diff or equivalent change trace evidence tied to validated test runs."
-  - "Must include workspace-snapshot and artifact-ref links sufficient to reproduce and inspect the validation state."
 schemaRef: "southstar.software.reproducible_validation_evidence_map.v1"
-requiredFields:
-  - "validationRunId"
-  - "commandSet"
-  - "rerunResults"
-  - "exitCodeConsistency"
-  - "requirementEvidenceMap"
-  - "coverageSummary"
-  - "evidenceRefs"
-  - "generatedAt"
-evidenceFields: []
+payloadSchema: {"type":"object","properties":{"validationRunId":{"type":["string","number","boolean","object","array"]},"commandSet":{"type":["string","number","boolean","object","array"]},"rerunResults":{"type":["string","number","boolean","object","array"]},"exitCodeConsistency":{"type":["string","number","boolean","object","array"]},"requirementEvidenceMap":{"type":["string","number","boolean","object","array"]},"coverageSummary":{"type":["string","number","boolean","object","array"]},"evidenceRefs":{"type":["string","number","boolean","object","array"]},"generatedAt":{"type":["string","number","boolean","object","array"]}},"required":["validationRunId","commandSet","rerunResults","exitCodeConsistency","requirementEvidenceMap","coverageSummary","evidenceRefs","generatedAt"],"additionalProperties":false}
 provenanceRequirements:
   - "Record deterministic command argv arrays and execution environment identifiers."
   - "Record rerun sequence order and timestamps for reproducibility audits."

@@ -1,5 +1,7 @@
 import type { LibraryImportSourceDocument } from "./library-source-fetcher.ts";
 import type { RoleDefinition } from "../runtime-types.ts";
+import type { JsonSchema } from "../json-schema.ts";
+import type { RequirementValidationMode } from "../types.ts";
 
 export type LibraryImportCandidateKind =
   | "agent"
@@ -22,9 +24,10 @@ export type LibraryVerificationProcedure = {
   id: string;
   /** Version of this procedure inside (or referenced by) the evaluator contract. */
   procedureVersionRef?: string;
-  checkKind: "deterministic" | "browser_interaction" | "semantic_review" | "human_approval";
+  checkKind: RequirementValidationMode;
   instruction: string;
-  allowedEvidenceKinds: string[];
+  acceptedArtifactContractRefs?: string[];
+  acceptedObservationSchemaRefs?: string[];
   /** Approved Library oracle used to make the procedure's observation reproducible. */
   oracleRef?: string;
   oracleVersionRef?: string;
@@ -71,22 +74,18 @@ export type LibraryImportCandidate = {
   semanticTags?: string[];
   aliases?: string[];
   requiredOperations?: string[];
-  operations?: string[];
   runtimeToolNames?: string[];
+  observationSchemaRefs?: string[];
   artifactType?: string;
+  payloadSchema?: JsonSchema;
   mediaTypes?: string[];
-  evidenceKinds?: string[];
-  validationRules?: string[];
   schemaRef?: string;
-  requiredFields?: string[];
-  evidenceFields?: string[];
   provenanceRequirements?: string[];
   validatesArtifactRefs?: string[];
   requiredInputs?: string[];
   verificationModes?: Array<"deterministic" | "browser_interaction" | "semantic_review" | "human_approval">;
   verificationProcedures?: LibraryVerificationProcedure[];
   evaluators?: Array<{ id: string; kind: string; config: Record<string, unknown>; required: boolean }>;
-  onFailure?: { defaultStrategy: string };
   independencePolicy?: "independent";
   resultSchemaRef?: string;
   failureClassifications?: string[];
@@ -108,11 +107,14 @@ export type LibraryImportCoverageConstraint = {
   gapRef: string;
   requirementId: string;
   criterionIds: string[];
-  requiredEvidenceKinds: string[];
   blocking: boolean;
   gapKind: string;
   requirementStatement?: string;
-  criterionStatements?: Array<{ criterionId: string; statement: string }>;
+  criterionStatements: Array<{
+    criterionId: string;
+    statement: string;
+    requiredAssurance: RequirementValidationMode;
+  }>;
   expectedOutcomeArtifacts?: Array<{ description: string; mediaType?: string }>;
   verificationIntent?: string[];
   semanticTags?: string[];

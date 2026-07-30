@@ -28,8 +28,6 @@ test("reprovision-hand marks old hand lost, creates replacement hand, checkpoint
 
     const result = await createRecoveryDecisionApplier({
       db,
-      sessionStore: createPostgresSessionStore(db),
-      brainProvider: createFakeBrainProvider({ providerId: "fake-brain" }),
       handProvider: createFakeHandProvider({ providerId: "fake-hand" }),
     }).applyDecision({ decisionResourceKey: decision.resourceKey, now });
 
@@ -119,17 +117,13 @@ test("reprovision-hand marks old hand lost, creates replacement hand, checkpoint
     const runtimeDecisions = (await listResourcesPg(db, { resourceType: "recovery_decision" })).filter(
       (resource) => (resource.payload as { schemaVersion?: string }).schemaVersion === "southstar.runtime.recovery_decision.v1",
     );
-    const managedDecisions = (await listResourcesPg(db, { resourceType: "recovery_decision" })).filter(
-      (resource) => (resource.payload as { schemaVersion?: string }).schemaVersion === "southstar.managed-recovery-decision.v1",
-    );
     assert.deepEqual(runtimeDecisions.map((resource) => resource.resourceKey), [decision.resourceKey]);
-    assert.equal(managedDecisions.length, 1);
   } finally {
     await db.close();
   }
 });
 
-test("reprovision-hand is superseded when dynamic repair already owns failed validation task", async () => {
+test("reprovision-hand is superseded when dynamic repair already owns the failed task", async () => {
   const db = await createTestPostgresDb();
   try {
     const fixture = await createReprovisionDecisionFixture(db, { runId: "run-apply-reprovision-dynamic-repair-owned" });
@@ -182,7 +176,7 @@ test("reprovision-hand is superseded when dynamic repair already owns failed val
       providerActions?: unknown[];
     };
     assert.deepEqual(executionPayload.stateChanges.map((change) => [change.resourceType, change.toStatus, change.reason]), [
-      ["recovery_decision", "superseded", "dynamic repair revision already applied for failed validation task"],
+      ["recovery_decision", "superseded", "dynamic repair revision already applied for failed task"],
     ]);
     assert.deepEqual(executionPayload.providerActions, []);
   } finally {
@@ -190,10 +184,10 @@ test("reprovision-hand is superseded when dynamic repair already owns failed val
   }
 });
 
-test("applyNext skips managed recovery decisions left after reprovision-hand", async () => {
+test("applyNext drains canonical recovery decisions after reprovision-hand", async () => {
   const db = await createTestPostgresDb();
   try {
-    const fixture = await createReprovisionDecisionFixture(db, { runId: "run-apply-next-skips-managed-recovery" });
+    const fixture = await createReprovisionDecisionFixture(db, { runId: "run-apply-next-drains-canonical-recovery" });
     const applier = createRecoveryDecisionApplier({
       db,
       sessionStore: createPostgresSessionStore(db),
@@ -217,13 +211,7 @@ test("applyNext skips managed recovery decisions left after reprovision-hand", a
     const runtimeDecisions = decisions.filter(
       (resource) => (resource.payload as { schemaVersion?: string }).schemaVersion === RECOVERY_DECISION_SCHEMA_VERSION,
     );
-    const managedDecisions = decisions.filter(
-      (resource) => (resource.payload as { schemaVersion?: string }).schemaVersion === "southstar.managed-recovery-decision.v1",
-    );
-
     assert.deepEqual(runtimeDecisions.map((resource) => [resource.resourceKey, resource.status]), [[fixture.decision.resourceKey, "applied"]]);
-    assert.equal(managedDecisions.length, 1);
-    assert.equal(managedDecisions[0]?.status, "recorded");
   } finally {
     await db.close();
   }
@@ -407,7 +395,6 @@ test("reprovision-hand replay does not duplicate checkpoint, hand binding, compl
     const historyTypes = (await listHistoryForRunPg(db, fixture.runId)).map((event) => event.eventType);
     assert.equal(historyTypes.filter((eventType) => eventType === "recovery_execution.succeeded").length, 1);
     assert.equal(historyTypes.filter((eventType) => eventType === "checkpoint.created").length, 1);
-    assert.equal(historyTypes.filter((eventType) => eventType === "recovery.execution_submitted").length, 1);
     assert.equal(historyTypes.filter((eventType) => eventType === "recovery_decision.applied").length, 1);
   } finally {
     await db.close();
@@ -461,7 +448,6 @@ test("concurrent reprovision-hand replay reuses staged provider evidence without
     const historyTypes = (await listHistoryForRunPg(db, fixture.runId)).map((event) => event.eventType);
     assert.equal(historyTypes.filter((eventType) => eventType === "recovery_execution.succeeded").length, 1);
     assert.equal(historyTypes.filter((eventType) => eventType === "checkpoint.created").length, 1);
-    assert.equal(historyTypes.filter((eventType) => eventType === "recovery.execution_submitted").length, 1);
     assert.equal(historyTypes.filter((eventType) => eventType === "recovery_decision.applied").length, 1);
   } finally {
     await db.close();
@@ -1410,14 +1396,6 @@ test("requeue-hand-execution fail-closed cases do not silently mutate hand or ta
       expectedReason: /hand execution .* not found/,
     },
     {
-      name: "unsupported path",
-      async mutate({ db, decision }) {
-        await patchDecisionPayload(db, decision.resourceKey, { path: "rollback-workspace" });
-      },
-      expectedStatus: "blocked",
-      expectedReason: /unsupported recovery path rollback-workspace/,
-    },
-    {
       name: "failed status",
       async mutate({ db, decision }) {
         await setDecisionStatus(db, decision.resourceKey, "failed");
@@ -1770,11 +1748,6 @@ test("wake-new-brain records durable provider request evidence without waking pr
     assert.equal(checkpoints.length, 1);
     assert.equal((checkpoints[0]?.payload as { checkpointType?: string }).checkpointType, "before-recovery");
 
-    const managedDecisions = (await listResourcesPg(db, { resourceType: "recovery_decision" })).filter(
-      (resource) => (resource.payload as { schemaVersion?: string }).schemaVersion === "southstar.managed-recovery-decision.v1",
-    );
-    assert.equal(managedDecisions.length, 0);
-
     const execution = await getResourceByKeyPg(db, "recovery_execution", result.executionResourceKey ?? "");
     assert.equal(execution?.status, "succeeded");
     const executionPayload = execution?.payload as {
@@ -2083,75 +2056,6 @@ test("applying rollback decision without approval returns to waiting without ter
     assert.equal((await listResourcesPg(db, { resourceType: "session_rollback" })).filter((resource) => resource.runId === fixture.runId).length, 0);
     assert.equal((await listResourcesPg(db, { resourceType: "rollback_marker" })).filter((resource) => resource.runId === fixture.runId).length, 0);
     await assertReprovisionHandAndTaskUnchanged(db, fixture);
-  } finally {
-    await db.close();
-  }
-});
-
-test("approved rollback-session recovery decision applies rollback marker and resolves runtime exception", async () => {
-  const db = await createTestPostgresDb();
-  try {
-    const fixture = await createRollbackDecisionFixture(db, { runId: "run-apply-rollback-approved" });
-    await seedWorkspaceSnapshotEvidence(db, {
-      runId: fixture.runId,
-      taskId: fixture.taskId,
-      sessionId: "session-rollback",
-      resourceKey: "workspace_snapshot:dirty",
-      status: "captured",
-    });
-    await setDecisionStatus(db, fixture.decision.resourceKey, "approved");
-    await patchDecisionPayload(db, fixture.decision.resourceKey, {
-      path: "rollback-session",
-      operatorApprovalRequired: true,
-      operatorDecision: "approved",
-      checkpointId: "checkpoint-rollback-base",
-      workspaceSnapshotRef: "workspace_snapshot:dirty",
-      invalidatedSourceRefs: ["artifact_ref:stale-result"],
-    });
-
-    const result = await createRecoveryDecisionApplier({ db }).applyDecision({
-      decisionResourceKey: fixture.decision.resourceKey,
-      now: "2026-06-21T13:26:30.000Z",
-    });
-
-    assert.equal(result.status, "applied");
-
-    const task = await db.one<{ status: string; completed_at: Date | null; root_session_id: string | null }>(
-      "select status, completed_at, root_session_id from southstar.workflow_tasks where run_id = $1 and id = $2",
-      [fixture.runId, fixture.taskId],
-    );
-    assert.equal(task.status, "pending");
-    assert.equal(task.completed_at, null);
-    assert.match(task.root_session_id ?? "", /^root-run-apply-rollback-approved-task-a-rollback-session-/);
-
-    const rollback = (await listResourcesPg(db, { resourceType: "session_rollback" })).find((resource) => resource.runId === fixture.runId);
-    assert.equal(rollback?.status, "succeeded");
-    assert.equal((rollback?.payload as { workspaceSnapshotRef?: string }).workspaceSnapshotRef, "workspace_snapshot:dirty");
-
-    const marker = (await listResourcesPg(db, { resourceType: "rollback_marker" })).find((resource) => resource.runId === fixture.runId);
-    assert.equal(marker?.status, "recorded");
-    assert.deepEqual((marker?.payload as { invalidatedSourceRefs?: string[] }).invalidatedSourceRefs, ["artifact_ref:stale-result"]);
-
-    assert.equal((await getResourceByKeyPg(db, "recovery_decision", fixture.decision.resourceKey))?.status, "applied");
-    assert.equal((await getResourceByKeyPg(db, "runtime_exception", fixture.exception.resourceKey))?.status, "resolved");
-
-    const execution = await getResourceByKeyPg(db, "recovery_execution", result.executionResourceKey ?? "");
-    assert.equal(execution?.status, "succeeded");
-    const executionPayload = execution?.payload as {
-      stateChanges: Array<{ resourceType: string; toStatus?: string }>;
-    };
-    assert.deepEqual(executionPayload.stateChanges.map((change) => [change.resourceType, change.toStatus]), [
-      ["workspace_rollback", "succeeded"],
-      ["rollback_marker", "recorded"],
-      ["session_rollback", "succeeded"],
-      ["workflow_task", "pending"],
-      ["recovery_decision", "applied"],
-      ["runtime_exception", "resolved"],
-    ]);
-
-    const history = await listHistoryForRunPg(db, fixture.runId);
-    assert.equal(history.some((event) => event.eventType === "session.rollback"), true);
-    assert.equal(history.some((event) => event.eventType === "recovery_decision.applied"), true);
   } finally {
     await db.close();
   }

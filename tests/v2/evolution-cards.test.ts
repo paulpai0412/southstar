@@ -22,7 +22,7 @@ test("repeated repair signals synthesize schema-valid active Knowledge Card with
     );
     assert.equal(row.status, "active");
     assert.equal(row.payload_jsonb.cardType, "failure_lesson");
-    assert.equal(row.payload_jsonb.topicKey, "software:implement_feature:maker:implementation_report:missing_required_field:commandsRun-risks:software-maker-pi");
+    assert.equal(row.payload_jsonb.topicKey, "software:implement_feature:maker:implementation_report:missing_required_field:changes-evidenceRefs:software-maker-pi");
     assert.equal(row.payload_jsonb.status, "active");
     assert.equal(row.payload_jsonb.riskTier, "low");
     const claims = row.payload_jsonb.claims as Array<{ evidenceNodeRefs: string[] }>;
@@ -257,8 +257,8 @@ function repairSignal(runId: string, sourceRef: string) {
     agentProfileRef: "software-maker-pi",
     artifactType: "implementation_report",
     failureKind: "missing_required_field",
-    missingFields: ["commandsRun", "risks"],
-    repairInstruction: "include commandsRun and risks",
+    missingFields: ["changes", "evidenceRefs"],
+    repairInstruction: "include changes and evidenceRefs",
     outcome: "passed_after_repair",
     sourceRefs: [sourceRef],
     confidence: 0.9,

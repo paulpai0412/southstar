@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { buildTaskEnvelopeV2, refreshTaskEnvelopeV2Prompt } from "../../src/v2/agent-runner/task-envelope.ts";
 import type { ContextPacket } from "../../src/v2/context/types.ts";
 import { implementationReportContract, makerAgentProfile, makerRole, softwareFeatureQualityPipeline } from "./fixtures/runtime-manifest-primitives.ts";
+import { freezeTaskResultContract } from "../../src/v2/agent-runner/task-result-contract.ts";
 
 test("refreshTaskEnvelopeV2Prompt rebuilds agentPrompt after context mutations", () => {
   const role = makerRole();
@@ -35,8 +36,20 @@ test("refreshTaskEnvelopeV2Prompt rebuilds agentPrompt after context mutations",
     mcpGrants: [],
     vaultLeases: [],
     artifactContracts,
+    resultContract: freezeTaskResultContract({
+      outputBinding: {
+        id: "output:task-refresh",
+        ownerTaskId: "task-refresh",
+        artifactContractRef: "implementation_report",
+        artifactContractVersionRef: "implementation_report@v1",
+        schemaRef: "schema.implementation-report.v1",
+        payloadSchema: implementationReportContract().payloadSchema,
+      },
+      observationBindings: [],
+      decisionBindings: [],
+    }),
     evaluatorPipeline,
-    session: { sessionId: "session-refresh" },
+    session: { sessionId: "session-refresh", maxRepairAttempts: 1 },
   });
 
   const mutated = {

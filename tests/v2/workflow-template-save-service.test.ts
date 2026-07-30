@@ -95,7 +95,6 @@ function savedCompositionPlan() {
       inputArtifactRefs: [],
       outputArtifactRefs: ["artifact.implementation"],
       evaluatorProfileRef: "evaluator.software-verification-quality",
-      recoveryStrategyRefs: ["retry-same-agent"],
       rationale: "Implement UI.",
     }],
     rejectedCandidates: [],

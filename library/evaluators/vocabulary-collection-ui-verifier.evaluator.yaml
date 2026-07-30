@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.vocabulary-collection-ui-verifier
 title: "Vocabulary Collection UI Verifier"
 scope: "software"
@@ -11,9 +11,6 @@ validatesArtifactRefs:
   - "artifact.vocabulary-collection-ui-evidence"
 requiredInputs:
   - "artifact.vocabulary-collection-ui-evidence"
-evidenceKinds:
-  - "screenshot"
-  - "url"
 verificationModes:
   - "browser_interaction"
   - "semantic_review"
@@ -21,14 +18,15 @@ verificationProcedures:
   - id: "verify-entry-persisted-and-visible"
     checkKind: "browser_interaction"
     instruction: "Confirm that a valid vocabulary submission is followed by immediate visibility of the new entry in the rendered collection at the captured URL."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-collection-ui-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "verify-required-field-error-feedback"
     checkKind: "semantic_review"
     instruction: "Confirm that blank required inputs prevent submission and display understandable field-level validation feedback in UI evidence."
-    allowedEvidenceKinds:
-      - "screenshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-collection-ui-evidence"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

@@ -195,7 +195,7 @@ function minimalEnvelopeV2(): TaskEnvelopeV2 {
       vaultLeasePolicyRefs: [],
     },
     artifactContracts: [],
-    evaluatorPipeline: { id: "evaluator.generated", evaluators: [], onFailure: { defaultStrategy: "ask-human" } },
+    evaluatorPipeline: { id: "evaluator.generated", evaluators: [] },
     session: { sessionId: "session-v2", maxRepairAttempts: 1 },
   };
 }

@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.vocabulary-entry-catalog-evidence
 title: "Vocabulary Entry Catalog Evidence"
 scope: "engineering"
@@ -11,27 +11,8 @@ semanticTags:
 artifactType: "vocabulary-entry-catalog"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "command-output"
-  - "test-result"
-  - "screenshot"
-  - "url"
-validationRules:
-  - "json-schema-conformance"
-  - "entry-list-non-empty-when-created"
-  - "entry-record-has-word-translation-example"
 schemaRef: "southstar.artifact.vocabulary_entry_catalog.v1"
-requiredFields:
-  - "entries"
-  - "entries[].word"
-  - "entries[].translation"
-  - "entries[].example"
-  - "entries[].createdAt"
-evidenceFields:
-  - "testResultRef"
-  - "commandOutputRef"
-  - "uiScreenshotRef"
-  - "uiUrl"
+payloadSchema: {"type":"object","properties":{"entries":{"type":["string","number","boolean","object","array"]},"entries[]":{"type":"object","properties":{"word":{"type":["string","number","boolean","object","array"]},"translation":{"type":["string","number","boolean","object","array"]},"example":{"type":["string","number","boolean","object","array"]},"createdAt":{"type":["string","number","boolean","object","array"]}},"required":["word","translation","example","createdAt"],"additionalProperties":false}},"required":["entries","entries[]"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
   - "automated-test-run"

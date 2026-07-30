@@ -7,6 +7,10 @@ import {
   type RuntimeResourceRecord,
 } from "../stores/postgres-runtime-store.ts";
 import { recordRuntimeExceptionPg } from "./postgres-runtime-exceptions.ts";
+import {
+  RECOVERY_DECISION_RESOURCE_TYPE,
+  RECOVERY_DECISION_SCHEMA_VERSION,
+} from "./types.ts";
 import type {
   RecoveryDecisionPayload,
   RecoveryPath,
@@ -16,8 +20,6 @@ import type {
   RuntimeRecoveryDecisionRecord,
 } from "./types.ts";
 
-const RECOVERY_DECISION_RESOURCE_TYPE = "recovery_decision";
-const RECOVERY_DECISION_SCHEMA_VERSION = "southstar.runtime.recovery_decision.v1";
 const DEFAULT_TORK_QUEUE_TIMEOUT_AUTO_REQUEUE_LIMIT = 3;
 
 export function createRuntimeExceptionController(deps: { db: SouthstarDb }): {
@@ -112,7 +114,7 @@ async function classifyRecoveryPath(
     case "tork_queue_timeout":
       return await classifyTorkQueueTimeoutRecovery(db, exception);
     case "tork_running_hang":
-      return { recoveryPath: providerEvidenceFlag(exception, "workspaceUnsafe") ? "rollback-workspace" : "reprovision-hand" };
+      return { recoveryPath: providerEvidenceFlag(exception, "workspaceUnsafe") ? "rollback-session" : "reprovision-hand" };
     case "tork_terminal_without_callback":
       return { recoveryPath: "retry-same-task-new-attempt" };
     case "late_callback":
@@ -173,7 +175,7 @@ async function countTorkQueueTimeoutObservationsPg(db: SouthstarDb, exception: R
 }
 
 function requiresOperatorApproval(path: RecoveryPath): boolean {
-  return path === "rollback-workspace" || path === "block-for-operator";
+  return path === "rollback-session" || path === "block-for-operator";
 }
 
 function classificationReason(exception: RuntimeExceptionRecord, path: RecoveryPath): string {

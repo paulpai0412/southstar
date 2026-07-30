@@ -221,43 +221,6 @@ test("unapplied recovery decisions do not replace logical outcome evidence", asy
   }
 });
 
-test("completion gate ignores recorded managed recovery decisions", async () => {
-  const db = await createTestPostgresDb();
-  const runId = "run-gate-managed-recovery-decision";
-  try {
-    await seedCompletedRunWithAcceptedArtifactRef(db, runId);
-    await upsertRuntimeResourcePg(db, {
-      resourceType: "recovery_decision",
-      resourceKey: "managed-recovery:exception-a:skip",
-      runId,
-      taskId: "task-a",
-      scope: "recovery",
-      status: "recorded",
-      title: "Managed recovery decision for task-a",
-      payload: {
-        schemaVersion: "southstar.managed-recovery-decision.v1",
-        decisionId: "managed-decision-a",
-        runId,
-        taskId: "task-a",
-        action: "skip",
-        reason: "managed session recovery recorded separately",
-        createdAt: "2026-06-21T11:03:00.000Z",
-      },
-    });
-
-    const result = await evaluateRunCompletionGatePg(db, { runId });
-
-    assert.deepEqual(result, {
-      runId,
-      executionStatus: "completed",
-      outcomeStatus: "satisfied",
-      findings: [],
-    });
-  } finally {
-    await db.close();
-  }
-});
-
 test("started recovery execution does not replace logical outcome evidence", async () => {
   const db = await createTestPostgresDb();
   const runId = "run-gate-started-recovery-execution";
@@ -337,7 +300,6 @@ async function seedCompletedRunWithAcceptedArtifactRef(db: SouthstarDb, runId: s
     evaluatorProfileRef: "evaluator.independent",
     evaluatorProfileVersionRef: "evaluator.independent@2",
     procedureRef: "procedure.independent",
-    expectedEvidenceKinds: ["artifact-ref"],
   });
   const draftId = `draft-${runId}`;
   await upsertRuntimeResourcePg(db, {
@@ -379,12 +341,10 @@ async function seedCompletedRunWithAcceptedArtifactRef(db: SouthstarDb, runId: s
             validationBindingId: "binding-req-a",
             criterionId: "criterion-a",
             acceptanceCriterion: "The accepted implementation report passes independent verification",
-            expectedEvidenceKinds: ["artifact-ref"],
             procedureRef: "procedure.independent",
             verificationMode: "deterministic",
           },
         }],
-        onFailure: { defaultStrategy: "request-workflow-revision" },
       }],
     }),
     executionProjectionJson: JSON.stringify({ executor: "tork" }),
@@ -443,7 +403,7 @@ async function seedCompletedRunWithAcceptedArtifactRef(db: SouthstarDb, runId: s
     status: "frozen",
     title: "Frozen criterion coverage",
     payload: {
-      schemaVersion: "southstar.goal_requirement_coverage.v1",
+      schemaVersion: "southstar.goal_requirement_coverage.v2",
       goalContractHash: contractHash,
       assuranceRiskAcceptances: [],
       entries: [{
@@ -466,11 +426,9 @@ async function seedCompletedRunWithAcceptedArtifactRef(db: SouthstarDb, runId: s
           evaluatorProfileVersionRef: "evaluator.independent@2",
           verificationMode: "deterministic",
           procedureRef: "procedure.independent",
-          expectedEvidenceKinds: ["artifact-ref"],
         }],
         criterionIds: ["criterion-a"],
         acceptanceCriteria: ["The accepted implementation report passes independent verification"],
-        requiredEvidenceKinds: ["artifact-ref"],
       }],
     },
   });
@@ -483,10 +441,23 @@ async function seedCompletedRunWithAcceptedArtifactRef(db: SouthstarDb, runId: s
     scope: "evaluator",
     status: "complete",
     payload: {
-      schemaVersion: "southstar.runtime.evidence_packet.v1",
+      schemaVersion: "southstar.runtime.evidence_packet.v2",
+      id: `evidence-${runId}`,
       runId,
-      taskId: "task-evaluator",
-      artifactRef: artifact.artifactRefId,
+      evaluatorTaskId: "task-evaluator",
+      evaluatorAttemptId: "attempt-1",
+      evaluatorArtifactRef: artifact.artifactRefId,
+      refs: [{
+        ref: artifact.artifactRefId,
+        refType: "artifact",
+        contractRef: "artifact.output",
+        sourceTaskId: "task-a",
+        status: "accepted",
+      }],
+      requiredArtifactContractRefs: ["artifact.output"],
+      requiredObservationSchemaRefs: [],
+      missingSchemaRefs: [],
+      completeness: { requiredCount: 1, presentCount: 1, missingSchemaRefs: [] },
       lineage: {
         goalContractHash: contractHash,
         evaluatorTaskId: "task-evaluator",

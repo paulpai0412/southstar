@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.bookkeeping-webapp-outcome-evaluator
 title: "Bookkeeping Webapp Outcome Evaluator"
 scope: "software"
@@ -23,11 +23,6 @@ requiredInputs:
   - "commandOutputs"
   - "testResults"
   - "summaryComputationEvidence"
-evidenceKinds:
-  - "command-output"
-  - "screenshot"
-  - "test-result"
-  - "url"
 verificationModes:
   - "browser_interaction"
   - "deterministic"
@@ -35,19 +30,15 @@ verificationProcedures:
   - id: "browser-runtime-and-crud-check"
     checkKind: "browser_interaction"
     instruction: "Verify the provided URL is reachable from startup evidence, then confirm create/edit/delete transaction actions are reflected in UI screenshots and corresponding command/test outputs."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "screenshot"
-      - "test-result"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-webapp-outcome-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "summary-consistency-check"
     checkKind: "deterministic"
     instruction: "Recompute income, expense, and balance from captured transaction evidence and confirm equality with reported summary values after data mutations."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "screenshot"
-      - "test-result"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-webapp-outcome-evidence"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

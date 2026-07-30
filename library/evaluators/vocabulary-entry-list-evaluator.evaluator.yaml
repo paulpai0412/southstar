@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.vocabulary-entry-list-evaluator
 title: "Vocabulary Entry List Evidence Evaluator"
 scope: "engineering"
@@ -16,13 +16,6 @@ requiredInputs:
   - "urlEvidence"
   - "screenshotEvidence"
   - "workspaceSnapshotEvidence"
-evidenceKinds:
-  - "artifact-ref"
-  - "command-output"
-  - "screenshot"
-  - "test-result"
-  - "url"
-  - "workspace-snapshot"
 verificationModes:
   - "deterministic"
   - "browser_interaction"
@@ -30,32 +23,27 @@ verificationProcedures:
   - id: "deterministic-cross-evidence-closure"
     checkKind: "deterministic"
     instruction: "Deterministically reconcile artifact records, command output, test results, browser URL/screenshot captures, and workspace snapshot evidence to confirm submitted vocabulary entries are listed and persisted with required lexical fields."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "command-output"
-      - "screenshot"
-      - "test-result"
-      - "url"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-list-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "browser-add-list-verification"
     checkKind: "browser_interaction"
     instruction: "Verify browser interaction evidence demonstrates that submitting a vocabulary entry results in the same entry appearing in the rendered list."
-    allowedEvidenceKinds:
-      - "url"
-      - "screenshot"
-      - "artifact-ref"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-list-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "deterministic-test-pass-verification"
     checkKind: "deterministic"
     instruction: "Verify deterministic automated test evidence confirms create/list behavior and required-field handling pass without failures."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "test-result"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-list-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "deterministic-persistence-readback-verification"
     checkKind: "deterministic"
     instruction: "Verify deterministic persistence evidence shows locally stored vocabulary entries can be read back from workspace state and match artifact records."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-entry-list-evidence"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

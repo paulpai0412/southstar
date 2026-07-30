@@ -7,7 +7,6 @@ import type { RequirementSpecV2, RequirementValidationMode } from "../design-lib
 import type { ResolvedGoalDesignSkillV1 } from "./goal-design.ts";
 import type { LlmTextClient } from "./llm-composer.ts";
 import type { WorkspaceGoalDiscoveryV1 } from "./goal-workspace-discovery.ts";
-import { EVIDENCE_KINDS, type EvidenceKind } from "../artifacts/types.ts";
 import {
   finalizeUiInteractionContract,
   type UiInteractionContractInputV1,
@@ -23,7 +22,6 @@ export type GoalAcceptanceCriterionDraftV1 = {
   blocking: boolean;
   verificationIntent: string[];
   requiredAssurance: RequirementValidationMode[];
-  evidenceIntent: EvidenceKind[];
 };
 
 export const CRITERION_ASSURANCE_CLASSES = [
@@ -41,7 +39,7 @@ const GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY = {
 const GOAL_REQUIREMENT_RESPONSE_CRITERION = {
   type: "object",
   additionalProperties: false,
-  required: ["observableClaim", "blocking", "verificationIntent", "requiredAssurance", "evidenceIntent"],
+  required: ["observableClaim", "blocking", "verificationIntent", "requiredAssurance"],
   properties: {
     observableClaim: GOAL_REQUIREMENT_RESPONSE_STRING,
     blocking: { type: "boolean" },
@@ -51,10 +49,6 @@ const GOAL_REQUIREMENT_RESPONSE_CRITERION = {
       minItems: 1,
       maxItems: 1,
       items: { type: "string", enum: [...CRITERION_ASSURANCE_CLASSES] },
-    },
-    evidenceIntent: {
-      type: "array",
-      items: { type: "string", enum: [...EVIDENCE_KINDS] },
     },
   },
 };
@@ -117,6 +111,170 @@ export const GOAL_REQUIREMENT_RESPONSE_SCHEMA = {
       requirements: { type: "array", minItems: 1, items: GOAL_REQUIREMENT_RESPONSE_REQUIREMENT },
       nonGoals: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
       blockingInputs: GOAL_REQUIREMENT_RESPONSE_STRING_ARRAY,
+    },
+  },
+} as const;
+
+const UI_INTERACTION_RESPONSE_STRING = { type: "string", minLength: 1 };
+const UI_INTERACTION_RESPONSE_STRING_ARRAY = {
+  type: "array",
+  items: UI_INTERACTION_RESPONSE_STRING,
+};
+const UI_INTERACTION_RESPONSE_NON_EMPTY_STRING_ARRAY = {
+  ...UI_INTERACTION_RESPONSE_STRING_ARRAY,
+  minItems: 1,
+};
+
+/**
+ * UI contract design is a distinct LLM boundary. Keep the semantic payload
+ * machine-checkable before the host adds lineage, revision, status, and hash.
+ */
+export const UI_INTERACTION_CONTRACT_RESPONSE_SCHEMA = {
+  name: "southstar_ui_interaction_contract_design",
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["contracts"],
+    properties: {
+      contracts: {
+        type: "array",
+        minItems: 1,
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["id", "requirementIds", "screens", "flows", "criterionBindings"],
+          properties: {
+            id: UI_INTERACTION_RESPONSE_STRING,
+            requirementIds: UI_INTERACTION_RESPONSE_NON_EMPTY_STRING_ARRAY,
+            screens: {
+              type: "array",
+              minItems: 1,
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: [
+                  "id",
+                  "title",
+                  "purpose",
+                  "layout",
+                  "elements",
+                  "states",
+                  "actions",
+                  "responsiveRules",
+                  "accessibilityRules",
+                ],
+                properties: {
+                  id: UI_INTERACTION_RESPONSE_STRING,
+                  title: UI_INTERACTION_RESPONSE_STRING,
+                  purpose: UI_INTERACTION_RESPONSE_STRING,
+                  layout: {
+                    type: "object",
+                    additionalProperties: false,
+                    required: ["regions"],
+                    properties: {
+                      regions: {
+                        type: "array",
+                        minItems: 1,
+                        items: {
+                          type: "object",
+                          additionalProperties: false,
+                          required: ["id", "role", "position", "childRefs"],
+                          properties: {
+                            id: UI_INTERACTION_RESPONSE_STRING,
+                            role: { type: "string", enum: ["header", "navigation", "main", "aside", "footer", "dialog", "status"] },
+                            position: { type: "string", enum: ["top", "left", "center", "right", "bottom", "overlay"] },
+                            childRefs: UI_INTERACTION_RESPONSE_STRING_ARRAY,
+                          },
+                        },
+                      },
+                    },
+                  },
+                  elements: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      additionalProperties: false,
+                      required: ["id", "type", "visibleInStates", "enabledInStates"],
+                      properties: {
+                        id: UI_INTERACTION_RESPONSE_STRING,
+                        type: {
+                          type: "string",
+                          enum: [
+                            "button",
+                            "input",
+                            "textarea",
+                            "select",
+                            "checkbox",
+                            "text",
+                            "heading",
+                            "list",
+                            "card",
+                            "form",
+                            "table",
+                            "image",
+                            "link",
+                            "status",
+                          ],
+                        },
+                        label: UI_INTERACTION_RESPONSE_STRING,
+                        visibleInStates: UI_INTERACTION_RESPONSE_STRING_ARRAY,
+                        enabledInStates: UI_INTERACTION_RESPONSE_STRING_ARRAY,
+                      },
+                    },
+                  },
+                  states: UI_INTERACTION_RESPONSE_NON_EMPTY_STRING_ARRAY,
+                  actions: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      additionalProperties: false,
+                      required: ["id", "triggerElementId", "fromState", "toState", "expectedEffect"],
+                      properties: {
+                        id: UI_INTERACTION_RESPONSE_STRING,
+                        triggerElementId: UI_INTERACTION_RESPONSE_STRING,
+                        fromState: UI_INTERACTION_RESPONSE_STRING,
+                        toState: UI_INTERACTION_RESPONSE_STRING,
+                        targetScreenId: UI_INTERACTION_RESPONSE_STRING,
+                        expectedEffect: UI_INTERACTION_RESPONSE_STRING,
+                      },
+                    },
+                  },
+                  responsiveRules: UI_INTERACTION_RESPONSE_STRING_ARRAY,
+                  accessibilityRules: UI_INTERACTION_RESPONSE_STRING_ARRAY,
+                },
+              },
+            },
+            flows: {
+              type: "array",
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["id", "steps", "successOutcome"],
+                properties: {
+                  id: UI_INTERACTION_RESPONSE_STRING,
+                  steps: UI_INTERACTION_RESPONSE_NON_EMPTY_STRING_ARRAY,
+                  successOutcome: UI_INTERACTION_RESPONSE_STRING,
+                },
+              },
+            },
+            criterionBindings: {
+              type: "array",
+              minItems: 1,
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["criterionId", "screenIds", "elementIds", "actionIds"],
+                properties: {
+                  criterionId: UI_INTERACTION_RESPONSE_STRING,
+                  screenIds: UI_INTERACTION_RESPONSE_STRING_ARRAY,
+                  elementIds: UI_INTERACTION_RESPONSE_STRING_ARRAY,
+                  actionIds: UI_INTERACTION_RESPONSE_STRING_ARRAY,
+                },
+              },
+            },
+          },
+        },
+      },
     },
   },
 } as const;
@@ -336,7 +494,13 @@ export async function designUiInteractionContractsWithLlm(input: {
     const deltas: string[] = [];
     const response = input.client.generateTextStream
       ? await input.client.generateTextStream(
-        { model: input.model, prompt, temperature: 0, cwd: input.requirementDraft.workspace.cwd },
+        {
+          model: input.model,
+          prompt,
+          temperature: 0,
+          cwd: input.requirementDraft.workspace.cwd,
+          responseSchema: UI_INTERACTION_CONTRACT_RESPONSE_SCHEMA,
+        },
         { onDelta: (delta) => deltas.push(delta) },
       )
       : await input.client.generateText({
@@ -344,6 +508,7 @@ export async function designUiInteractionContractsWithLlm(input: {
         prompt,
         temperature: 0,
         cwd: input.requirementDraft.workspace.cwd,
+        responseSchema: UI_INTERACTION_CONTRACT_RESPONSE_SCHEMA,
       });
     try {
       if (response.length > maxOutputChars) throw new Error(`response exceeds ${maxOutputChars} characters`);
@@ -514,7 +679,7 @@ export function validateGoalRequirementDraft(draft: GoalRequirementDraftV1): Goa
   }
   if (!nonEmptyString(draft.summary)) issues.push(issue("invalid_summary", "summary", "summary must be non-empty"));
   if (!stringArrayValid(draft.nonGoals)) issues.push(issue("invalid_non_goals", "nonGoals", "nonGoals must be an array of non-empty strings"));
-  if (!stringArrayValid(draft.blockingInputs)) issues.push(issue("invalid_blocking_inputs", "blockingInputs", "blockingInputs must be an array of non-empty strings"));
+  if (!decisionArrayValid(draft.blockingInputs)) issues.push(issue("invalid_blocking_inputs", "blockingInputs", "blockingInputs must be an array of unresolved decisions; use [] when empty"));
   else if (draft.blockingInputs.length > 0) issues.push(issue("blocking_inputs_unresolved", "blockingInputs", "blocking inputs must be resolved before confirmation"));
   const requirements = Array.isArray(draft.requirements) ? draft.requirements : [];
   if (requirements.length === 0) {
@@ -550,7 +715,7 @@ export function validateGoalRequirementDraft(draft: GoalRequirementDraftV1): Goa
     for (const [criterionIndex, criterion] of requirement.acceptanceCriteria.entries()) {
       const criterionPath = `${path}.acceptanceCriteria.${criterionIndex}`;
       if (!criterionDraftShape(criterion)) {
-        issues.push(issue("invalid_criterion", criterionPath, "criterion needs immutable identity, an atomic observable claim, verification intent, required assurance, and evidence intent"));
+        issues.push(issue("invalid_criterion", criterionPath, "criterion needs immutable identity, an atomic observable claim, verification intent, and required assurance"));
       }
       if (criterion.id && criterionIds.has(criterion.id)) issues.push(issue("duplicate_criterion_id", `${criterionPath}.id`, `duplicate criterion id: ${criterion.id}`));
       if (criterion.id) criterionIds.add(criterion.id);
@@ -754,7 +919,6 @@ const VALID_STATUSES = new Set<GoalRequirementDraftItemV1["status"]>([
   "confirmed",
   "superseded",
 ]);
-const VALID_EVIDENCE_KINDS = new Set<string>(EVIDENCE_KINDS);
 const VALID_ASSURANCE_CLASSES = new Set<RequirementValidationMode>(CRITERION_ASSURANCE_CLASSES);
 
 const REVISION_REVIEWABLE_ISSUES = new Set<GoalRequirementDraftIssueCode>([
@@ -775,7 +939,6 @@ function materializeRequirement(
     blocking: criterion.blocking,
     verificationIntent: [...criterion.verificationIntent],
     requiredAssurance: [...criterion.requiredAssurance],
-    evidenceIntent: [...criterion.evidenceIntent],
   }));
   const semantic = {
     title: input.title,
@@ -841,7 +1004,7 @@ function validateDraftInput(input: GoalRequirementDraftInputV1): void {
   if (input.projectRef !== undefined && !nonEmptyString(input.projectRef)) throw new Error("projectRef must be a non-empty string when present");
   if (!nonEmptyString(input.summary)) throw new Error("summary must be a non-empty string");
   if (!Array.isArray(input.requirements) || input.requirements.length === 0) throw new Error("requirements must contain at least one requirement");
-  if (!stringArrayValid(input.nonGoals) || !stringArrayValid(input.blockingInputs)) throw new Error("nonGoals and blockingInputs must be arrays of non-empty strings");
+  if (!stringArrayValid(input.nonGoals) || !decisionArrayValid(input.blockingInputs)) throw new Error("nonGoals and blockingInputs must be arrays of non-empty unresolved decisions; use [] when empty");
   for (const [index, requirement] of input.requirements.entries()) {
     if (Array.isArray(requirement.acceptanceCriteria)) {
       for (const [criterionIndex, criterion] of requirement.acceptanceCriteria.entries()) {
@@ -870,7 +1033,7 @@ function validateRequirementInputShape(requirement: unknown): boolean {
     && requirement.expectedOutcomeArtifacts.every(artifactInputShape)
     && stringArrayValid(requirement.verificationIntent)
     && stringArrayValid(requirement.assumptions)
-    && stringArrayValid(requirement.openQuestions)
+    && decisionArrayValid(requirement.openQuestions)
     && stringArrayValid(requirement.riskTags)
     && stringArrayValid(requirement.interactionContractRefs)
   );
@@ -892,8 +1055,7 @@ function criterionInputShape(value: unknown): boolean {
     && typeof value.blocking === "boolean"
     && stringArrayValid(value.verificationIntent)
     && value.verificationIntent.length > 0
-    && assuranceArrayValid(value.requiredAssurance)
-    && evidenceKindArrayValid(value.evidenceIntent);
+    && assuranceArrayValid(value.requiredAssurance);
 }
 
 function criterionDraftShape(value: unknown): boolean {
@@ -921,7 +1083,7 @@ function collectNestedRequirementIssues(
   } else {
     for (const [criterionIndex, criterion] of requirement.acceptanceCriteria.entries()) {
       if (!criterionDraftShape(criterion)) {
-        issues.push(issue("invalid_criterion", `${path}.acceptanceCriteria.${criterionIndex}`, "criterion needs immutable identity, an atomic observable claim, verification intent, required assurance, and evidence intent"));
+        issues.push(issue("invalid_criterion", `${path}.acceptanceCriteria.${criterionIndex}`, "criterion needs immutable identity, an atomic observable claim, verification intent, and required assurance"));
       }
     }
   }
@@ -971,7 +1133,6 @@ function toRequirementInput(requirement: GoalRequirementDraftItemV1): GoalRequir
       blocking: criterion.blocking,
       verificationIntent: [...criterion.verificationIntent],
       requiredAssurance: [...criterion.requiredAssurance],
-      evidenceIntent: [...criterion.evidenceIntent],
     })),
     expectedOutcomeArtifacts: requirement.expectedOutcomeArtifacts.map((artifact) => ({ ...artifact })),
     verificationIntent: [...requirement.verificationIntent],
@@ -995,6 +1156,12 @@ function stringArrayValid(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === "string" && entry.trim().length > 0);
 }
 
+const EMPTY_DECISION_PLACEHOLDER = /^(?:none|n\/?a|not applicable|no (?:open )?(?:questions?|blockers?))[.!?\s]*$/i;
+
+function decisionArrayValid(value: unknown): value is string[] {
+  return stringArrayValid(value) && value.every((entry) => !EMPTY_DECISION_PLACEHOLDER.test(entry.trim()));
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -1013,7 +1180,6 @@ function criterionSemantic(criterion: GoalAcceptanceCriterionDraftV1): Omit<Goal
     blocking: criterion.blocking,
     verificationIntent: [...criterion.verificationIntent],
     requiredAssurance: [...criterion.requiredAssurance],
-    evidenceIntent: [...criterion.evidenceIntent],
   };
 }
 
@@ -1059,7 +1225,6 @@ const REQUIREMENT_CRITERION_KEYS = [
   "blocking",
   "verificationIntent",
   "requiredAssurance",
-  "evidenceIntent",
 ] as const;
 const REQUIREMENT_ARTIFACT_KEYS = ["description", "mediaType"] as const;
 const REQUIREMENT_TOP_LEVEL_KEYS = ["summary", "requirements", "nonGoals", "blockingInputs"] as const;
@@ -1076,7 +1241,6 @@ const REQUIREMENT_SEMANTIC_PROMPT_SCHEMA = {
     blocking: "boolean",
     verificationIntent: ["how the claim will be verified"],
     requiredAssurance: ["exactly one: deterministic | browser_interaction | semantic_review | human_approval"],
-    evidenceIntent: ["EvidenceKind"],
   }],
   expectedOutcomeArtifacts: [{ description: "string", mediaType: "string?" }],
   verificationIntent: ["string"],
@@ -1128,17 +1292,19 @@ function renderRequirementInterpretationPrompt(input: {
     "Return JSON only with exactly these top-level keys: summary, requirements, nonGoals, blockingInputs.",
     "Return exactly the requirement fields shown above. Every array item must be a non-empty string unless it is an object shown in the schema.",
     "Use [] for empty arrays. Do not use null, false, objects, or empty strings as array entries.",
+    "openQuestions and blockingInputs must be [] when no unresolved decision exists; do not put a placeholder such as None, N/A, or No questions in those arrays.",
     "Requirements must describe independently verifiable observable outcomes, including user-visible behaviors, rules, acceptance criteria, expected artifacts, verification intent, and semanticTags. semanticTags are short lower-case or kebab-case outcome/domain concepts; do not use technical ids or vocabulary supplied by host code.",
     "Each acceptance criterion must contain exactly one atomic observable claim. Claims with independent failure reasons, artifact owners, or repair responsibilities must be separate criteria; never combine them into one criterion.",
     "Set criterion.blocking independently, describe its verificationIntent, and select exactly one requiredAssurance class. Assurance classes are deterministic, browser_interaction, semantic_review, and human_approval. If a claim needs multiple independent assurance classes, split it into separate atomic Criteria with separate observable claims or verification responsibilities.",
     "requiredAssurance must be a JSON array with exactly one string, for example [\"deterministic\"]; never return the assurance class as a scalar string.",
-    `Every acceptanceCriteria.evidenceIntent value must be one of these exact host evidence kinds: ${EVIDENCE_KINDS.join(", ")}. Translate semantic evidence requests into these values; never put prose in evidenceIntent.`,
+    "Do not add executable proof-type labels to acceptance criteria. The selected Library Artifact/Evaluator contracts define accepted payload and observation schemas after Goal validation.",
     "Set interactionContractRefs only when that requirement's acceptance depends on reviewing a visual layout, visible UI state, responsive behavior, accessibility behavior, or an interactive screen transition.",
     "Do not attach interactionContractRefs to persistence, data integrity, offline operation, implementation, automated testing, packaging, or other non-visual requirements merely because the overall goal includes a UI. Use [] for those requirements.",
     "Do not return Library object references, workflow plans, graph nodes, agent assignments, tool grants, or execution sequencing.",
     "Do not return host-owned fields: schemaVersion, originalPrompt, workspace, projectRef, id, revision, parentRevision, status, draftHash, or any hash.",
     "blockingInputs are only unavailable decisions that require the user; do not use them for local workspace facts discoverable below.",
     "For every openQuestions or blockingInputs item with a finite decision set, include 2-4 concise answer options in the same string using this format: Question? Options: A) ...; B) ...; C) ... . Use a short-answer question only when finite options are not reasonable.",
+    "When openQuestions or blockingInputs has no unresolved decision, return [] rather than a placeholder string.",
     "Keep each answer option short and grounded in the GoalPrompt, workspace discovery, or Library facts; do not invent unsupported choices.",
     `GoalPrompt: ${input.goalPrompt}`,
     `WorkspaceCwd: ${input.cwd}`,
@@ -1181,9 +1347,10 @@ function renderRequirementRevisionPrompt(input: {
     "Every requirement in draft, create, merge, or split must include every field in RevisionRequirementSemanticSchema, including unchanged source, blocking, and riskTags. An update patch may include only changed semantic fields.",
     "For kind=needs_input, return exactly kind and question.",
     "Every revised acceptance criterion must keep exactly one requiredAssurance class. If a claim needs multiple independent assurance classes, split it into separate atomic Criteria; duplicate modes are forbidden.",
-    `Every revised acceptanceCriteria.evidenceIntent value must remain one of these exact host evidence kinds: ${EVIDENCE_KINDS.join(", ")}. Never put prose in evidenceIntent.`,
+    "Do not add executable proof-type labels when revising acceptance criteria. Preserve the observable claim, verification intent, and assurance class only.",
     "For every remaining openQuestions or blockingInputs item with a finite decision set, include 2-4 concise answer options in the same string using: Question? Options: A) ...; B) ...; C) ... . Use a short-answer question only when finite options are not reasonable.",
     "When the user answers a question, apply the answer and remove that question only when the decision is fully resolved; preserve answer options for any remaining question.",
+    "When openQuestions or blockingInputs has no unresolved decision, return [] rather than a placeholder string.",
     "Preserve the interaction-contract policy: only requirements whose acceptance depends on visual layout, visible UI state, responsive/accessibility behavior, or interactive screen transitions may have interactionContractRefs. Non-visual requirements must use [].",
     "Do not return requirement ids, status, revision, parentRevision, draftHash, hashes, library references, orchestration fields, or execution fields.",
     `SelectedRequirementId (host context only): ${input.selectedRequirementId ?? ""}`,
@@ -1198,6 +1365,15 @@ function renderUiInteractionContractDesignPrompt(
   goalDesignSkill: ResolvedGoalDesignSkillV1,
   expectedRefs: string[],
 ): string {
+  const expectedCriterionBindings = expectedRefs.map((contractId) => ({
+    contractId,
+    requirements: draft.requirements
+      .filter((requirement) => requirement.status !== "superseded" && requirement.interactionContractRefs.includes(contractId))
+      .map((requirement) => ({
+        requirementId: requirement.id,
+        criterionIds: requirement.acceptanceCriteria.map((criterion) => criterion.id),
+      })),
+  }));
   return [
     "Use the approved Goal Design skill to turn only the Requirement Draft's declared interactionContractRefs into reviewable UI interaction contracts.",
     `GoalDesignSkillRef: ${goalDesignSkill.objectKey}`,
@@ -1226,7 +1402,11 @@ function renderUiInteractionContractDesignPrompt(
     }),
     `Return exactly one contract for every ref in ExpectedInteractionContractRefs and no other contract: ${JSON.stringify(expectedRefs)}.`,
     "Use only exact Requirement and criterion ids from RequirementDraft. Every active referenced Requirement and every one of its criteria must be covered by the matching contract.",
+    `ExpectedCriterionBindings: ${JSON.stringify(expectedCriterionBindings)}`,
+    "criterionBindings must contain exactly one binding for every listed criterionId; never return an empty criterionBindings array when criteria are listed.",
     "Model observable layout, visible states, actions, responsive rules, accessibility rules, and success flows. Do not include host-owned revision, status, hash, schemaVersion, or persistence fields.",
+    "For each screen, declare the complete element list before declaring actions. Every action.triggerElementId must exactly match an element.id declared on that same screen; do not invent, alias, or infer trigger ids from labels, row templates, or action ids. Every layout childRef, criterionBinding elementId, and flow actionId must likewise reference an item declared in the same contract.",
+    "When a repeated list or table row has an interaction, use a declared list/card element or declare the row control as an element before referencing it; never use an undeclared per-row action target.",
     "Do not invent implementation tasks, workflow nodes, Library objects, test commands, source files, or API endpoints.",
     "RequirementDraft:",
     JSON.stringify(draft),
@@ -1256,11 +1436,13 @@ function parseUiInteractionContractDesign(
     if (!expected.has(id)) throw new Error(`${path}.id is not a declared interactionContractRef: ${id}`);
     if (seen.has(id)) throw new Error(`duplicate UI interaction contract: ${id}`);
     seen.add(id);
+    const criterionBindings = requiredArray(contract.criterionBindings, `${path}.criterionBindings`);
+    if (criterionBindings.length === 0) throw new Error(`${path}.criterionBindings must contain at least one binding`);
     const input: UiInteractionContractInputV1 = {
       requirementIds: requiredStringArray(contract.requirementIds, `${path}.requirementIds`),
       screens: requiredArray(contract.screens, `${path}.screens`) as UiInteractionContractInputV1["screens"],
       flows: requiredArray(contract.flows, `${path}.flows`) as UiInteractionContractInputV1["flows"],
-      criterionBindings: requiredArray(contract.criterionBindings, `${path}.criterionBindings`) as UiInteractionContractInputV1["criterionBindings"],
+      criterionBindings: criterionBindings as UiInteractionContractInputV1["criterionBindings"],
     };
     return finalizeUiInteractionContract(input, draft, { id });
   });
@@ -1272,11 +1454,17 @@ function parseUiInteractionContractDesign(
 function renderRequirementRepairPrompt(
   basePrompt: string, response: string, error: unknown,
 ): string {
+  const errorMessage = error instanceof Error ? error.message : String(error);
+  const correction = errorMessage.includes("criterion") || errorMessage.includes("UI interaction contract")
+    ? "For UI interaction contract design, include one criterionBindings entry for every exact criterionId listed in ExpectedCriterionBindings; do not return an empty array and do not invent ids."
+    : errorMessage.includes("decision array")
+      ? "Use [] for an empty openQuestions or blockingInputs array; do not encode emptiness as a placeholder string such as None, N/A, or No questions."
+    : "requiredAssurance must be a JSON array with exactly one string, for example [\"deterministic\"]; never return the assurance class as a scalar string.";
   return [
     basePrompt,
     "",
-    `The previous response was invalid: ${error instanceof Error ? error.message : String(error)}`,
-    "requiredAssurance must be a JSON array with exactly one string, for example [\"deterministic\"]; never return the assurance class as a scalar string.",
+    `The previous response was invalid: ${errorMessage}`,
+    correction,
     "Return one corrected JSON object only. Preserve valid semantic meaning, include every field in RevisionRequirementSemanticSchema for complete requirements, and remove every host-owned or workflow field.",
     `PreviousResponse: ${response.slice(0, MAX_REQUIREMENT_RESPONSE_CHARS)}`,
   ].join("\n");
@@ -1291,7 +1479,7 @@ function parseRequirementDraftSemantic(text: string): GoalRequirementDraftSemant
     summary: requiredString(parsed.summary, "summary"),
     requirements: requirements.map((value, index) => parseSemanticRequirement(value, index)),
     nonGoals: requiredStringArray(parsed.nonGoals, "nonGoals"),
-    blockingInputs: requiredStringArray(parsed.blockingInputs, "blockingInputs"),
+    blockingInputs: requiredDecisionArray(parsed.blockingInputs, "blockingInputs"),
   };
   return semantic;
 }
@@ -1319,7 +1507,7 @@ function parseRequirementRevisionPayload(text: string): GoalRequirementDraftRevi
         summary: requiredString(draft.summary, "draft.summary"),
         requirements: requirements.map((value, index) => parseSemanticRequirement(value, index, "draft.requirements")),
         nonGoals: requiredStringArray(draft.nonGoals, "draft.nonGoals"),
-        blockingInputs: requiredStringArray(draft.blockingInputs, "draft.blockingInputs"),
+        blockingInputs: requiredDecisionArray(draft.blockingInputs, "draft.blockingInputs"),
       },
     };
   }
@@ -1371,7 +1559,9 @@ function parseSemanticPatch(value: unknown, path: string): GoalRequirementDraftS
     patch.blocking = object.blocking;
   }
   for (const key of ["userVisibleBehaviors", "businessRules", "verificationIntent", "assumptions", "openQuestions", "riskTags", "interactionContractRefs"] as const) {
-    if (key in object) patch[key] = requiredStringArray(object[key], `${path}.${key}`);
+    if (key in object) patch[key] = key === "openQuestions"
+      ? requiredDecisionArray(object[key], `${path}.${key}`)
+      : requiredStringArray(object[key], `${path}.${key}`);
   }
   if ("acceptanceCriteria" in object) {
     patch.acceptanceCriteria = requiredArray(object.acceptanceCriteria, `${path}.acceptanceCriteria`).map((criterion, index) => {
@@ -1383,7 +1573,6 @@ function parseSemanticPatch(value: unknown, path: string): GoalRequirementDraftS
         blocking: requiredBoolean(criterionObject.blocking, `${criterionPath}.blocking`),
         verificationIntent: requiredStringArray(criterionObject.verificationIntent, `${criterionPath}.verificationIntent`),
         requiredAssurance: requiredAssurance(criterionObject.requiredAssurance, `${criterionPath}.requiredAssurance`),
-        evidenceIntent: requiredEvidenceKinds(criterionObject.evidenceIntent, `${criterionPath}.evidenceIntent`),
       };
     });
   }
@@ -1414,7 +1603,6 @@ function parseSemanticRequirement(value: unknown, index: number, prefix = "requi
       blocking: requiredBoolean(criterionObject.blocking, `${criterionPath}.blocking`),
       verificationIntent: requiredStringArray(criterionObject.verificationIntent, `${criterionPath}.verificationIntent`),
       requiredAssurance: requiredAssurance(criterionObject.requiredAssurance, `${criterionPath}.requiredAssurance`),
-      evidenceIntent: requiredEvidenceKinds(criterionObject.evidenceIntent, `${criterionPath}.evidenceIntent`),
     };
   });
   const artifacts = requiredArray(object.expectedOutcomeArtifacts, `${path}.expectedOutcomeArtifacts`).map((artifact, artifactIndex) => {
@@ -1441,7 +1629,7 @@ function parseSemanticRequirement(value: unknown, index: number, prefix = "requi
     expectedOutcomeArtifacts: artifacts,
     verificationIntent: requiredStringArray(object.verificationIntent, `${path}.verificationIntent`),
     assumptions: requiredStringArray(object.assumptions, `${path}.assumptions`),
-    openQuestions: requiredStringArray(object.openQuestions, `${path}.openQuestions`),
+    openQuestions: requiredDecisionArray(object.openQuestions, `${path}.openQuestions`),
     riskTags: requiredStringArray(object.riskTags, `${path}.riskTags`),
     interactionContractRefs: requiredStringArray(object.interactionContractRefs, `${path}.interactionContractRefs`),
   };
@@ -1707,13 +1895,10 @@ function requiredStringArray(value: unknown, path: string): string[] {
   return requiredArray(value, path).map((entry, index) => requiredString(entry, `${path}.${index}`));
 }
 
-function requiredEvidenceKinds(value: unknown, path: string): EvidenceKind[] {
+function requiredDecisionArray(value: unknown, path: string): string[] {
   const values = requiredStringArray(value, path);
-  const unsupported = values.filter((item) => !VALID_EVIDENCE_KINDS.has(item));
-  if (unsupported.length > 0) {
-    throw new Error(`${path} contains unsupported evidence kinds: ${unsupported.join(", ")}; allowed values: ${EVIDENCE_KINDS.join(", ")}`);
-  }
-  return values as EvidenceKind[];
+  if (!decisionArrayValid(values)) throw new Error(`${path} must use [] when there is no unresolved decision (placeholder strings are invalid decision array entries)`);
+  return values;
 }
 
 function requiredAssurance(value: unknown, path: string): RequirementValidationMode[] {
@@ -1730,10 +1915,6 @@ function requiredAssurance(value: unknown, path: string): RequirementValidationM
 function requiredBoolean(value: unknown, path: string): boolean {
   if (typeof value !== "boolean") throw new Error(`${path} must be a boolean`);
   return value;
-}
-
-function evidenceKindArrayValid(value: unknown): value is EvidenceKind[] {
-  return stringArrayValid(value) && value.every((item) => VALID_EVIDENCE_KINDS.has(item));
 }
 
 function assuranceArrayValid(value: unknown): value is RequirementValidationMode[] {

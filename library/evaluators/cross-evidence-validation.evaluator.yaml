@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.cross-evidence-validation
 title: "Cross-Evidence Requirement Evaluator"
 scope: "software"
@@ -9,13 +9,6 @@ requiredInputs:
   - "requirementContract"
   - "criteriaSet"
   - "artifact.evidence-bundle-cross-validation"
-evidenceKinds:
-  - "artifact-ref"
-  - "file-diff"
-  - "human-approval"
-  - "test-result"
-  - "command-output"
-  - "policy-decision"
 verificationModes:
   - "deterministic"
   - "semantic_review"
@@ -23,36 +16,27 @@ verificationModes:
 verificationProcedures:
   - id: "structure-and-coverage-check"
     checkKind: "deterministic"
-    instruction: "Verify required fields, provenance metadata presence, and that each targeted criterion is linked to compatible evidence kinds in the artifact bundle."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "file-diff"
-      - "human-approval"
-      - "test-result"
-      - "command-output"
-      - "policy-decision"
+    instruction: "Verify the artifact payload against its declared JSON schema, confirm provenance metadata, and ensure each targeted criterion is linked to a compatible artifact contract."
+    acceptedArtifactContractRefs:
+      - "artifact.evidence-bundle-cross-validation"
+    acceptedObservationSchemaRefs: []
   - id: "cross-evidence-validation"
     checkKind: "semantic_review"
-    instruction: "Assess consistency across evidence types by confirming that diffs, execution outputs, approvals, and policy decisions do not conflict and collectively substantiate requirement criteria outcomes."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "file-diff"
-      - "human-approval"
-      - "test-result"
-      - "command-output"
-      - "policy-decision"
+    instruction: "Assess consistency across the accepted artifact payload and any accepted Host observations; confirm they do not conflict and collectively substantiate the targeted criteria."
+    acceptedArtifactContractRefs:
+      - "artifact.evidence-bundle-cross-validation"
+    acceptedObservationSchemaRefs: []
   - id: "independent-decision-attestation"
     checkKind: "human_approval"
-    instruction: "Require an independent reviewer attestation when human-approval or policy-decision evidence is part of the validation basis."
-    allowedEvidenceKinds:
-      - "human-approval"
-      - "policy-decision"
-      - "artifact-ref"
+    instruction: "Require an independent reviewer attestation when the frozen Criterion assurance contract requires human approval."
+    acceptedArtifactContractRefs:
+      - "artifact.evidence-bundle-cross-validation"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:
-  - "missing-required-evidence-kind"
-  - "unsupported-evidence-kind"
+  - "artifact-schema-missing"
+  - "observation-schema-unsupported"
   - "insufficient-provenance"
   - "cross-evidence-conflict"
   - "independence-attestation-missing"

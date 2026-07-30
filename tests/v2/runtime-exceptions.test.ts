@@ -504,7 +504,7 @@ test("runtime exception controller requires operator approval for rollback decis
     });
     const decision = await controller.decide(await controller.classify(exception));
 
-    assert.equal(decision.payload.path, "rollback-workspace");
+    assert.equal(decision.payload.path, "rollback-session");
     assert.equal(decision.payload.operatorApprovalRequired, true);
     assert.equal(decision.status, "waiting_operator_approval");
   } finally {

@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.vocabulary-entry-evidence
 title: "Vocabulary Entry Add/List Evidence Artifact"
 scope: "engineering"
@@ -12,28 +12,8 @@ semanticTags:
 artifactType: "vocabulary-entry-evidence"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "command-output"
-  - "test-result"
-  - "screenshot"
-  - "url"
-validationRules:
-  - "must-include-entry-records"
-  - "each-entry-requires-word-translation-example-sentence"
-  - "must-link-submitted-entry-to-visible-list-result"
-  - "must-reference-automated-test-and-command-evidence"
-  - "must-reference-browser-url-and-screenshot-evidence"
 schemaRef: "southstar.artifact.vocabulary_entry_evidence.v1"
-requiredFields:
-  - "entries"
-  - "submissionRecord"
-  - "listRecord"
-  - "testSummary"
-evidenceFields:
-  - "commandOutputs"
-  - "testResults"
-  - "uiUrls"
-  - "uiScreenshots"
+payloadSchema: {"type":"object","properties":{"entries":{"type":["string","number","boolean","object","array"]},"submissionRecord":{"type":["string","number","boolean","object","array"]},"listRecord":{"type":["string","number","boolean","object","array"]},"testSummary":{"type":["string","number","boolean","object","array"]}},"required":["entries","submissionRecord","listRecord","testSummary"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
   - "automated-test-run"

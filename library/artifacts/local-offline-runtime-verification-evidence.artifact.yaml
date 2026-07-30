@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.local-offline-runtime-verification-evidence
 title: "Local Offline Runtime Verification Evidence"
 scope: "software"
@@ -8,25 +8,8 @@ mediaTypes:
   - "text/plain"
   - "application/json"
   - "image/png"
-evidenceKinds:
-  - "command-output"
-  - "policy-decision"
-  - "screenshot"
-  - "test-result"
-  - "url"
-validationRules:
-  - "Must include startup command output demonstrating successful local application launch."
-  - "Must include browser-accessible local endpoint evidence with matching URL and screenshot context."
-  - "Must include automated test-result evidence for required local flows."
-  - "Must include policy-decision evidence that core functionality does not depend on external network integrations."
 schemaRef: "southstar.artifact.local_offline_runtime_verification_evidence.v1"
-requiredFields:
-  - "startupLogs"
-  - "localEndpoint"
-  - "browserReachabilityEvidence"
-  - "localFlowTestResults"
-  - "offlineDependencyPolicyDecision"
-evidenceFields: []
+payloadSchema: {"type":"object","properties":{"startupLogs":{"type":["string","number","boolean","object","array"]},"localEndpoint":{"type":["string","number","boolean","object","array"]},"browserReachabilityEvidence":{"type":["string","number","boolean","object","array"]},"localFlowTestResults":{"type":["string","number","boolean","object","array"]},"offlineDependencyPolicyDecision":{"type":["string","number","boolean","object","array"]}},"required":["startupLogs","localEndpoint","browserReachabilityEvidence","localFlowTestResults","offlineDependencyPolicyDecision"],"additionalProperties":false}
 provenanceRequirements:
   - "Evidence must originate from the same local workspace execution window."
   - "Startup logs, URL checks, and screenshots must reference the same reachable endpoint."

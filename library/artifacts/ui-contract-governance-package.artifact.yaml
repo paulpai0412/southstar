@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.ui-contract-governance-package
 title: "UI Contract Governance and Implementation Alignment Package"
 scope: "engineering"
@@ -13,31 +13,8 @@ mediaTypes:
   - "application/json"
   - "image/png"
   - "text/plain"
-evidenceKinds:
-  - "artifact-ref"
-  - "workspace-snapshot"
-  - "human-approval"
-  - "policy-decision"
-  - "screenshot"
-validationRules:
-  - "must include a readable UI contract describing structure, state transitions, and interaction rules"
-  - "must include a checkpoint matrix that can be mapped to implementation verification"
-  - "must include explicit approval or return decision records with policy rationale"
-  - "must include implementation alignment evidence linking workspace snapshot and browser captures"
 schemaRef: "southstar.artifact.ui_contract_governance_package.v1"
-requiredFields:
-  - "contractDocumentRef"
-  - "checkpointMatrix"
-  - "reviewDecisionRecords"
-  - "policyDecisionRecords"
-  - "implementationAlignmentRecords"
-  - "workspaceSnapshotRef"
-  - "capturedAt"
-evidenceFields:
-  - "reviewDecisionRecords"
-  - "policyDecisionRecords"
-  - "implementationAlignmentRecords"
-  - "workspaceSnapshotRef"
+payloadSchema: {"type":"object","properties":{"contractDocumentRef":{"type":["string","number","boolean","object","array"]},"checkpointMatrix":{"type":["string","number","boolean","object","array"]},"reviewDecisionRecords":{"type":["string","number","boolean","object","array"]},"policyDecisionRecords":{"type":["string","number","boolean","object","array"]},"implementationAlignmentRecords":{"type":["string","number","boolean","object","array"]},"workspaceSnapshotRef":{"type":["string","number","boolean","object","array"]},"capturedAt":{"type":["string","number","boolean","object","array"]}},"required":["contractDocumentRef","checkpointMatrix","reviewDecisionRecords","policyDecisionRecords","implementationAlignmentRecords","workspaceSnapshotRef","capturedAt"],"additionalProperties":false}
 provenanceRequirements:
   - "contract, review records, and alignment evidence must belong to the same governed review cycle"
   - "human approval evidence must identify approver context and decision timestamp"

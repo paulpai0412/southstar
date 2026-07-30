@@ -38,11 +38,11 @@ flowchart TD
   %% ========== Operator / UI Action ==========
   subgraph OP["Operator / UI 指令路徑"]
     N[UI Commands]
-    N -.-> O[task retry / fork-session / rollback-workspace<br/>/ request-revision<br/>→ recovery_decision / workflow_revision_request + history]
+    N -.-> O[task retry / fork-session / rollback-session<br/>/ request-revision<br/>→ recovery_decision / workflow_revision_request + history]
     N -.-> P[session fork / reset / rollback<br/>→ session_fork/reset/rollback + history]
     N --> Q[worktree snapshot]
     Q --> R[rollback-preview]
-    R --> S[rollback-workspace（有實際 git 動作）]
+    R --> S[rollback-session（有實際 git 動作）]
     S --> T[worktree_rollback + history]
   end
 
@@ -127,13 +127,11 @@ flowchart TD
 | `task fork-session` | recovery decision `fork-session` | 建新 branch session，task 回 `pending` | 是，由 scheduler 重建 context 後 submit | 否 |
 | `task reset-session` | recovery decision `reset-session` | 新 attempt/session，排除 checkpoint 後 failed suffix | 是，由 scheduler 重建 context 後 submit | 否 |
 | `task rollback-session` | recovery decision `rollback-session` | 需要 operator approval，workspace rollback + rollback marker | 是，由 scheduler 重建 context 後 submit | **是** |
-| `task rollback-workspace` | `/api/v2/runs/:runId/tasks/:taskId/rollback-workspace` | 寫 `recovery_decision` + event，等待 apply/approval | 否（queued intent） | 否 |
 | `worktree rollback` | `/api/v2/runs/:runId/worktree/rollback` | 寫 rollback 資源 + event | 不涉及新 run | **是（執行 git 操作）** |
 
 參考：
 - `src/v2/server/ui-routes.ts`
 - `src/v2/server/routes.ts`
-- `src/v2/session-recovery/postgres-controller.ts`
 - `src/v2/exceptions/recovery-decision-applier.ts`
 - `src/v2/scheduler/runnable-task-scheduler.ts`
 
@@ -153,7 +151,7 @@ flowchart TD
 
 - `POST /api/v2/runs/:runId/tasks/:taskId/retry`
 - `POST /api/v2/runs/:runId/tasks/:taskId/fork-session`
-- `POST /api/v2/runs/:runId/tasks/:taskId/rollback-workspace`
+- `POST /api/v2/runs/:runId/tasks/:taskId/rollback-session`
 - `POST /api/v2/runs/:runId/tasks/:taskId/request-revision`
 - `POST /api/v2/sessions/:sessionId/fork`
 - `POST /api/v2/sessions/:sessionId/reset`
@@ -186,7 +184,6 @@ flowchart TD
 - Callback ingestion：`src/v2/executor/postgres-tork-callback.ts`
 - UI command routes：`src/v2/server/ui-routes.ts`
 - Runtime command routes：`src/v2/server/routes.ts`
-- Recovery controller：`src/v2/session-recovery/postgres-controller.ts`
 - Recovery decision apply：`src/v2/exceptions/recovery-decision-applier.ts`
 - Read model（Sessions/Memory）：
   - `src/v2/read-models/postgres-core.ts`
@@ -201,5 +198,5 @@ Session recovery actions are now committed by Southstar, not directly by LLM out
 - Evaluator/policy classifies failure facts.
 - Southstar creates `before-recovery` checkpoints and `recovery_decision` resources.
 - Recovery rebuild creates immutable `context_packet` plus matching `task_envelope.agentPrompt`.
-- Pi-native rewind/fork/resume is an optimization and falls back to Southstar-native replay.
+- Pi-native rewind/fork/resume is not part of the canonical recovery path; recovery decisions are applied by Southstar and rescheduled through the scheduler.
 - Real Postgres E2E validates normal and abnormal managed context/session/memory propagation through Tork/Pi/Postgres.

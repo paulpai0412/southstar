@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.tool_definition_file.v1
+schemaVersion: southstar.library.tool_definition_file.v2
 id: tool.workspace-write
 title: Workspace Write
 scope: software
@@ -6,8 +6,5 @@ status: approved
 runtimeToolNames:
   - edit
   - write
-operations:
-  - edit_file
-  - apply_patch
-providesCapabilityRefs:
-  - capability.repo-write
+observationSchemaRefs:
+  - "southstar.observation.tool_execution.v1"

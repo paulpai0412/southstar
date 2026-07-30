@@ -875,8 +875,7 @@ function parseRequirement(value: unknown): GoalRequirementDraftView["requirement
     ) return null;
     const requiredAssurance = assuranceArray(criterion.requiredAssurance);
     const verificationIntent = nonEmptyStringArray(criterion.verificationIntent);
-    const evidenceIntent = strictStringArray(criterion.evidenceIntent);
-    if (!requiredAssurance || !verificationIntent || !evidenceIntent) return null;
+    if (!requiredAssurance || !verificationIntent) return null;
     return {
       id: criterion.id,
       version: criterion.version,
@@ -884,7 +883,6 @@ function parseRequirement(value: unknown): GoalRequirementDraftView["requirement
       blocking: criterion.blocking,
       verificationIntent,
       requiredAssurance,
-      evidenceIntent,
     };
   }).filter((criterion): criterion is GoalRequirementDraftView["requirements"][number]["acceptanceCriteria"][number] => Boolean(criterion));
   if (criteria.length !== value.acceptanceCriteria.length) return null;
@@ -975,7 +973,6 @@ function buildRequirementCoverageGraph(
           version: criterion.version,
           verificationIntent: criterion.verificationIntent,
           requiredAssurance: criterion.requiredAssurance,
-          evidenceIntent: criterion.evidenceIntent,
         },
       });
       addEdge(requirementKey, criterionKey, "has criterion");

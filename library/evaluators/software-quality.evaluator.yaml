@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.software-quality
 title: "Software Quality Evidence Evaluator"
 scope: "software"
@@ -8,13 +8,6 @@ validatesArtifactRefs:
 requiredInputs:
   - "artifact-ref"
   - "requirement-context"
-evidenceKinds:
-  - "artifact-ref"
-  - "command-output"
-  - "screenshot"
-  - "test-result"
-  - "url"
-  - "workspace-snapshot"
 verificationModes:
   - "deterministic"
   - "browser_interaction"
@@ -22,35 +15,27 @@ verificationModes:
 verificationProcedures:
   - id: "procedure.cross-evidence-validation"
     checkKind: "deterministic"
-    instruction: "Verify required evidence kinds are present, complete, and traceable to requirement criteria; confirm internal consistency of evidence metadata and references."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "command-output"
-      - "screenshot"
-      - "test-result"
-      - "url"
-      - "workspace-snapshot"
+    instruction: "Verify the accepted artifact payload against its declared JSON schema and confirm that its provenance and lineage references are complete for the targeted criteria."
+    acceptedArtifactContractRefs:
+      - "artifact.software-validation-evidence-bundle"
+    acceptedObservationSchemaRefs: []
   - id: "procedure.ui-proof-consistency"
     checkKind: "browser_interaction"
-    instruction: "Review screenshot and URL evidence and corroborate with referenced test results or artifacts for consistency of claimed behavior."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "url"
-      - "test-result"
-      - "artifact-ref"
+    instruction: "Review the accepted artifact payload and any accepted Host observations for consistency with the claimed behavior."
+    acceptedArtifactContractRefs:
+      - "artifact.software-validation-evidence-bundle"
+    acceptedObservationSchemaRefs: []
   - id: "procedure.implementation-corroboration"
     checkKind: "semantic_review"
-    instruction: "Correlate artifact references, workspace snapshots, command output, and test results to confirm implementation and verification coherence."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "workspace-snapshot"
-      - "command-output"
-      - "test-result"
+    instruction: "Correlate accepted artifact and observation refs to confirm implementation and verification coherence."
+    acceptedArtifactContractRefs:
+      - "artifact.software-validation-evidence-bundle"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:
-  - "missing-required-evidence"
-  - "incompatible-evidence-kind"
+  - "artifact-schema-missing"
+  - "observation-schema-incompatible"
   - "traceability-mismatch"
   - "evidence-integrity-failure"
   - "verification-check-failed"

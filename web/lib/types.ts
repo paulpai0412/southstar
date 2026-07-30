@@ -81,7 +81,6 @@ export interface GoalAcceptanceCriterionView {
   blocking: boolean;
   verificationIntent: string[];
   requiredAssurance: Array<"deterministic" | "browser_interaction" | "semantic_review" | "human_approval">;
-  evidenceIntent: string[];
 }
 
 export interface GoalRequirementView {

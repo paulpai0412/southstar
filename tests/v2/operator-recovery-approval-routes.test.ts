@@ -86,7 +86,7 @@ test("POST /api/v2/runs/:runId/recovery-decisions/:decisionId/apply applies an a
     assert.equal(envelope.ok, true);
     assert.equal(envelope.kind, "recovery-decision-apply");
     assert.equal(envelope.result.status, "blocked");
-    assert.match(envelope.result.reason, /unsupported recovery path rollback-workspace/);
+    assert.match(envelope.result.reason, /workspace snapshot evidence not found/);
 
     const persistedDecision = await getResourceByKeyPg(db, RECOVERY_DECISION_RESOURCE_TYPE, decision.resourceKey);
     assert.equal(persistedDecision?.status, "blocked");
@@ -172,96 +172,6 @@ test("POST /api/v2/runs/:runId/recovery-decisions/:decisionId/approval is idempo
     assert.equal(rejectionHistory.filter((event) => event.eventType === "recovery_decision.operator_decided").length, 1);
     assert.equal((await listResourcesPg(db, { resourceType: "operator_approval" })).filter((resource) => resource.runId === approved.payload.runId).length, 1);
     assert.equal((await listResourcesPg(db, { resourceType: "operator_approval" })).filter((resource) => resource.runId === rejected.payload.runId).length, 1);
-  } finally {
-    await db.close();
-  }
-});
-
-test("POST /api/v2/runs/:runId/recovery-decisions/:decisionId/approval rejects managed recovery decisions", async () => {
-  const db = await createTestPostgresDb();
-  try {
-    const runId = "run-operator-managed-rejected";
-    await seedRun(db, runId);
-    await upsertRuntimeResourcePg(db, {
-      id: "managed-decision-approval-test",
-      resourceType: RECOVERY_DECISION_RESOURCE_TYPE,
-      resourceKey: "managed-recovery:run-operator-managed-rejected:task-a",
-      runId,
-      taskId: "task-a",
-      sessionId: "session-a",
-      scope: "recovery",
-      status: "waiting_operator_approval",
-      title: "Managed recovery decision",
-      payload: {
-        schemaVersion: "southstar.managed-recovery-decision.v1",
-        recoveryDecisionId: "managed-decision-approval-test",
-        recoveryKey: "managed-recovery:run-operator-managed-rejected:task-a",
-        runId,
-        taskId: "task-a",
-        sessionId: "session-a",
-        strategy: "reprovision-hand",
-        reason: "managed recovery remains separate",
-      },
-      summary: { strategy: "reprovision-hand" },
-    });
-
-    const response = await postRecoveryDecisionApproval(db, runId, "managed-decision-approval-test", {
-      decision: "approved",
-      reason: "should not touch managed recovery",
-    });
-
-    assert.equal(response.status, 400);
-    const envelope = await response.json() as { ok: false; error: string };
-    assert.equal(envelope.ok, false);
-    assert.match(envelope.error, /runtime recovery decision not found: managed-decision-approval-test/);
-    const managed = await getResourceByKeyPg(db, RECOVERY_DECISION_RESOURCE_TYPE, "managed-recovery:run-operator-managed-rejected:task-a");
-    assert.equal(managed?.status, "waiting_operator_approval");
-    assert.equal((await listResourcesPg(db, { resourceType: "operator_approval" })).filter((resource) => resource.runId === runId).length, 0);
-  } finally {
-    await db.close();
-  }
-});
-
-test("POST /api/v2/runs/:runId/recovery-decisions/:decisionId/apply rejects managed recovery decisions without writes", async () => {
-  const db = await createTestPostgresDb();
-  try {
-    const runId = "run-operator-managed-apply-rejected";
-    const decisionId = "managed-decision-apply-test";
-    const resourceKey = "managed-recovery:run-operator-managed-apply-rejected:task-a";
-    await seedRun(db, runId);
-    await upsertRuntimeResourcePg(db, {
-      id: decisionId,
-      resourceType: RECOVERY_DECISION_RESOURCE_TYPE,
-      resourceKey,
-      runId,
-      taskId: "task-a",
-      sessionId: "session-a",
-      scope: "recovery",
-      status: "approved",
-      title: "Managed recovery decision",
-      payload: {
-        schemaVersion: "southstar.managed-recovery-decision.v1",
-        decisionId,
-        recoveryDecisionId: decisionId,
-        recoveryKey: resourceKey,
-        runId,
-        taskId: "task-a",
-        sessionId: "session-a",
-        strategy: "reprovision-hand",
-        reason: "managed recovery remains separate",
-      },
-      summary: { strategy: "reprovision-hand" },
-    });
-
-    const response = await postRecoveryDecisionApply(db, runId, decisionId);
-
-    assert.equal(response.status, 400);
-    const envelope = await response.json() as { ok: false; error: string };
-    assert.equal(envelope.ok, false);
-    assert.match(envelope.error, /runtime recovery decision not found: managed-decision-apply-test/);
-    const managed = await getResourceByKeyPg(db, RECOVERY_DECISION_RESOURCE_TYPE, resourceKey);
-    assert.equal(managed?.status, "approved");
-    assert.equal((await listResourcesPg(db, { resourceType: "recovery_execution" })).filter((resource) => resource.runId === runId).length, 0);
   } finally {
     await db.close();
   }

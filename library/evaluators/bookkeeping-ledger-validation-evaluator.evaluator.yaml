@@ -1,0 +1,51 @@
+schemaVersion: southstar.library.evaluator_profile_file.v2
+id: evaluator.bookkeeping-ledger-validation-evaluator
+title: "Bookkeeping Ledger Validation Evaluator"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "transactions"
+  - "ledger-crud"
+  - "local-web-app"
+  - "ledger-summary"
+  - "persistence-continuity"
+validatesArtifactRefs:
+  - "artifact.bookkeeping-ledger-validation-evidence"
+requiredInputs:
+  - "artifact.bookkeeping-ledger-validation-evidence"
+verificationModes:
+  - "browser_interaction"
+  - "deterministic"
+  - "semantic_review"
+verificationProcedures:
+  - id: "verify-bookkeeping-ui-crud"
+    checkKind: "browser_interaction"
+    instruction: "Review the submitted evidence to confirm the local startup URL opens a browser-accessible bookkeeping UI and that screenshots demonstrate create, list, edit, and delete transaction flows for persisted ledger records."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-ledger-validation-evidence"
+    acceptedObservationSchemaRefs: []
+  - id: "verify-bookkeeping-ledger-tests"
+    checkKind: "deterministic"
+    instruction: "Review deterministic test output in the evidence artifact to confirm persisted ledger transaction creation, update, deletion, and summary derivation are covered and pass reproducibly."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-ledger-validation-evidence"
+    acceptedObservationSchemaRefs: []
+  - id: "verify-bookkeeping-summary-and-continuity"
+    checkKind: "semantic_review"
+    instruction: "Review the evidence artifact to confirm displayed income, expense, and balance values reconcile with ledger records and that the same transactions and summaries remain correct after browser refresh and full application restart."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-ledger-validation-evidence"
+    acceptedObservationSchemaRefs: []
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-ui-evidence"
+  - "missing-crud-coverage"
+  - "missing-persistence-proof"
+  - "summary-mismatch"
+  - "refresh-continuity-failed"
+  - "restart-continuity-failed"
+  - "insufficient-test-coverage"
+importDraftId: "library-import-goal-7bf97e179179475d69d0f5f95ad917ad"
+importCandidateKey: "evaluator.bookkeeping-ledger-validation-evaluator"

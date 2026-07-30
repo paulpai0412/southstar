@@ -7,6 +7,7 @@ import {
   materializeWorkflowTaskProfileOverrides,
 } from "../../src/v2/orchestration/manifest-acceptance.ts";
 import type { SouthstarWorkflowManifest } from "../../src/v2/manifests/types.ts";
+import { emptyTaskResultContract } from "./fixtures/runtime-manifest-primitives.ts";
 
 const composition = { schemaVersion: "southstar.workflow_composition_plan.v1", tasks: [] };
 const acceptedComposition: WorkflowCompositionValidationResult = { ok: true, issues: [] };
@@ -22,8 +23,9 @@ function workflow(): SouthstarWorkflowManifest {
       name: "task",
       dependsOn: [],
       agentProfileRef: "profile",
+      resultContract: emptyTaskResultContract(),
       execution: { engine: "tork", command: ["southstar-agent-runner"], infraRetry: { maxAttempts: 1 } },
-      rootSession: { validator: "schema-evaluator-v1", maxRepairAttempts: 1 },
+      rootSession: { maxRepairAttempts: 1 },
       subagents: [{ id: "agent", harnessId: "harness", prompt: "run" }],
     }],
     agentProfiles: [{
@@ -37,7 +39,6 @@ function workflow(): SouthstarWorkflowManifest {
       budgetPolicy: {},
     }],
     harnessDefinitions: [{ id: "harness" }],
-    evaluators: [{ id: "schema-evaluator-v1" }],
     compiledFrom: {
       sourceKind: "library_primitives",
       compilerVersion: "library-constrained-compiler-v1",

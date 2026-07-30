@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.vocabulary-collection-ui-evidence
 title: "Vocabulary Collection UI Evidence"
 scope: "software"
@@ -11,20 +11,8 @@ artifactType: "vocabulary_collection_state"
 mediaTypes:
   - "application/json"
   - "image/png"
-evidenceKinds:
-  - "screenshot"
-  - "url"
-validationRules:
-  - "must capture a persisted vocabulary collection snapshot after a create-entry action"
-  - "must include evidence for both submission interaction and resulting collection visibility"
-  - "must include required-field validation outcomes when submission is rejected"
 schemaRef: "southstar.artifact.vocabulary_collection_state.v1"
-requiredFields:
-  - "collectionSnapshot"
-  - "entryMutation"
-  - "validationFeedback"
-  - "evidence"
-evidenceFields: []
+payloadSchema: {"type":"object","properties":{"collectionSnapshot":{"type":["string","number","boolean","object","array"]},"entryMutation":{"type":["string","number","boolean","object","array"]},"validationFeedback":{"type":["string","number","boolean","object","array"]},"evidence":{"type":["string","number","boolean","object","array"]}},"required":["collectionSnapshot","entryMutation","validationFeedback","evidence"],"additionalProperties":false}
 provenanceRequirements:
   - "derived-from-browser-interaction"
   - "captures-post-action-ui-state"

@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.reminder-refresh-persistence-evaluator
 title: "Reminder Refresh Persistence Evaluator"
 scope: "engineering"
@@ -10,30 +10,27 @@ validatesArtifactRefs:
   - "artifact.reminder-refresh-persistence-report"
 requiredInputs:
   - "reminderRefreshPersistenceReport"
-evidenceKinds:
-  - "screenshot"
-  - "workspace-snapshot"
 verificationModes:
   - "browser_interaction"
 verificationProcedures:
   - id: "verify-reminder-content-and-time-persist-after-refresh"
     checkKind: "browser_interaction"
     instruction: "Verify that after creating a reminder and refreshing, the original reminder content and reminder time remain visible."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.reminder-refresh-persistence-report"
+    acceptedObservationSchemaRefs: []
   - id: "verify-completed-reminder-state-persists-after-refresh"
     checkKind: "browser_interaction"
     instruction: "Verify that after marking a reminder completed and refreshing, the reminder remains in completed state."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.reminder-refresh-persistence-report"
+    acceptedObservationSchemaRefs: []
   - id: "verify-refresh-persistence-evidence-completeness"
     checkKind: "browser_interaction"
     instruction: "Verify that paired pre-refresh and post-refresh evidence demonstrates continuity of reminder data and completion status."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.reminder-refresh-persistence-report"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

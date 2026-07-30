@@ -1,6 +1,6 @@
 Southstar
 New
-/tmp/southstar-chat-e2e-workspace-TqQKXO
+/tmp/southstar-chat-e2e-workspace-RgBVW9
 WORKFLOW SESSIONS
 No workflow sessions
 WORKFLOW LIBRARY
@@ -13,29 +13,29 @@ Chat
 Library
 Workflow
 Operator
-3k
-1k
-28k
-$0.03
+17k
+413
+14k
+$0.05
 
-/southstar Build the smallest useful local vocabulary flashcard system in this workspace. Keep the confirmed requirement list concise: produce exactly two blocking requirements (R1 add/list words with translation and example, R2 run a quiz with persisted answers and session/cumulative accuracy), and do not split these into extra cosmetic or infrastructure requirements. Model the R1 and R2 implementation slices as independent where possible so they can run in parallel over the shared local workspace; each verify slice should depend only on its own implementation. Each requirement must be verifiable with automated tests and a browser-accessible local UI. The product must produce a vocabulary-specific persisted-answer and accuracy evidence artifact contract; generic repository implementation or verification reports do not represent that product outcome. Do not use external services or network integrations.
+/southstar Build the smallest useful local bookkeeping web app in this workspace. Use a single local user, USD currency, ISO dates, no authentication, and no external services or network integrations. Keep the confirmed requirement list concise: produce exactly two blocking requirements (R1 create, list, edit, and delete income or expense transactions with date, description, and positive amount, persisted in the ledger; R2 display total income, total expense, and balance derived from that ledger, and preserve the same records and summaries after browser refresh and application restart). Do not split these into extra cosmetic or infrastructure requirements. Model the R1 and R2 implementation slices as independent where possible so they can run in parallel over the shared local workspace; each verify slice should depend only on its own implementation. Each requirement must be verifiable with automated tests and a browser-accessible local UI. The product must produce bookkeeping-specific webapp outcome evidence covering startup URL, transaction CRUD, summary reconciliation, and persistence continuity; generic repository implementation or verification reports do not represent that product outcome. Implementation nodes own source changes and bounded deterministic tests only. Evidence nodes own browser commands, startup URL, refresh/restart checks, and screenshots; verify nodes consume only accepted upstream evidence and never rerun browser commands. Every command must have a bounded timeout and must clean up any child process before returning.
 
 Copy
-下午02:57
-GPT-5.3 Codex
+下午01:18
+GPT-5.4
 Thinking
 read
 /home/timmypai/apps/southstar/.pi/skills/southstar/SKILL.md
-8s
-362 in · 406 out · 13,824 cache · $0.0087
-GPT-5.3 Codex
+5s
+14,300 in · 52 out · $0.0365
+GPT-5.4
 Thinking
 southstar_workflow_run_goal
-Build the smallest useful local vocabulary flashcard system in this workspace. Keep the confirmed requirement list conci
-136s
+Build the smallest useful local bookkeeping web app in this workspace. Use a single local user, USD currency, ISO dates,
+40s
 Southstar · Requirements
-Deliver the smallest useful local vocabulary flashcard product in this workspace with exactly two core outcomes: (R1) add/list vocabulary entries with translation and example, and (R2) run a quiz that persists answers and reports session plus cumulative accuracy. Both outcomes must be verifiable by automated tests and through a local browser UI, with no external services.
-draft draft-goal-requirements-1af3b5c45acc · requirements_review · rev 1
+Interpret the goal as a minimal local bookkeeping web app with exactly two blocking product requirements: transaction ledger CRUD and derived bookkeeping summaries, both available through a local browser UI and both persisting across refresh and application restart without auth or external services.
+draft draft-goal-requirements-32ce8bb42188 · requirements_review · rev 1
 2 requirements
 2/2 complete
 How to answer blockers and complete this step
@@ -43,69 +43,75 @@ How to answer blockers and complete this step
 0 inferred
 2 required
 clarification clear
-R1 R1 Add and list vocabulary words with translation and example
-req-c50bb8202be2
+R1 R1. Ledger transaction CRUD
+req-c8dfece8db94
 explicit
 required
 ✓ Complete
-Users can add vocabulary entries (word, translation, example) and view them in a local UI list backed by local persistence.
-Semantic coverage: vocabulary · flashcards · word-management
-C1 · Submitting a valid word, translation, and example persists one vocabulary record that is retrievable by the word-list data path.
-Required
-v1
-Assurance: Deterministic
-Verification: Run automated tests that create a vocabulary entry and then query list retrieval from local persistence.
-C2 · The local browser UI provides an add-word form and displays the saved entry with word, translation, and example in the list after submission.
+The web app lets a single local user create, list, edit, and delete income or expense transactions, each with an ISO date, description, and positive USD amount, and persists those ledger records locally.
+Semantic coverage: bookkeeping · ledger · transactions · crud
+C1 · The local web UI allows the user to create income and expense transactions with ISO date, description, and positive amount fields.
 Required
 v1
 Assurance: Browser Interaction
-Verification: Open the local UI route, submit an entry, and visually confirm it appears in the list.
-C3 · Automated tests fail when any saved vocabulary record omits word, translation, or example fields.
+Verification: Use automated tests to validate transaction creation rules and persisted ledger writes. · Use a browser-accessible local UI to confirm transaction creation flows are available and usable.
+C2 · The local web UI displays the persisted ledger transactions in a list the user can review.
 Required
 v1
-Assurance: Deterministic
-Verification: Run automated validation tests for required vocabulary fields in saved records.
-3 AC
+Assurance: Browser Interaction
+Verification: Use automated tests to verify persisted ledger records are returned for listing. · Use a browser-accessible local UI to confirm created records appear in the ledger list.
+C3 · The local web UI allows the user to edit an existing transaction and shows the updated transaction values afterward.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Use automated tests to verify ledger updates persist correctly. · Use a browser-accessible local UI to confirm edited values are visible after saving.
+C4 · The local web UI allows the user to delete an existing transaction and no longer shows that transaction in the ledger list afterward.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Use automated tests to verify ledger deletes remove persisted records. · Use a browser-accessible local UI to confirm deleted records are no longer listed.
+C5 · The same ledger transaction records remain available after browser refresh and application restart.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Use automated tests to verify local persistence survives app reloads. · Use browser evidence to confirm records remain after refresh and after restarting the application.
+5 AC
 ready
 coverage unknown
-visual review
-Visual contracts
-✓ Confirmed · vocabulary-entry-list-screen
-R2 R2 Run quiz with persisted answers and session/cumulative accuracy
-req-1faebc939722
+no visual contract
+R2 R2. Derived bookkeeping summaries
+req-121b70d1b3b9
 explicit
 required
 ✓ Complete
-Users can run a vocabulary quiz in a local UI where each submitted answer is persisted, and the product shows both session accuracy and cumulative accuracy from persisted answer history.
-Semantic coverage: vocabulary · quiz · accuracy-tracking
-C1 · Each quiz answer submission creates a persisted answer record linked to a vocabulary item and containing user answer, correctness, and session identifier.
-Required
-v1
-Assurance: Deterministic
-Verification: Run automated tests that submit quiz answers and assert persisted record contents.
-C2 · Session accuracy and cumulative accuracy values are computed correctly from persisted answer records.
-Required
-v1
-Assurance: Deterministic
-Verification: Run automated tests with known answer histories and assert expected accuracy outputs.
-C3 · The local quiz UI visibly shows both session accuracy and cumulative accuracy after answers are submitted.
+The web app displays total income, total expense, and balance derived from the persisted ledger, and preserves the same summaries after browser refresh and application restart.
+Semantic coverage: bookkeeping · summaries · balance · reconciliation
+C1 · The local web UI displays total income derived from persisted income transactions in the ledger.
 Required
 v1
 Assurance: Browser Interaction
-Verification: Open the local quiz UI, answer questions, and visually confirm both accuracy metrics are shown.
-C4 · The produced evidence artifacts include vocabulary-specific persisted answer history and vocabulary-specific accuracy summaries rather than generic repository verification reports.
+Verification: Use automated tests to verify income totals are computed from ledger records. · Use a browser-accessible local UI to confirm the displayed total income matches the visible ledger data.
+C2 · The local web UI displays total expense derived from persisted expense transactions in the ledger.
 Required
 v1
-Assurance: Deterministic
-Verification: Inspect generated product artifacts and confirm they contain vocabulary answer and accuracy data structures.
+Assurance: Browser Interaction
+Verification: Use automated tests to verify expense totals are computed from ledger records. · Use a browser-accessible local UI to confirm the displayed total expense matches the visible ledger data.
+C3 · The local web UI displays a balance equal to total income minus total expense derived from the persisted ledger.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Use automated tests to verify balance calculation from ledger records. · Use a browser-accessible local UI to confirm the displayed balance reconciles with the visible income and expense totals.
+C4 · The displayed total income, total expense, and balance remain the same after browser refresh and application restart when the ledger records are unchanged.
+Required
+v1
+Assurance: Browser Interaction
+Verification: Use automated tests to verify summary derivation from persisted data after restart. · Use browser evidence to confirm summary continuity after refresh and after restarting the application.
 4 AC
 ready
 coverage unknown
-visual review
-Visual contracts
-✓ Confirmed · quiz-session-accuracy-screen
+no visual contract
 Coverage preview
-9 nodes · 7 edges
+11 nodes · 9 edges
 Requirement coverage currently available from the Goal Requirements read model.
 Drag on
 Reset
@@ -119,42 +125,51 @@ has criterion
 has criterion
 has criterion
 has criterion
-Requirement req-c50bb8202be2
+has criterion
+has criterion
+Requirement req-c8dfece8db94
 requirement
-AC criterion-44499e52ace9
+AC criterion-5cf6d8e03225
 acceptance_criteria
-AC criterion-661c6483c063
+AC criterion-160fde7b574d
 acceptance_criteria
-AC criterion-88361d2ef9e1
+AC criterion-cf8e3af2432a
 acceptance_criteria
-Requirement req-1faebc939722
+AC criterion-525411df255a
+acceptance_criteria
+AC criterion-93c1d52e9894
+acceptance_criteria
+Requirement req-121b70d1b3b9
 requirement
-AC criterion-dad8e51a7ead
+AC criterion-ce154adce036
 acceptance_criteria
-AC criterion-959d602b7649
+AC criterion-028a746e8b6b
 acceptance_criteria
-AC criterion-49ba903eaa0d
+AC criterion-6d889e54f26f
 acceptance_criteria
-AC criterion-bb8083b33ad2
+AC criterion-9f979cce19d5
 acceptance_criteria
-Requirement req-c50bb8202be2
-AC criterion-44499e52ace9
-AC criterion-661c6483c063
-AC criterion-88361d2ef9e1
-Requirement req-1faebc939722
-AC criterion-dad8e51a7ead
-AC criterion-959d602b7649
-AC criterion-49ba903eaa0d
-AC criterion-bb8083b33ad2
+Requirement req-c8dfece8db94
+AC criterion-5cf6d8e03225
+AC criterion-160fde7b574d
+AC criterion-cf8e3af2432a
+AC criterion-525411df255a
+AC criterion-93c1d52e9894
+Requirement req-121b70d1b3b9
+AC criterion-ce154adce036
+AC criterion-028a746e8b6b
+AC criterion-6d889e54f26f
+AC criterion-9f979cce19d5
 
-Non-goals: External services, cloud sync, or network-based integrations. · Authentication, multi-user collaboration, or account management. · Advanced learning features (for example spaced repetition scheduling) beyond the two required outcomes. · Cosmetic UI enhancements that do not change R1 or R2 product behavior.
+Non-goals: Multi-user support. · Authentication or authorization. · Non-USD currencies. · Non-ISO date formats. · External services, bank feeds, or network integrations. · Additional cosmetic, reporting, analytics, or infrastructure requirements beyond the two blocking requirements.
 
 Host marked this requirement draft confirmable.
 Confirm requirements
-2,506 in · 860 out · 13,824 cache · $0.0188
-下午02:58
-Waiting for model...
+2,266 in · 361 out · 13,824 cache · $0.0145
+下午01:18
+GPT-5.4
+/southstar Build the smallest useful local bookkeeping web app in this workspace. Use a single local user, USD currency, ISO dates, no authentication, and no external services or network integrations.
 Steer
 Follow-up
-GPT-5.3 Codex
+GPT-5.4
 Stop

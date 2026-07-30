@@ -59,18 +59,30 @@ export type BudgetPolicy = {
   maxWallTimeSeconds?: number;
 };
 
+import type { JsonSchema } from "./json-schema.ts";
+
 export type ArtifactContract = {
   id: string;
   artifactType: string;
-  requiredFields: string[];
-  evidenceFields: string[];
-  mediaTypes?: string[];
-  validationRules?: string[];
-  evidenceKinds?: string[];
-  schemaRef?: string;
-  provenanceRequirements?: string[];
-  libraryObjectRef?: string;
-  libraryVersionRef?: string;
+  schemaRef: string;
+  payloadSchema: JsonSchema;
+  mediaTypes: string[];
+  provenanceRequirements: string[];
+  libraryObjectRef: string;
+  libraryVersionRef: string;
+};
+
+export type ToolObservationContract = {
+  runtimeToolNames: string[];
+  observationSchemaRefs: string[];
+};
+
+export type EvaluatorProcedureContract = {
+  id: string;
+  checkKind: string;
+  instruction: string;
+  acceptedArtifactContractRefs: string[];
+  acceptedObservationSchemaRefs: string[];
 };
 
 export type EvaluatorPipelineDefinition = {
@@ -81,14 +93,6 @@ export type EvaluatorPipelineDefinition = {
   resultSchemaRef?: string;
   artifactContractRefs?: string[];
   validationBindingIds?: string[];
-  onFailure: {
-    defaultStrategy:
-      | "retry-same-agent"
-      | "fork-from-checkpoint"
-      | "rollback-workspace"
-      | "request-workflow-revision"
-      | "ask-human";
-  };
 };
 
 export type EvaluatorPipeline = EvaluatorPipelineDefinition;
@@ -160,11 +164,3 @@ export type WorkspacePolicyDefinition = {
 };
 
 export type WorkspacePolicy = WorkspacePolicyDefinition;
-
-export type StopConditionDefinition = {
-  id: string;
-  type: "artifact-accepted" | "tests-passed" | "checker-passed" | "human-approved" | "custom";
-  evaluatorRefs: string[];
-};
-
-export type StopCondition = StopConditionDefinition;

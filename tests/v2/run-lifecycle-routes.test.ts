@@ -227,45 +227,6 @@ test("run lifecycle blocked dry run returns blocked without mutating a paused ru
   }
 });
 
-test("run lifecycle cancel keeps a cancelled run terminal when a late callback arrives", async () => {
-  const db = await createTestPostgresDb();
-  try {
-    await seedLifecycleRun(db, { runId: "run-lifecycle-late-callback", status: "running" });
-    await seedActiveExecutionResources(db, "run-lifecycle-late-callback");
-    const context = {
-      db,
-      plannerClient: { generate: async () => { throw new Error("planner not used"); } },
-      executorProvider: { executorType: "tork" as const, submit: async () => { throw new Error("executor not used"); } },
-    };
-
-    await readOk(await handleRuntimeRoute(context, request("POST", "/api/v2/runs/run-lifecycle-late-callback/cancel", {
-      ...commandBody("cmd-run-late-callback-cancel"),
-      payload: { cancelActiveJobs: true },
-    })));
-    assert.equal(await runStatus(db, "run-lifecycle-late-callback"), "cancelled");
-
-    const callback = await readOk<{ accepted: boolean; ignoredRunStatus?: string }>(
-      await handleRuntimeRoute(context, request("POST", "/api/v2/tork/callback", {
-        runId: "run-lifecycle-late-callback",
-        taskId: "task-a",
-        rootSessionId: "root-a",
-        attemptId: "attempt-1",
-        ok: true,
-        attempts: 1,
-        artifact: { kind: "implementation_report", summary: "late callback should not reopen run" },
-        metrics: {},
-        events: [],
-      })),
-    );
-
-    assert.equal(callback.result.accepted, false);
-    assert.equal(callback.result.ignoredRunStatus, "cancelled");
-    assert.equal(await runStatus(db, "run-lifecycle-late-callback"), "cancelled");
-  } finally {
-    await db.close();
-  }
-});
-
 async function seedLifecycleRun(db: TestPostgresDb, input: { runId: string; status: string }): Promise<void> {
   await createWorkflowRunPg(db, {
     id: input.runId,

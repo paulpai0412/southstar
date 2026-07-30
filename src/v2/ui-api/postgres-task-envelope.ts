@@ -84,6 +84,7 @@ async function buildPostgresTaskEnvelopeFromLatestContext(db: SouthstarDb, input
       vaultLeasePolicyRefs: libraryRefs(task.vaultLeasePolicyRefs),
     },
     artifactContracts,
+    resultContract: task.resultContract,
     evaluatorPipeline,
     session: { sessionId: rootSessionId, maxRepairAttempts: task.rootSession.maxRepairAttempts },
     ...(workspace ? { workspace } : {}),

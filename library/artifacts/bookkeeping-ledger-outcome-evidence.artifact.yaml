@@ -1,0 +1,26 @@
+schemaVersion: southstar.library.artifact_contract_file.v2
+id: artifact.bookkeeping-ledger-outcome-evidence
+title: "Bookkeeping Ledger Outcome Evidence"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "ledger"
+  - "transactions"
+  - "crud"
+  - "summaries"
+  - "balance"
+  - "persistence"
+artifactType: "bookkeeping-ledger-outcome-evidence"
+mediaTypes:
+  - "application/json"
+schemaRef: "southstar.artifact.bookkeeping_ledger_outcome_evidence.v2"
+payloadSchema: {"type":"object","required":["startupUrl","transactionValidation","transactionCrudFlows","summaryReconciliation","continuityChecks","evidenceIndex"],"properties":{"startupUrl":{"type":"string"},"evidenceIndex":{"type":"object","required":["commandOutputs","screenshots","testResults","urls"],"properties":{"urls":{"type":"array","items":{"type":"string"},"minItems":1},"screenshots":{"type":"array","items":{"type":"string"},"minItems":1},"testResults":{"type":"array","items":{"type":"string"},"minItems":1},"commandOutputs":{"type":"array","items":{"type":"string"},"minItems":1}}},"continuityChecks":{"type":"object","required":["afterRefresh","afterRestart"],"properties":{"afterRefresh":{"type":"object","required":["preRefreshRef","postRefreshRef","matchConfirmed","screenshotRef"],"properties":{"preRefreshRef":{"type":"string"},"screenshotRef":{"type":"string"},"matchConfirmed":{"type":"boolean"},"postRefreshRef":{"type":"string"}}},"afterRestart":{"type":"object","required":["preRestartRef","postRestartRef","matchConfirmed","startupUrlRef","screenshotRef"],"properties":{"preRestartRef":{"type":"string"},"screenshotRef":{"type":"string"},"startupUrlRef":{"type":"string"},"matchConfirmed":{"type":"boolean"},"postRestartRef":{"type":"string"}}}}},"transactionCrudFlows":{"type":"array","items":{"type":"object","required":["operation","urlRef","beforeStateRef","afterStateRef","screenshotRef"],"properties":{"urlRef":{"type":"string"},"operation":{"enum":["create","edit","delete"],"type":"string"},"afterStateRef":{"type":"string"},"screenshotRef":{"type":"string"},"beforeStateRef":{"type":"string"}}},"minItems":3},"summaryReconciliation":{"type":"array","items":{"type":"object","required":["command","incomeTotal","expenseTotal","balance","result","testResultRef"],"properties":{"result":{"enum":["passed","failed"],"type":"string"},"balance":{"type":"number"},"command":{"type":"string"},"incomeTotal":{"type":"number"},"expenseTotal":{"type":"number"},"testResultRef":{"type":"string"}}},"minItems":1},"transactionValidation":{"type":"array","items":{"type":"object","required":["command","assertedRules","result","outputRef"],"properties":{"result":{"enum":["passed","failed"],"type":"string"},"command":{"type":"string"},"outputRef":{"type":"string"},"assertedRules":{"type":"array","items":{"type":"string"},"minItems":1}}},"minItems":1}}}
+provenanceRequirements:
+  - "workspace-artifact"
+  - "command-output"
+  - "screenshot"
+  - "test-result"
+  - "url"
+importDraftId: "library-import-goal-79c3c32097a356ee11ec77d39b7205d2"
+importCandidateKey: "artifact.bookkeeping-ledger-outcome-evidence"

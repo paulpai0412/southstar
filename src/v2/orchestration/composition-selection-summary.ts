@@ -93,7 +93,6 @@ export function collectSelectedRefs(
     addRefs(selectedRefs, task.instructionRefs);
     addRefs(selectedRefs, task.inputArtifactRefs);
     addRefs(selectedRefs, task.outputArtifactRefs);
-    addRefs(selectedRefs, task.recoveryStrategyRefs);
     if (task.contextPolicyRef) selectedRefs.add(task.contextPolicyRef);
     if (task.workspacePolicyRef) selectedRefs.add(task.workspacePolicyRef);
   }

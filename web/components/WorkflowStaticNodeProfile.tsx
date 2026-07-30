@@ -53,7 +53,7 @@ export function WorkflowStaticNodeProfile({ node }: { node: WorkflowDagNode }) {
         </section>
         {node.profileResourcePath && (
           <section style={cardStyle}>
-            <h2 style={titleStyle}>Legacy resource path</h2>
+            <h2 style={titleStyle}>Library source path</h2>
             <p style={{ ...bodyStyle, fontFamily: "var(--font-mono)", overflowWrap: "anywhere" }}>
               {node.profileResourcePath}
             </p>

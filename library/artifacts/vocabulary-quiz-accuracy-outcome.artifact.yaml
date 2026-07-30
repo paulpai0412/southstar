@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.vocabulary-quiz-accuracy-outcome
 title: "Vocabulary Quiz Accuracy Outcome"
 scope: "engineering"
@@ -10,33 +10,8 @@ semanticTags:
 artifactType: "vocabulary-quiz-outcome"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "artifact-ref"
-  - "command-output"
-  - "screenshot"
-  - "test-result"
-  - "url"
-  - "workspace-snapshot"
-validationRules:
-  - "rule.vocabulary-quiz-outcome.schema-valid"
-  - "rule.vocabulary-quiz-outcome.answer-records-present"
-  - "rule.vocabulary-quiz-outcome.accuracy-values-valid"
-  - "rule.vocabulary-quiz-outcome.persistence-traceable"
 schemaRef: "southstar.artifact.vocabulary_quiz_accuracy_outcome.v1"
-requiredFields:
-  - "quizSetRef"
-  - "sessionRef"
-  - "answerRecords"
-  - "sessionAccuracy"
-  - "cumulativeAccuracy"
-  - "persistedAt"
-evidenceFields:
-  - "artifactRef"
-  - "commandOutputRefs"
-  - "testResultRefs"
-  - "uiScreenshotRefs"
-  - "uiUrls"
-  - "workspaceSnapshotRef"
+payloadSchema: {"type":"object","properties":{"quizSetRef":{"type":["string","number","boolean","object","array"]},"sessionRef":{"type":["string","number","boolean","object","array"]},"answerRecords":{"type":["string","number","boolean","object","array"]},"sessionAccuracy":{"type":["string","number","boolean","object","array"]},"cumulativeAccuracy":{"type":["string","number","boolean","object","array"]},"persistedAt":{"type":["string","number","boolean","object","array"]}},"required":["quizSetRef","sessionRef","answerRecords","sessionAccuracy","cumulativeAccuracy","persistedAt"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
   - "execution-evidence-linkage"

@@ -48,6 +48,7 @@ export async function collectContextSourcesPg(
 ): Promise<CollectContextSourcesResult> {
   const [
     artifactCandidates,
+    observationCandidates,
     rawEventRefs,
     checkpointCandidates,
     failureArtifactCandidates,
@@ -56,6 +57,7 @@ export async function collectContextSourcesPg(
     pendingMemoryRefs,
   ] = await Promise.all([
     acceptedArtifactCandidates(db, input),
+    acceptedObservationCandidates(db, input),
     sessionEventRefs(db, input),
     checkpointCandidatesForRefs(db, input),
     failureArtifactCandidatesForRefs(db, input),
@@ -70,18 +72,56 @@ export async function collectContextSourcesPg(
     transformRefs: [],
     checkpointRefs: input.checkpointRefs,
     artifactRefs: sourceRefsFromCandidates(artifactCandidates),
+    observationRefs: sourceRefsFromCandidates(observationCandidates),
     failureArtifactRefs: sourceRefsFromCandidates(failureArtifactCandidates),
     memoryRefs: sourceRefsFromCandidates(memoryCandidates),
     rollbackMarkerRefs: rollbackInvalidation.markerRefs,
   });
 
   return {
-    candidates: [...artifactCandidates, ...failureArtifactCandidates, ...checkpointCandidates, ...memoryCandidates],
+    candidates: [...artifactCandidates, ...observationCandidates, ...failureArtifactCandidates, ...checkpointCandidates, ...memoryCandidates],
     sourceRefs,
     pendingMemoryRefs,
     invalidatedSourceRefs: rollbackInvalidation.invalidatedSourceRefs,
   };
 }
+
+async function acceptedObservationCandidates(
+  db: SouthstarDb,
+  input: CollectContextSourcesInput,
+): Promise<ContextBlockCandidate[]> {
+  if (input.dependsOn.length === 0) return [];
+  const rows = await db.query<ResourceRow>(
+    `select resource_key, resource_type, status, task_id, session_id, payload_json, summary_json, created_at
+       from southstar.runtime_resources
+      where run_id = $1
+        and resource_type = 'task_observation'
+        and status = 'accepted'
+        and task_id = any($2::text[])
+      order by created_at, resource_key`,
+    [input.runId, input.dependsOn],
+  );
+  return rows.rows.map((row) => {
+    const payload = asRecord(row.payload_json);
+    const schemaRef = stringValue(payload.schemaRef);
+    const payloadText = JSON.stringify(payload.payload ?? {});
+    const text = [
+      `ObservationRef: ${row.resource_key}`,
+      `SchemaRef: ${schemaRef || "<missing>"}`,
+      `SourceTaskId: ${row.task_id ?? "<missing>"}`,
+      `Status: ${stringValue(payload.status) || row.status}`,
+      `Payload: ${truncateForContext(payloadText, 4_000)}`,
+    ].join("\n");
+    return candidate("observation", row.resource_key, "Accepted host observation", text, row.resource_key, 1, {
+      runId: input.runId,
+      taskId: row.task_id ?? undefined,
+      sessionId: row.session_id ?? undefined,
+      attemptId: stringValue(payload.attemptId) || undefined,
+      artifactRefIds: [],
+    });
+  });
+}
+
 
 async function failureArtifactCandidatesForRefs(
   db: SouthstarDb,

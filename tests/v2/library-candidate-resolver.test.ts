@@ -36,7 +36,7 @@ test("software library seed smoke: expected maker and evaluator edges exist", as
   }
 });
 
-test("candidate resolver returns agents but disables legacy stored agent profiles", async () => {
+test("candidate resolver returns graph agents without stored profile bindings", async () => {
   const db = await createTestPostgresDb();
   try {
     await seedSoftwareLibraryGraph(db);
@@ -45,7 +45,6 @@ test("candidate resolver returns agents but disables legacy stored agent profile
 
     assert.deepEqual(packet.unavailableRequirements, []);
     assert.equal(packet.workflowTemplateCandidates[0]?.ref, "template.software-feature");
-    assert.equal(packet.workflowTemplateCandidates.some((candidate) => candidate.ref === "template.graph-dynamic-workflow"), false);
     assert.equal(packet.workflowTemplateCandidates.some((candidate) => candidate.ref === "template.software-feature"), true);
     assert.equal(packet.agentCandidatesByCapability["capability.repo-write"]?.[0]?.ref, "agent.software-maker");
     assert.deepEqual(packet.profileCandidatesByAgent, {});
@@ -87,7 +86,6 @@ test("candidate resolver does not synthesize a workflow template when only primi
     const packet = await resolveWorkflowCandidates(db, { requirementSpec: requirement, scope: "software" });
 
     assert.deepEqual(packet.workflowTemplateCandidates, []);
-    assert.equal(packet.graphMetadataCandidates?.nodes.some((node) => node.ref === "template.graph-dynamic-workflow"), false);
     assert.equal(packet.profilePrimitiveCandidates?.agents.includes("agent.software-maker"), true);
     assert.equal(packet.profilePrimitiveCandidates?.tools.includes("tool.workspace-write"), true);
   } finally {
@@ -95,7 +93,7 @@ test("candidate resolver does not synthesize a workflow template when only primi
   }
 });
 
-test("candidate resolver prefers an approved authored template over the synthetic fallback", async () => {
+test("candidate resolver does not synthesize a workflow template when an authored template is approved", async () => {
   const db = await createTestPostgresDb();
   try {
     await seedDesignArticleLibraryGraph(db);
@@ -115,8 +113,8 @@ test("candidate resolver prefers an approved authored template over the syntheti
     });
 
     assert.equal(packet.workflowTemplateCandidates[0]?.ref, "template.design-article-offline");
-    assert.equal(packet.workflowTemplateCandidates.some((candidate) => candidate.ref === "template.graph-dynamic-workflow"), false);
-    assert.equal(packet.graphMetadataCandidates?.nodes.some((node) => node.ref === "template.graph-dynamic-workflow"), false);
+    assert.equal(packet.workflowTemplateCandidates.every((candidate) => candidate.ref === "template.design-article-offline"), true);
+    assert.equal(packet.graphMetadataCandidates?.nodes.some((node) => node.ref === "template.design-article-offline"), true);
   } finally {
     await db.close();
   }

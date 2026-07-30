@@ -1048,6 +1048,10 @@ export function AppShell() {
       onGoalValidationProgress(progress) {
         confirmation.onProgress?.(progress);
       },
+      onGoalRequirements(value) {
+        const content = goalRequirementsContentFromUnknown(value);
+        if (content) handleGoalRequirementsContent(content);
+      },
       onDone(result) {
         completed = result;
       },
@@ -1076,7 +1080,7 @@ export function AppShell() {
       persistGoalWorkflowState([result]);
     }
     return result;
-  }, [persistGoalWorkflowState]);
+  }, [handleGoalRequirementsContent, persistGoalWorkflowState]);
 
   const handleGoalValidationResume = useCallback((value: unknown) => {
     const continuation = goalDesignContinuationFromUnknown(value);

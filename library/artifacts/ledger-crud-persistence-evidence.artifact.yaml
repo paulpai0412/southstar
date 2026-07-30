@@ -1,0 +1,26 @@
+schemaVersion: southstar.library.artifact_contract_file.v2
+id: artifact.ledger-crud-persistence-evidence
+title: "Ledger CRUD Persistence Evidence"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "transactions"
+  - "crud"
+  - "ledger"
+  - "usd"
+  - "iso-date"
+artifactType: "validation-evidence"
+mediaTypes:
+  - "application/json"
+  - "text/uri-list"
+  - "image/png"
+  - "text/plain"
+schemaRef: "southstar.artifact.ledger_crud_persistence_evidence.v1"
+payloadSchema: {"type":"object","required":["startupUrl","transactionFieldContract","crudUiEvidence","crudPersistenceTestEvidence"],"properties":{"startupUrl":{"type":"string","format":"uri"},"crudUiEvidence":{"type":"array","items":{"type":"object","required":["action","imageRef","listUpdated"],"properties":{"action":{"enum":["create","list","edit","delete"],"type":"string"},"imageRef":{"type":"string"},"listUpdated":{"type":"boolean"}}},"minItems":4},"transactionFieldContract":{"type":"object","required":["dateFormat","amountCurrency","amountSign","requiredFields"],"properties":{"amountSign":{"enum":["positive"],"type":"string"},"dateFormat":{"enum":["iso-date"],"type":"string"},"amountCurrency":{"enum":["usd"],"type":"string"},"requiredFields":{"type":"array","items":{"type":"string"},"minItems":3}}},"crudPersistenceTestEvidence":{"type":"object","required":["testCommand","output","assertions"],"properties":{"output":{"type":"string"},"assertions":{"type":"object","required":["createPersisted","editPersisted","deletePersisted","fieldValidationEnforced"],"properties":{"editPersisted":{"type":"boolean"},"createPersisted":{"type":"boolean"},"deletePersisted":{"type":"boolean"},"fieldValidationEnforced":{"type":"boolean"}}},"testCommand":{"type":"string"}}}}}
+provenanceRequirements:
+  - "workspace-artifact"
+  - "browser-capture"
+  - "deterministic-test-run"
+importDraftId: "library-import-goal-fda069263d6fbda9b1842b67c016c6f3"
+importCandidateKey: "artifact.ledger-crud-persistence-evidence"

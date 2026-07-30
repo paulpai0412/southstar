@@ -102,8 +102,7 @@ test("32 one prompt goal contract: design/article produces an offline article wi
 
     const coverage = storedGoalRequirementCoverage(draftPayload.goalRequirementCoverage);
     assert.ok(coverage);
-    assert.equal(coverage.entries.flatMap((entry) => entry.requiredEvidenceKinds).includes("screenshot"), true);
-    assert.equal(coverage.entries.flatMap((entry) => entry.requiredEvidenceKinds).includes("url"), true);
+    assert.ok(coverage.entries.every((entry) => entry.criterionBindings.length > 0));
 
     const run = await env.db.one<{
       workflow_manifest_json: SouthstarWorkflowManifest;

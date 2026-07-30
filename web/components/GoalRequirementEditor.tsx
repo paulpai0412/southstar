@@ -80,7 +80,7 @@ export function GoalRequirementEditor({
             <div><strong>User-visible behaviors:</strong> what a person can see or do.</div>
             <div><strong>Business rules:</strong> decisions or constraints the implementation must obey.</div>
             <div><strong>Acceptance criteria:</strong> testable conditions for passing; keep each criterion specific.</div>
-            <div><strong>Evidence intent / Expected artifacts:</strong> what proof and product output the evaluator should find.</div>
+            <div><strong>Expected artifacts:</strong> the product outputs the evaluator should inspect.</div>
             <div><strong>Verification intent:</strong> how the requirement should be checked. <strong>Interaction contract refs:</strong> linked screen/state behavior that must be reviewed visually.</div>
           </div>
         </details>
@@ -98,7 +98,6 @@ export function GoalRequirementEditor({
               <div><strong style={{ color: "var(--text)" }}>{criterionLabel(criterion.blocking, criterion.version)}</strong></div>
               <div>Assurance: {criterion.requiredAssurance.join(" · ")}</div>
               <div>Verification: {criterion.verificationIntent.join(" · ")}</div>
-              <div>Evidence: {criterion.evidenceIntent.join(" · ")}</div>
             </div>
           ))}
         </div>
@@ -185,7 +184,6 @@ function patchFromForm(form: RequirementForm, requirement: GoalRequirementDraftV
       blocking: existing.blocking,
       verificationIntent: [...existing.verificationIntent],
       requiredAssurance: [...existing.requiredAssurance],
-      evidenceIntent: [...existing.evidenceIntent],
     };
   });
   return {

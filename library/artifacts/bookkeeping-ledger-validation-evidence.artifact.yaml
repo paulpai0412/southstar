@@ -1,0 +1,23 @@
+schemaVersion: southstar.library.artifact_contract_file.v2
+id: artifact.bookkeeping-ledger-validation-evidence
+title: "Bookkeeping Ledger Validation Evidence"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "transactions"
+  - "ledger-crud"
+  - "local-web-app"
+  - "ledger-summary"
+  - "persistence-continuity"
+artifactType: "validation-evidence"
+mediaTypes:
+  - "application/json"
+schemaRef: "schema.bookkeeping_ledger_validation_evidence.v1"
+payloadSchema: {"type":"object","required":["startupUrls","uiCrudEvidence","summaryEvidence","persistenceContinuityEvidence","deterministicTestEvidence"],"properties":{"startupUrls":{"type":"array","items":{"type":"string"}},"uiCrudEvidence":{"type":"object","required":["screenshots","operationsCovered"],"properties":{"screenshots":{"type":"array","items":{"type":"string"}},"operationsCovered":{"type":"array","items":{"type":"string"}}}},"summaryEvidence":{"type":"object","required":["screenshots","derivedValuesShown"],"properties":{"screenshots":{"type":"array","items":{"type":"string"}},"derivedValuesShown":{"type":"array","items":{"type":"string"}}}},"deterministicTestEvidence":{"type":"object","required":["resultsText","coveredBehaviors"],"properties":{"resultsText":{"type":"string"},"coveredBehaviors":{"type":"array","items":{"type":"string"}}}},"persistenceContinuityEvidence":{"type":"object","required":["refreshScreenshots","restartScreenshots"],"properties":{"refreshScreenshots":{"type":"array","items":{"type":"string"}},"restartScreenshots":{"type":"array","items":{"type":"string"}}}}}}
+provenanceRequirements:
+  - "workspace-artifact"
+  - "browser-capture"
+  - "test-run-output"
+importDraftId: "library-import-goal-7bf97e179179475d69d0f5f95ad917ad"
+importCandidateKey: "artifact.bookkeeping-ledger-validation-evidence"

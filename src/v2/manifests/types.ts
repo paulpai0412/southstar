@@ -7,9 +7,9 @@ import type {
   RoleDefinition,
   SessionPolicyDefinition,
   WorkspacePolicyDefinition,
-  StopConditionDefinition,
 } from "../design-library/runtime-types.ts";
 import type { WorkspaceMutationSpec } from "../workspace/types.ts";
+import type { FrozenTaskResultContract } from "../agent-runner/task-result-contract.ts";
 
 export type HarnessKind = "pi-agent" | "codex" | "claude-code" | "custom";
 
@@ -50,15 +50,13 @@ export type WorkflowTaskDefinition = {
   promptInputs?: Record<string, unknown>;
   requiredArtifactRefs?: string[];
   evaluatorPipelineRef?: string;
-  stopConditionRefs?: string[];
-  recoveryStrategyRefs?: string[];
+  resultContract: FrozenTaskResultContract;
   contextPolicyRef?: string;
   sessionPolicyRef?: string;
   workspacePolicyRef?: string;
   workspaceMutation?: WorkspaceMutationSpec;
   execution: TaskExecutionSpec;
   rootSession: {
-    validator: "schema-evaluator-v1";
     maxRepairAttempts: number;
   };
   skillRefs?: string[];
@@ -73,13 +71,6 @@ export type WorkflowTaskDefinition = {
     prompt: string;
     requiredArtifacts: string[];
   }>;
-};
-
-export type EvaluatorDefinition = {
-  id: string;
-  kind: "schema" | "rubric" | "policy";
-  artifactTypes: string[];
-  requiredFields: string[];
 };
 
 export type ApprovalPolicy = {
@@ -153,10 +144,8 @@ export type SouthstarWorkflowManifest = {
   sessionPolicies: SessionPolicyDefinition[];
   memoryPolicies: MemoryPolicyDefinition[];
   workspacePolicies: WorkspacePolicyDefinition[];
-  stopConditions?: StopConditionDefinition[];
   tasks: WorkflowTaskDefinition[];
   harnessDefinitions: HarnessDefinition[];
-  evaluators: EvaluatorDefinition[];
   approvalPolicy?: ApprovalPolicy;
   compiledFrom?: CompiledFrom;
   effortPolicy?: EffortPolicy;

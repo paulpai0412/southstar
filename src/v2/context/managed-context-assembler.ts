@@ -9,6 +9,7 @@ import { materializeTaskLibraryRefs } from "../orchestration/runtime-library-mat
 import { loadRunLibrarySnapshotPg, requireSnapshotObject } from "../orchestration/run-library-snapshot.ts";
 import { validateGoalRequirementDraft, type GoalRequirementDraftV1 } from "../orchestration/goal-requirement-draft.ts";
 import { validateUiInteractionContract, type UiInteractionContractV1 } from "../orchestration/ui-interaction-contract.ts";
+import { requiredPropertyNames } from "../design-library/json-schema.ts";
 import { upsertRuntimeResourcePg } from "../stores/postgres-runtime-store.ts";
 import { assertWorkspaceMountAllowed } from "../workspace/workspace-mount-policy.ts";
 import { assembleContextBlocks } from "./assembly-policy.ts";
@@ -140,6 +141,7 @@ export function createManagedContextAssembler(db: SouthstarDb, options: ManagedC
         selectedMemories: assembly.selected.filter((block) => block.sourceType === "memory"),
         selectedKnowledgeCards: assembly.selected.filter((block) => block.sourceType === "knowledge_card"),
         priorArtifacts: assembly.selected.filter((block) => block.sourceType === "artifact"),
+        priorObservations: assembly.selected.filter((block) => block.sourceType === "observation"),
         uiInteractionContracts,
         checkpointSummary: assembly.selected.find((block) => block.sourceType === "checkpoint"),
         failureSummary: assembly.selected.find((block) => block.sourceType === "failure"),
@@ -178,6 +180,7 @@ export function createManagedContextAssembler(db: SouthstarDb, options: ManagedC
           vaultLeasePolicyRefs: libraryRefs(task.vaultLeasePolicyRefs),
         },
         artifactContracts,
+        resultContract: task.resultContract,
         evaluatorPipeline,
         session: {
           sessionId: input.sessionId,
@@ -323,7 +326,6 @@ async function readTaskGoalRequirementContext(
         ...(coverage?.evidenceTaskIds ? { evidenceTaskIds: [...coverage.evidenceTaskIds] } : {}),
         evaluatorTaskIds: [...(coverage?.evaluatorTaskIds ?? [])],
         criterionIds: [...(coverage?.criterionIds ?? [])],
-        requiredEvidenceKinds: [...(coverage?.requiredEvidenceKinds ?? [])],
       };
     });
   return {
@@ -440,9 +442,9 @@ function artifactContractBlocks(contracts: ArtifactContract[]): ContextBlock[] {
     id: `artifact-contract-${contract.id}`,
     sourceType: "artifact",
     title: contract.id,
-    text: `Artifact type: ${contract.artifactType}. Required fields: ${contract.requiredFields.join(", ")}.`,
+    text: `Artifact type: ${contract.artifactType}. Schema ${contract.schemaRef}; required fields: ${requiredPropertyNames(contract.payloadSchema).join(", ")}.`,
     sourceRef: contract.id,
-    tokenEstimate: estimateTokens(`${contract.artifactType} ${contract.requiredFields.join(" ")}`),
+    tokenEstimate: estimateTokens(`${contract.artifactType} ${contract.schemaRef} ${requiredPropertyNames(contract.payloadSchema).join(" ")}`),
   }));
 }
 

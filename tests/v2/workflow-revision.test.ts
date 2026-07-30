@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { applyWorkflowRevision } from "../../src/v2/manifests/workflow-revision.ts";
 import type { SouthstarWorkflowManifest, WorkflowRevisionRequest } from "../../src/v2/manifests/types.ts";
+import { implementationReportContract, implementationResultContract } from "./fixtures/runtime-manifest-primitives.ts";
 
 test("applies a revision that adds a follow-up task", () => {
   const result = applyWorkflowRevision(baseWorkflow(), addVerificationTaskRequest(), {
@@ -44,6 +45,7 @@ function addVerificationTaskRequest(): WorkflowRevisionRequest {
       id: "task-follow-up-verification",
       name: "Follow-up verification",
       dependsOn: ["task-implement"],
+      resultContract: implementationResultContract("task-follow-up-verification"),
     }],
     removeTaskIds: [],
     dependencyChanges: [],
@@ -52,6 +54,7 @@ function addVerificationTaskRequest(): WorkflowRevisionRequest {
 }
 
 function baseWorkflow(): SouthstarWorkflowManifest {
+  const artifactContract = implementationReportContract();
   return {
     schemaVersion: "southstar.v2",
     workflowId: "wf-software-mvp",
@@ -59,11 +62,14 @@ function baseWorkflow(): SouthstarWorkflowManifest {
     goalPrompt: "implement calc sum",
     domain: "software",
     intent: "implement_feature",
+    artifactContracts: [artifactContract],
     tasks: [{
       id: "task-implement",
       name: "Implement CLI",
       domain: "software",
       dependsOn: [],
+      requiredArtifactRefs: ["implementation_report"],
+      resultContract: implementationResultContract("task-implement"),
       execution: {
         engine: "tork",
         image: "southstar/codex-agent:local",
@@ -73,8 +79,8 @@ function baseWorkflow(): SouthstarWorkflowManifest {
         timeoutSeconds: 900,
         infraRetry: { maxAttempts: 1 },
       },
-      rootSession: { validator: "schema-evaluator-v1", maxRepairAttempts: 2 },
-      subagents: [{ id: "impl", harnessId: "codex", prompt: "implement", requiredArtifacts: ["implementation-report"] }],
+      rootSession: { maxRepairAttempts: 2 },
+      subagents: [{ id: "impl", harnessId: "codex", prompt: "implement", requiredArtifacts: ["implementation_report"] }],
     }],
     harnessDefinitions: [{
       id: "codex",
@@ -88,12 +94,9 @@ function baseWorkflow(): SouthstarWorkflowManifest {
       supportsSteering: true,
       supportsProgress: true,
     }],
-    evaluators: [{ id: "schema-evaluator-v1", kind: "schema", artifactTypes: ["implementation-report"], requiredFields: ["summary"] }],
-    vaultPolicy: { leaseTtlSeconds: 900, mountMode: "ephemeral-file" },
-    mcpServers: [],
-    mcpGrants: [],
-    progressPolicy: { firstEventWithinSeconds: 10, minEventsPerLongTask: 3 },
-    steeringPolicy: { enabled: true, acceptedSignals: ["pause", "resume", "revise-prompt", "repair"] },
-    learningPolicy: { recordMemoryDeltas: true, recordWorkflowLearnings: true },
+    contextPolicies: [],
+    sessionPolicies: [],
+    memoryPolicies: [],
+    workspacePolicies: [],
   };
 }

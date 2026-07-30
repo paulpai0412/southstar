@@ -38,11 +38,6 @@ npm run test:e2e:postgres:06   # executor binding drift/lost reconcile
 npm run test:e2e:postgres:07   # evolution learning signals/cards/deltas/wiki
 npm run test:e2e:postgres:08   # evolution sandbox baseline/candidate through Tork/Pi
 npm run test:e2e:postgres:09   # regression monitor rollback/alert policy
-npm run test:e2e:postgres:11   # managed hand reprovision
-npm run test:e2e:postgres:13   # per-task Tork hand runtime scheduling
-npm run test:e2e:postgres:14   # stale queued Tork hand execution recovery
-npm run test:e2e:postgres:15   # stale running Tork hand execution recovery
-npm run test:e2e:postgres:16   # stale callback from superseded attempt
 npm run test:e2e:postgres:17   # tool proxy runtime enforcement
 npm run test:e2e:postgres:18   # work item intake to run execution
 npm run test:e2e:postgres:19   # completion gate blocks unresolved exception
@@ -51,8 +46,6 @@ npm run test:e2e:postgres:21   # recovery decision apply requeue
 npm run test:e2e:postgres:22   # recovery decision apply reprovision
 npm run test:e2e:postgres:23   # operator-approved recovery apply
 npm run test:e2e:postgres:24   # provider unreachable apply failure
-npm run test:e2e:postgres:25   # normal managed context/session/memory propagation
-npm run test:e2e:postgres:27   # runtime API completeness across operator surfaces
 npm run test:e2e:postgres:28   # llm-constrained workflow from planner draft to completed run
 npm run test:e2e:postgres:29   # llm dynamic workflow materialization + envelope library refs
 npm run test:e2e:postgres:31   # one prompt membership goal contract through isolated Tork
@@ -73,11 +66,6 @@ npm run test:e2e:postgres:32   # one prompt article goal with offline screenshot
 | 07 evolution learning | implemented | Runtime-linked signals synthesize cards, deltas, and wiki backlinks with read-model evidence | `learning_nodes`, `learning_edges`, delta resource, evolution control center counts |
 | 08 evolution sandbox | implemented | Baseline/candidate sandbox jobs execute through Tork/Pi and evaluate decision | sandbox run contexts, callback history, decision resource |
 | 09 regression rollback | implemented | Regression monitor auto-rolls back low-risk asset and raises high-risk approval alert | rolled_back/active asset statuses, rollback lineage edges, acknowledged alert |
-| 11 managed hand reprovision | implemented | Hand failure evidence provisions a replacement managed hand | hand binding resource, recovery decision |
-| 13 per-task Tork runtime | implemented | Runnable task scheduling queues a per-task hand execution and callback gates completion | hand execution, task intent, accepted artifact, completed run |
-| 14 Tork queue timeout recovery | implemented | Stale queued hand execution is observed and classified for requeue | `tork_queue_timeout`, `requeue-hand-execution`, history |
-| 15 Tork running hang recovery | implemented | Stale running hand execution is observed and classified for reprovision | `tork_running_hang`, `reprovision-hand`, read-model/history |
-| 16 stale callback superseded attempt | implemented | Older attempt callback is recorded but does not reopen the current task/hand | `stale_callback`, observe-only decision, current hand unchanged |
 | 17 tool proxy runtime enforcement | implemented | Pre-execution raw credential payload blocks hand execution and redacts evidence | `tool_proxy_violation`, blocking exception, operator decision |
 | 18 work item intake to run execution | implemented | Work item materialization links provenance before per-task scheduling and callback completion | work item run refs, run context, hand execution, accepted artifact |
 | 19 completion gate unresolved exception | implemented | Completion gate fails completed work while a runtime exception is unresolved, then passes after resolution | failed/passed evaluator results, exception resolution history |
@@ -86,8 +74,6 @@ npm run test:e2e:postgres:32   # one prompt article goal with offline screenshot
 | 22 recovery decision apply reprovision | implemented | Applying a running hand recovery decision provisions a replacement hand and releases the task | replacement hand binding, checkpoint, lost old hand, succeeded recovery execution |
 | 23 operator-approved recovery apply | implemented | Operator approval gates an operator-required recovery decision before apply | skipped pre-approval apply, approval resource/history, blocked task/execution after approval |
 | 24 provider unreachable apply failure | implemented | Provider cancel failure is retained as redacted action evidence while the task is released | redacted provider action, pending task, lost hand, succeeded recovery execution |
-| 25 normal context/session/memory flow | implemented | Downstream task receives prior artifact and run-local memory through managed context | context packet refs, task envelope, completed hands/tasks, accepted artifacts |
-| 27 runtime API completeness | implemented | Operator API covers lifecycle, stream, execution, session, and memory surfaces | run actions, pause command, run summary, execution projection, hand executions, session/run events, SSE stream, memory approval, runtime health/tick |
 | 28 llm-constrained workflow end-to-end | implemented | Planner draft uses llm-constrained orchestration, materializes reviewer tasks, and completes task callbacks through real Tork/Pi scheduling | planner draft snapshot, reviewer profiles, task order, per-task callback evidence, run.completed |
 | 29 llm dynamic workflow materialization | implemented | Planner draft/run from llm-constrained default llm path verifies pre-callback task envelope materialized refs, skills, and tool-proxy policy, then reaches passed without persisted plaintext secret markers | planner trace composerMode llm, reviewer profiles present, per-task `task_envelope` materialized refs before callback, run passed, persisted-surface `plaintextSecret` negative check |
 | 31 one-prompt goal contract software delivery | implemented | One user prompt is interpreted into a software Goal Contract, composed into a compound DAG, and completed through a dedicated Tork instance without orchestration shortcuts | production interpreter contract/coverage hashes, isolated Tork jobs, accepted dependency artifacts, passed requirement evaluators, satisfied goal outcome |

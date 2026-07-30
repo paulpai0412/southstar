@@ -1,7 +1,6 @@
 export type RuntimeLoopId =
   | "executor-reconciler"
   | "runnable-task-scheduler"
-  | "recovery-controller"
   | "tork-exception-observer"
   | "recovery-decision-applier";
 
@@ -104,7 +103,6 @@ export function parseRuntimeLoopId(value: string): RuntimeLoopId {
   if (
     value === "executor-reconciler"
     || value === "runnable-task-scheduler"
-    || value === "recovery-controller"
     || value === "tork-exception-observer"
     || value === "recovery-decision-applier"
   ) return value;

@@ -98,7 +98,7 @@ export async function persistCanonicalGoalDesignLineageFixture(
     scope: "run",
     status: "frozen",
     payload: {
-      schemaVersion: "southstar.goal_requirement_coverage.v1",
+      schemaVersion: "southstar.goal_requirement_coverage.v2",
       goalContractHash: lineage.goalContractHash,
       assuranceRiskAcceptances: [],
       entries: [],
@@ -115,7 +115,6 @@ export function canonicalGoalDesignPackageFixture(
     evaluatorProfileRef?: string;
     evaluatorProfileVersionRef?: string;
     procedureRef?: string;
-    expectedEvidenceKinds?: Array<"file-diff" | "test-result" | "command-output" | "url" | "screenshot" | "human-approval" | "artifact-ref" | "workspace-snapshot" | "policy-decision">;
   } = {},
 ): GoalDesignPackageV3 {
   const requirements = goalContract.requirements.filter((requirement) => (
@@ -138,7 +137,6 @@ export function canonicalGoalDesignPackageFixture(
         evaluatorProfileVersionRef: evaluatorVersionRef,
         verificationMode: criterion.requiredAssurance[0]!,
         procedureRef: options.procedureRef ?? "procedure.test",
-        expectedEvidenceKinds: options.expectedEvidenceKinds ?? ["test-result"],
         independence: "independent" as const,
         failureClassifications: ["implementation_gap"],
       })),

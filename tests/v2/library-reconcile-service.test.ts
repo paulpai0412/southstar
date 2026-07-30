@@ -86,25 +86,25 @@ test("catalog discovers every supported Library file kind", async () => {
   const cases = [
     ["agents/a.agent.md", "southstar.library.agent_definition_file.v1", "agent.a"],
     ["skills/s.skill.md", "southstar.library.skill_spec_file.v1", "skill.s"],
-    ["tools/t.tool.yaml", "southstar.library.tool_definition_file.v1", "tool.t"],
+    ["tools/t.tool.yaml", "southstar.library.tool_definition_file.v2", "tool.t"],
     ["mcp/m.mcp.yaml", "southstar.library.mcp_grant_file.v1", "mcp.m"],
     ["vault/v.vault.yaml", "southstar.library.vault_lease_policy_file.v1", "vault.v"],
     ["profiles/p.profile.yaml", "southstar.library.generated_agent_profile_file.v1", "profile.p"],
     ["workflows/w.workflow.yaml", "southstar.library.workflow_template_file.v1", "workflow.w"],
     ["capabilities/c.capability.yaml", "southstar.library.capability_spec_file.v1", "capability.c"],
-    ["artifacts/a.artifact.yaml", "southstar.library.artifact_contract_file.v1", "artifact.a"],
+    ["artifacts/a.artifact.yaml", "southstar.library.artifact_contract_file.v2", "artifact.a"],
     ["domains/d.domain.yaml", "southstar.library.domain_taxonomy_file.v1", "domain.d"],
-    ["evaluators/e.evaluator.yaml", "southstar.library.evaluator_profile_file.v1", "evaluator.e"],
+    ["evaluators/e.evaluator.yaml", "southstar.library.evaluator_profile_file.v2", "evaluator.e"],
   ] as const;
   for (const [relativePath, schemaVersion, id] of cases) {
     await mkdir(join(root, relativePath.split("/")[0]!), { recursive: true });
     const common = `schemaVersion: ${schemaVersion}\nid: ${id}\ntitle: ${id}\nscope: global\nstatus: draft\n`;
     const contractFields = relativePath.endsWith(".tool.yaml")
-      ? "operations:\n  - read\nruntimeToolNames:\n  - read\n"
+      ? "operations:\n  - read\nruntimeToolNames:\n  - read\nobservationSchemaRefs:\n  - southstar.host_observation.v1\n"
       : relativePath.endsWith(".artifact.yaml")
-        ? "artifactType: test\nmediaTypes:\n  - application/json\nevidenceKinds:\n  - artifact-ref\nvalidationRules:\n  - valid\nschemaRef: schema.test.v1\nrequiredFields:\n  - summary\nevidenceFields: []\nprovenanceRequirements:\n  - source\n"
+        ? "artifactType: test\nschemaRef: schema.test.v1\npayloadSchema: {\"type\":\"object\",\"properties\":{\"summary\":{\"type\":\"string\"}},\"required\":[\"summary\"],\"additionalProperties\":false}\nmediaTypes:\n  - application/json\nprovenanceRequirements:\n  - source\n"
         : relativePath.endsWith(".evaluator.yaml")
-          ? "validatesArtifactRefs:\n  - artifact.a\nrequiredInputs:\n  - artifact.a\nevidenceKinds:\n  - artifact-ref\nverificationModes:\n  - deterministic\nverificationProcedures:\n  - id: check\n    checkKind: deterministic\n    instruction: verify\n    allowedEvidenceKinds:\n      - artifact-ref\nindependencePolicy: independent\nresultSchemaRef: southstar.requirement_evaluator_result.v2\nfailureClassifications:\n  - failure\n"
+          ? "validatesArtifactRefs:\n  - artifact.a\nrequiredInputs:\n  - artifact.a\nverificationModes:\n  - deterministic\nverificationProcedures:\n  - id: check\n    checkKind: deterministic\n    instruction: verify\n    acceptedArtifactContractRefs:\n      - artifact.a\n    acceptedObservationSchemaRefs: []\nindependencePolicy: independent\nresultSchemaRef: southstar.requirement_evaluator_result.v2\nfailureClassifications:\n  - failure\n"
           : "";
     const content = relativePath.endsWith(".md") ? `---\n${common}---\ninstructions\n` : `${common}${contractFields}`;
     await writeFile(join(root, relativePath), content);

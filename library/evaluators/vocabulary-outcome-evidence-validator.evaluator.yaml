@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.vocabulary-outcome-evidence-validator
 title: "Vocabulary Outcome Evidence Evaluator"
 scope: "software"
@@ -14,14 +14,6 @@ requiredInputs:
   - "url evidence"
   - "screenshot evidence"
   - "artifact-ref evidence"
-evidenceKinds:
-  - "file-diff"
-  - "test-result"
-  - "command-output"
-  - "workspace-snapshot"
-  - "url"
-  - "screenshot"
-  - "artifact-ref"
 verificationModes:
   - "deterministic"
   - "browser_interaction"
@@ -30,35 +22,27 @@ verificationProcedures:
   - id: "entry-persistence-verification"
     checkKind: "deterministic"
     instruction: "Verify add/list implementation and tests prove persisted vocabulary entries with word, translation, and example survive process restart on local storage."
-    allowedEvidenceKinds:
-      - "file-diff"
-      - "test-result"
-      - "command-output"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-outcome-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "quiz-history-and-accuracy-verification"
     checkKind: "deterministic"
     instruction: "Verify quiz answer submission is persisted and retrievable, and verify session plus cumulative accuracy calculations are correct from persisted history."
-    allowedEvidenceKinds:
-      - "file-diff"
-      - "test-result"
-      - "command-output"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-outcome-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "ui-workflow-verification"
     checkKind: "browser_interaction"
     instruction: "Verify locally hosted UI route availability and screenshots for add/list, quiz answering, and accuracy visibility workflows."
-    allowedEvidenceKinds:
-      - "url"
-      - "screenshot"
-      - "file-diff"
-      - "command-output"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-outcome-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "domain-artifact-evidence-separation-check"
     checkKind: "semantic_review"
     instruction: "Verify the artifact instance is used as explicit product evidence and contains persisted answers plus both accuracy scopes, distinct from generic repo/test evidence bundles."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "command-output"
-      - "file-diff"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-outcome-evidence"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

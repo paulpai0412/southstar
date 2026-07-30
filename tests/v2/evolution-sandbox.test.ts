@@ -5,13 +5,7 @@ import { Client } from "pg";
 import { initializeSouthstarSchema } from "../../src/v2/db/init.ts";
 import { openSouthstarDb, type SouthstarDb } from "../../src/v2/db/postgres.ts";
 import { createLearningNode } from "../../src/v2/evolution/learning-graph.ts";
-import { upsertLibraryObject } from "../../src/v2/design-library/library-graph-store.ts";
-import { loadRunLibrarySnapshotPg } from "../../src/v2/orchestration/run-library-snapshot.ts";
-import { createPostgresPlannerDraft, createPostgresRunFromDraft } from "../../src/v2/ui-api/postgres-run-api.ts";
-import { createSandboxExperiment, recordSandboxTrial, evaluateSandboxExperiment, startSandboxExecutionPg, recordSandboxEvaluatorOutputPg } from "../../src/v2/evolution/sandbox.ts";
-import { DeterministicFixtureComposer, seedDeterministicWorkflowGraph } from "./fixtures/deterministic-workflow-composer.ts";
-import { softwareGoalContract } from "./fixtures/goal-contract.ts";
-import { canonicalGoalDesignPackageFixture } from "./fixtures/goal-design.ts";
+import { createSandboxExperiment, recordSandboxTrial, evaluateSandboxExperiment } from "../../src/v2/evolution/sandbox.ts";
 
 test("sandbox experiment passes when candidate is no worse than baseline and fixes targeted replay", async () => {
   await withDb(async (db) => {
@@ -95,133 +89,6 @@ test("sandbox experiment fails when candidate introduces cost regression or fail
     assert.equal(decision.decision, "failed");
     assert.equal(decision.reasons.some((reason) => /targeted replay failure was not fixed/.test(reason)), true);
     assert.equal(decision.reasons.some((reason) => /cost regression/.test(reason)), true);
-  });
-});
-
-test("sandbox execution materializes baseline and candidate runs with env markers and evaluator-driven decision", async () => {
-  await withDb(async (db) => {
-    await seedDelta(db, "delta-sandbox-execution");
-    await seedDeterministicWorkflowGraph(db);
-    const goalContract = softwareGoalContract("sandbox replay implementation");
-    const draft = await createPostgresPlannerDraft(db, {
-      goalPrompt: "sandbox replay implementation",
-      goalContract,
-      goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
-      composer: new DeterministicFixtureComposer(),
-    });
-    const replayRun = await createPostgresRunFromDraft(db, { draftId: draft.draftId });
-    const replaySnapshot = await loadRunLibrarySnapshotPg(db, replayRun.runId);
-    const maker = replaySnapshot.objects.find((object) => object.objectKey === "agent.software-maker");
-    assert.ok(maker);
-    await upsertLibraryObject(db, {
-      objectKey: maker.objectKey,
-      objectKind: maker.objectKind,
-      status: "approved",
-      headVersionId: "agent.software-maker@mutated-after-parent-run",
-      state: { ...maker.state, body: "MUTATED AFTER PARENT RUN" },
-    });
-    const experiment = await createSandboxExperiment(db, {
-      deltaProposalId: "delta-sandbox-execution",
-      baselineAssetRefs: [],
-      candidateAssetRefs: [],
-      regressionSuiteRefs: ["software-core-regression"],
-      replayRunRefs: [replayRun.runId],
-      maxCostRegressionPercent: 10,
-      maxDurationRegressionPercent: 15,
-    });
-    const submissions: Array<{ runId: string; env?: Record<string, string> }> = [];
-    const started = await startSandboxExecutionPg(db, {
-      experimentId: experiment.experimentId,
-      executorProvider: {
-        executorType: "tork",
-        submit: async (request) => {
-          submissions.push({ runId: request.runId, env: request.workflow.tasks[0]?.execution.env });
-          return { executorType: "tork", externalJobId: `job-${request.runId}`, status: "queued", executionProjection: { sandbox: true } };
-        },
-      },
-      callbackUrl: "http://127.0.0.1/callback",
-      heartbeatUrl: "http://127.0.0.1/heartbeat",
-    });
-
-    assert.deepEqual(Object.keys(started.runs).sort(), ["baseline", "candidate"]);
-    assert.equal(submissions.length, 2);
-    assert.equal(submissions[0]?.env?.SOUTHSTAR_RUN_MODE, "sandbox");
-    assert.equal(submissions[0]?.env?.SOUTHSTAR_SANDBOX_EXPERIMENT_ID, experiment.experimentId);
-    assert.equal(submissions[1]?.env?.SOUTHSTAR_SANDBOX_VARIANT, "candidate");
-
-    for (const childRunId of [started.runs.baseline.runId, started.runs.candidate.runId]) {
-      const childSnapshot = await loadRunLibrarySnapshotPg(db, childRunId);
-      assert.equal(childSnapshot.runId, childRunId);
-      assert.notEqual(childSnapshot.snapshotHash, replaySnapshot.snapshotHash);
-      assert.deepEqual(childSnapshot.objects, replaySnapshot.objects);
-      assert.equal(
-        childSnapshot.objects.find((object) => object.objectKey === maker.objectKey)?.stateHash,
-        maker.stateHash,
-      );
-    }
-
-    const runRows = await db.query<{ id: string; runtime_context_json: { runMode?: string; sandboxExperimentId?: string; sandboxVariant?: string } }>(
-      "select id, runtime_context_json from southstar.workflow_runs where id = any($1::text[]) order by id",
-      [[started.runs.baseline.runId, started.runs.candidate.runId]],
-    );
-    assert.equal(runRows.rows.every((row) => row.runtime_context_json.runMode === "sandbox" && row.runtime_context_json.sandboxExperimentId === experiment.experimentId), true);
-
-    const workspaces = await db.query<{ payload_json: { path?: string; variant?: string } }>(
-      "select payload_json from southstar.runtime_resources where resource_type = 'sandbox_workspace' order by resource_key",
-    );
-    assert.equal(workspaces.rows.length, 2);
-    assert.equal(workspaces.rows.some((row) => row.payload_json.variant === "baseline"), true);
-    assert.equal(workspaces.rows.some((row) => row.payload_json.variant === "candidate"), true);
-
-    await recordSandboxEvaluatorOutputPg(db, {
-      experimentId: experiment.experimentId,
-      variant: "baseline",
-      caseRef: replayRun.runId,
-      evaluatorResult: { ok: false, metrics: { durationMs: 1000, costMicrosUsd: 1000, repairCount: 1, tokens: 1000, toolCalls: 4 } },
-    });
-    const decision = await recordSandboxEvaluatorOutputPg(db, {
-      experimentId: experiment.experimentId,
-      variant: "candidate",
-      caseRef: replayRun.runId,
-      evaluatorResult: { ok: true, targetedReplayFixed: true, metrics: { durationMs: 1050, costMicrosUsd: 1050, repairCount: 0, tokens: 1000, toolCalls: 4 } },
-    });
-    assert.equal(decision?.decision, "passed");
-  });
-});
-
-test("sandbox execution rejects asset refs that are not materializable from the source snapshot", async () => {
-  await withDb(async (db) => {
-    await seedDelta(db, "delta-sandbox-unmaterializable");
-    await seedDeterministicWorkflowGraph(db);
-    const goalContract = softwareGoalContract("sandbox asset validation");
-    const draft = await createPostgresPlannerDraft(db, {
-      goalPrompt: "sandbox asset validation",
-      goalContract,
-      goalDesignPackage: canonicalGoalDesignPackageFixture(goalContract),
-      composer: new DeterministicFixtureComposer(),
-    });
-    const replayRun = await createPostgresRunFromDraft(db, { draftId: draft.draftId });
-    const experiment = await createSandboxExperiment(db, {
-      deltaProposalId: "delta-sandbox-unmaterializable",
-      baselineAssetRefs: ["asset.missing"],
-      candidateAssetRefs: [],
-      regressionSuiteRefs: ["software-core-regression"],
-      replayRunRefs: [replayRun.runId],
-      maxCostRegressionPercent: 10,
-      maxDurationRegressionPercent: 15,
-    });
-
-    await assert.rejects(
-      () => startSandboxExecutionPg(db, {
-        experimentId: experiment.experimentId,
-        executorProvider: {
-          executorType: "tork",
-          submit: async () => ({ executorType: "tork", externalJobId: "unused", status: "queued", executionProjection: {} }),
-        },
-        callbackUrl: "http://127.0.0.1/callback",
-      }),
-      /sandbox asset cannot be materialized/,
-    );
   });
 });
 

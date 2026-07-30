@@ -3,16 +3,12 @@ import assert from "node:assert/strict";
 import { buildTaskEnvelopeV2 } from "../../src/v2/agent-runner/task-envelope.ts";
 import type { ContextPacket } from "../../src/v2/context/types.ts";
 import { implementationReportContract, makerAgentProfile, makerRole, softwareFeatureQualityPipeline } from "./fixtures/runtime-manifest-primitives.ts";
+import { freezeTaskResultContract } from "../../src/v2/agent-runner/task-result-contract.ts";
 
 test("TaskEnvelopeV2 carries resolved runtime inputs and renders prompt from ContextPacket", () => {
   const role = makerRole();
   const agentProfile = makerAgentProfile();
-  const artifactContracts = [{
-    ...implementationReportContract(),
-    requiredFields: ["summary", "commandsRun"],
-    evidenceFields: ["summary", "commandsRun"],
-    evidenceKinds: ["command-output", "test-result", "url", "screenshot", "artifact-ref"],
-  }];
+  const artifactContracts = [implementationReportContract()];
   const evaluatorPipeline = softwareFeatureQualityPipeline();
   evaluatorPipeline.evaluators = [{
     id: "browser-criterion",
@@ -23,7 +19,8 @@ test("TaskEnvelopeV2 carries resolved runtime inputs and renders prompt from Con
       acceptanceCriterion: "The quiz flow works in the browser.",
       verificationMode: "browser_interaction",
       instruction: "Open the rendered app and complete the frozen user journey.",
-      expectedEvidenceKinds: ["command-output", "screenshot"],
+      acceptedArtifactContractRefs: ["implementation_report"],
+      acceptedObservationSchemaRefs: ["southstar.observation.tool_execution.v1"],
     },
   }];
   const envelope = buildTaskEnvelopeV2({
@@ -51,6 +48,18 @@ test("TaskEnvelopeV2 carries resolved runtime inputs and renders prompt from Con
     mcpGrants: [{ serverId: "filesystem-workspace", allowedTools: ["read", "edit"] }],
     vaultLeases: [{ leaseRef: "vault-lease-1", mountAs: "file", secretValue: "do-not-leak" }],
     artifactContracts,
+    resultContract: freezeTaskResultContract({
+      outputBinding: {
+        id: "output:implementation-report",
+        ownerTaskId: "implement-feature",
+        artifactContractRef: "implementation_report",
+        artifactContractVersionRef: "implementation_report@v1",
+        schemaRef: "schema.implementation-report.v1",
+        payloadSchema: { type: "object", required: ["summary"], properties: { summary: { type: "string" } }, additionalProperties: false },
+      },
+      observationBindings: [],
+      decisionBindings: [],
+    }),
     evaluatorPipeline,
     toolProxyPolicy: {
       schemaVersion: "southstar.tool_proxy_policy.v1",
@@ -71,7 +80,7 @@ test("TaskEnvelopeV2 carries resolved runtime inputs and renders prompt from Con
       mcpGrantRefs: ["mcp.filesystem-workspace"],
       vaultLeasePolicyRefs: [],
     },
-    session: { sessionId: "session-1", baseCheckpointId: "checkpoint-0" },
+    session: { sessionId: "session-1", baseCheckpointId: "checkpoint-0", maxRepairAttempts: 2 },
     workspace: {
       handle: { repoRoot: "/tmp/repo", worktreePath: "/tmp/repo" },
       baseSnapshotRef: { provider: "git", repoRoot: "/tmp/repo", commitSha: "0".repeat(40) },
@@ -99,18 +108,15 @@ test("TaskEnvelopeV2 carries resolved runtime inputs and renders prompt from Con
   assert.match(envelope.agentPrompt, /Materialized library refs: instruction\.software, skill\.react-ui, tool\.workspace-read, mcp\.filesystem-workspace/);
   assert.match(envelope.agentPrompt, /Memory:\n- Prefer tests around calc sum behavior/);
   assert.match(envelope.agentPrompt, /Artifact contracts:\n- implementation_report/);
+  assert.match(envelope.agentPrompt, /Frozen task result contract:/);
+  assert.match(envelope.agentPrompt, /submit_task_result/);
   assert.match(envelope.agentPrompt, /Prior artifacts:\n- ArtifactRef: artifact_ref:run-env2:task-build:attempt-1:abc/);
-  assert.match(envelope.agentPrompt, /verifiedArtifactRefs/);
-  assert.match(envelope.agentPrompt, /Every criteriaResults\[\]\.evidenceRefs value must equal the id of a schema-valid evidence record/);
-  assert.match(envelope.agentPrompt, /A command-output record cited by criteriaResults must use this schema on one object/);
-  assert.match(envelope.agentPrompt, /Prefer adding id and evidenceKind to the exact commandsRun item and citing that id/);
-  assert.match(envelope.agentPrompt, /testResults\.status allowed values: passed, failed, failed_non_gating, blocked, not-verified, not-run, skipped, pass_with_environment_gap/);
-  assert.match(envelope.agentPrompt, /A cited URL record must include/);
-  assert.match(envelope.agentPrompt, /A cited screenshot record must include/);
-  assert.match(envelope.agentPrompt, /A cited artifact-ref record must include/);
-  assert.match(envelope.agentPrompt, /strict return schema/);
-  assert.match(envelope.agentPrompt, /evidenceRecords and criteriaResults/);
-  assert.match(envelope.agentPrompt, /Return JSON Schema/);
+  assert.match(envelope.agentPrompt, /Decision bindings are frozen in the task result contract/);
+  assert.match(envelope.agentPrompt, /Use only evidence references accepted by this decision binding/);
+  assert.match(envelope.agentPrompt, /cite at least one exact available ArtifactRef for each accepted artifact contract/);
+  assert.match(envelope.agentPrompt, /cite at least one exact available ObservationRef for each accepted observation schema/);
+  assert.match(envelope.agentPrompt, /Use the exact refs shown under Prior artifacts and Prior host observations/);
+  assert.doesNotMatch(envelope.agentPrompt, /verifiedArtifactRefs|criteriaResults|evidenceRecords/);
   assert.match(envelope.agentPrompt, /Procedure: Open the rendered app and complete the frozen user journey\./);
   assert.doesNotMatch(envelope.agentPrompt, /playwright-cli/);
   assert.doesNotMatch(JSON.stringify(envelope), /do-not-leak/);
@@ -141,7 +147,6 @@ function contextPacket(budget: ContextPacket["budget"]): ContextPacket {
         producerTaskIds: ["implement-entry"],
         evaluatorTaskIds: ["verify-entry"],
         criterionIds: ["criterion-entry"],
-        requiredEvidenceKinds: ["test-result"],
       }, {
         id: "req-quiz",
         statement: "Quiz answers persist.",
@@ -151,11 +156,10 @@ function contextPacket(budget: ContextPacket["budget"]): ContextPacket {
         producerTaskIds: ["implement-quiz"],
         evaluatorTaskIds: ["verify-quiz"],
         criterionIds: ["criterion-quiz"],
-        requiredEvidenceKinds: ["artifact-ref", "test-result"],
       }],
     },
     agentsMdBlocks: [{ id: "agents", sourceType: "agents-md", title: "AGENTS", text: "Follow repo instructions.", tokenEstimate: 5 }],
-    artifactContracts: [{ id: "artifact", sourceType: "artifact", title: "implementation_report", text: "Return summary, commandsRun, risks.", tokenEstimate: 7 }],
+    artifactContracts: [{ id: "artifact", sourceType: "artifact", title: "implementation_report", text: "Return status, changes, evidenceRefs.", tokenEstimate: 7 }],
     selectedMemories: [{ id: "memory-preference", sourceType: "memory", title: "preference", text: "Prefer tests around calc sum behavior.", sourceRef: "mem-1", tokenEstimate: 9 }],
     priorArtifacts: [{
       id: "artifact-build",

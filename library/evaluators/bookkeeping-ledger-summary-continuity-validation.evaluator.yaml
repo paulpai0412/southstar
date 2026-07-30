@@ -1,0 +1,42 @@
+schemaVersion: southstar.library.evaluator_profile_file.v2
+id: evaluator.bookkeeping-ledger-summary-continuity-validation
+title: "Bookkeeping Summary Continuity Evaluator"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "summary-totals"
+  - "balance"
+  - "persistence-continuity"
+validatesArtifactRefs:
+  - "artifact.bookkeeping-ledger-summary-continuity-evidence"
+requiredInputs:
+  - "artifact.bookkeeping-ledger-summary-continuity-evidence"
+verificationModes:
+  - "browser_interaction"
+  - "deterministic"
+verificationProcedures:
+  - id: "browser-summary-continuity-verification"
+    checkKind: "browser_interaction"
+    instruction: "Validate startup and restart command outputs produce a reachable URL, then verify screenshots and continuity assertions show transactions plus total income, total expense, and balance before and after refresh and restart."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-ledger-summary-continuity-evidence"
+    acceptedObservationSchemaRefs:
+      - "southstar.observation.tool_execution.v1"
+  - id: "deterministic-summary-reconciliation-tests"
+    checkKind: "deterministic"
+    instruction: "Validate deterministic test evidence and command output confirming summary reconciliation math and continuity logic for income totals, expense totals, and balance derivation from ledger records."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-ledger-summary-continuity-evidence"
+    acceptedObservationSchemaRefs:
+      - "southstar.observation.tool_execution.v1"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-required-evidence"
+  - "summary-fields-not-visible"
+  - "refresh-continuity-failed"
+  - "restart-continuity-failed"
+  - "reconciliation-test-failed"
+importDraftId: "library-import-goal-b9198affe9ed2ee24ba75957c0bfc822"
+importCandidateKey: "evaluator.bookkeeping-ledger-summary-continuity-validation"

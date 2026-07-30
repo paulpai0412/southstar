@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.todo-web-ui-interaction
 title: "Todo Web UI Interaction Evaluator"
 scope: "engineering"
@@ -14,10 +14,6 @@ requiredInputs:
   - "interactionEvidenceArtifactRef"
   - "screenshotEvidence"
   - "implementationArtifactRefs"
-evidenceKinds:
-  - "artifact-ref"
-  - "screenshot"
-  - "url"
 verificationModes:
   - "browser_interaction"
   - "deterministic"
@@ -25,17 +21,15 @@ verificationProcedures:
   - id: "browser-ui-task-entry-verification"
     checkKind: "browser_interaction"
     instruction: "Open the recorded URL, execute the documented task-entry interactions, and confirm captured evidence demonstrates expected visible UI structure and dynamic list behavior including invalid empty-input handling."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "screenshot"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.todo-web-ui-interaction-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "interaction-evidence-consistency-check"
     checkKind: "deterministic"
     instruction: "Verify evidence linkage integrity across URL, screenshots, interaction steps, and implementation artifact references with no missing or contradictory records."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "screenshot"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.todo-web-ui-interaction-evidence"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

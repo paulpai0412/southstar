@@ -2063,7 +2063,6 @@ test("selecting a slice resolves id-only references in the right-side viewer", a
         evaluatorProfileVersionRef: "evaluator.profile.review@1",
         verificationMode: "deterministic",
         procedureRef: "procedure.review",
-        expectedEvidenceKinds: ["test-result"],
         independence: "independent",
         failureClassifications: ["implementation_gap"],
       }],
@@ -2123,7 +2122,7 @@ test("selecting a slice resolves id-only references in the right-side viewer", a
     assert.match(await page.getByTestId("goal-slice-reference-list-requirements").innerText(), /req-review.*Review submission.*learner can submit/i);
     assert.match(await page.getByTestId("goal-slice-reference-list-depends").innerText(), /slice-base.*Prepare the review state/i);
     assert.match(await page.getByTestId("goal-slice-reference-list-artifacts").innerText(), /artifact\.review.*Saved review record.*application\/json/i);
-    assert.match(await page.getByTestId("goal-slice-reference-list-evaluators").innerText(), /binding-review.*evaluator\.profile\.review.*deterministic.*test-result/i);
+    assert.match(await page.getByTestId("goal-slice-reference-list-evaluators").innerText(), /binding-review.*evaluator\.profile\.review.*deterministic.*criteria:/i);
     assert.match(await page.getByTestId("goal-slice-reference-list-dependencies").innerText(), /artifact\.base.*content is not attached/i);
   });
 });
@@ -2432,7 +2431,7 @@ test("DAG coverage graph adds persisted producer, artifact, evidence, evaluator,
         artifactContractRefs: ["artifact.review@1"],
         evaluatorTaskIds: ["task-verify"],
         evaluatorProfileRefs: ["evaluator.review"],
-        requiredEvidenceKinds: ["artifact-ref"],
+        evidenceTaskIds: [],
       }],
     },
     evaluatorResults: [{
@@ -2691,7 +2690,6 @@ test("Requirement editor preserves canonical Criterion contracts and can remove 
     blocking: true,
     verificationIntent: ["Read the persisted review history."],
     requiredAssurance: ["deterministic"],
-    evidenceIntent: ["artifact-ref"],
   });
   draft.requirements[0]!.interactionContractRefs = ["ui-review"];
   let body: Record<string, unknown> | null = null;
@@ -2702,7 +2700,7 @@ test("Requirement editor preserves canonical Criterion contracts and can remove 
     const draft = ${JSON.stringify(draft)};
     createRoot(document.getElementById("root")).render(<GoalRequirementEditor selection={{ draftId: "draft-goal-1", expectedDraftHash: "hash-1", requirementId: "req-review", draft, status: "requirements_review", confirmable: false }} />);
   `, async (page) => {
-    assert.match(await page.getByTestId("goal-requirement-editor").innerText(), /Evidence: artifact-ref/);
+    assert.match(await page.getByTestId("goal-requirement-editor").innerText(), /Assurance: deterministic.*Verification: Read the persisted review history\./s);
     await page.locator('[data-testid="goal-requirement-remove-ui-contract-ui-review"]').click();
     assert.equal(await page.getByRole("textbox", { name: "Interaction contract refs", exact: true }).inputValue(), "");
     await page.route("**/api/workflow/planner-drafts/draft-goal-1/goal-requirements/req-review", async (route) => {
@@ -2720,7 +2718,6 @@ test("Requirement editor preserves canonical Criterion contracts and can remove 
         blocking: true,
         verificationIntent: ["Query the current review record"],
         requiredAssurance: ["deterministic"],
-        evidenceIntent: ["artifact-ref"],
       },
       {
         id: "criterion-review-visible",
@@ -2728,7 +2725,6 @@ test("Requirement editor preserves canonical Criterion contracts and can remove 
         blocking: true,
         verificationIntent: ["Read the persisted review history."],
         requiredAssurance: ["deterministic"],
-        evidenceIntent: ["artifact-ref"],
       },
     ]);
   });
@@ -3066,7 +3062,7 @@ function scheduledDagWithMission(): any {
           artifactRefs: ["article.html"],
           evaluatorTaskIds: ["verify"],
           evaluatorProfileRefs: ["evaluator.html"],
-          requiredEvidenceKinds: ["artifact-ref"],
+          evidenceTaskIds: [],
         })),
       },
       status: { execution: "scheduling", outcome: "in_progress", health: "healthy" },
@@ -3108,7 +3104,6 @@ function requirementDraftView() {
         blocking: true,
         verificationIntent: ["Query the current review record"],
         requiredAssurance: ["deterministic"],
-        evidenceIntent: ["artifact-ref"],
       }],
       expectedOutcomeArtifacts: [{ description: "review flow implementation", mediaType: "text/plain" }],
       verificationIntent: ["exercise review flow"],

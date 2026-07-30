@@ -1,0 +1,47 @@
+schemaVersion: southstar.library.evaluator_profile_file.v2
+id: evaluator.ledger-summary-continuity-evaluator
+title: "Ledger Summary and Continuity Evaluator"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "ledger-summary"
+  - "balance"
+  - "persistence-continuity"
+  - "refresh-restart"
+validatesArtifactRefs:
+  - "artifact.ledger-summary-continuity-evidence"
+requiredInputs:
+  - "artifact.ledger-summary-continuity-evidence"
+verificationModes:
+  - "deterministic"
+  - "browser_interaction"
+  - "semantic_review"
+verificationProcedures:
+  - id: "verify-ledger-summary-deterministic"
+    checkKind: "deterministic"
+    instruction: "Verify deterministic summary test evidence proves total income, total expense, and balance are computed exactly from persisted ledger records."
+    acceptedArtifactContractRefs:
+      - "artifact.ledger-summary-continuity-evidence"
+    acceptedObservationSchemaRefs: []
+  - id: "verify-ledger-summary-ui-reconciliation"
+    checkKind: "browser_interaction"
+    instruction: "Verify browser evidence shows displayed total income, total expense, and balance reconcile with the currently visible transaction records."
+    acceptedArtifactContractRefs:
+      - "artifact.ledger-summary-continuity-evidence"
+    acceptedObservationSchemaRefs: []
+  - id: "verify-ledger-continuity-refresh-restart"
+    checkKind: "browser_interaction"
+    instruction: "Verify browser evidence shows the same persisted transaction records and derived summary values after browser refresh and after full application restart."
+    acceptedArtifactContractRefs:
+      - "artifact.ledger-summary-continuity-evidence"
+    acceptedObservationSchemaRefs: []
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-artifact"
+  - "schema-nonconformance"
+  - "insufficient-evidence"
+  - "verification-failed"
+importDraftId: "library-import-goal-fda069263d6fbda9b1842b67c016c6f3"
+importCandidateKey: "evaluator.ledger-summary-continuity-evaluator"

@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.vocabulary-entry-ui-evidence
 title: "Vocabulary Entry UI Persistence Evidence"
 scope: "software"
@@ -14,31 +14,8 @@ artifactType: "vocabulary-entry-ui-validation-evidence"
 mediaTypes:
   - "application/json"
   - "image/png"
-evidenceKinds:
-  - "screenshot"
-  - "url"
-  - "artifact-ref"
-  - "workspace-snapshot"
-  - "command-output"
-  - "test-result"
-validationRules:
-  - "entry-records-include-word-translation-example"
-  - "ui-submission-evidence-shows-created-list-item"
-  - "persistence-evidence-shows-reload-visibility"
-  - "local-test-evidence-shows-required-suite-pass"
 schemaRef: "southstar.artifact.vocabulary_entry_ui_evidence.v2"
-requiredFields:
-  - "entryRecords"
-  - "uiSubmissionEvidence"
-  - "persistenceEvidence"
-  - "testExecutionEvidence"
-evidenceFields:
-  - "uiSubmissionEvidence.screenshot"
-  - "uiSubmissionEvidence.url"
-  - "persistenceEvidence.datasetArtifactRef"
-  - "persistenceEvidence.workspaceSnapshot"
-  - "testExecutionEvidence.commandOutput"
-  - "testExecutionEvidence.testResult"
+payloadSchema: {"type":"object","properties":{"entryRecords":{"type":["string","number","boolean","object","array"]},"uiSubmissionEvidence":{"type":["string","number","boolean","object","array"]},"persistenceEvidence":{"type":["string","number","boolean","object","array"]},"testExecutionEvidence":{"type":["string","number","boolean","object","array"]}},"required":["entryRecords","uiSubmissionEvidence","persistenceEvidence","testExecutionEvidence"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
   - "local-browser-run"

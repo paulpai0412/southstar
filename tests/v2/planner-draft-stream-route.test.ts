@@ -66,7 +66,6 @@ test("planner Requirement PATCH versions canonical Criteria and rejects the remo
             blocking: true,
             verificationIntent: ["Complete one review and read the persisted result."],
             requiredAssurance: ["deterministic"],
-            evidenceIntent: ["artifact-ref"],
           }],
         },
       }),
@@ -84,7 +83,7 @@ test("planner Requirement PATCH versions canonical Criteria and rejects the remo
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         expectedDraftHash: revised.goalRequirementDraftHash,
-        patch: { acceptanceCriteria: [{ statement: "legacy criterion", evidenceIntent: ["artifact-ref"] }] },
+        patch: { acceptanceCriteria: [{ statement: "incomplete criterion" }] },
       }),
     }));
     assert.equal(legacyResponse.status, 422);
@@ -424,7 +423,6 @@ function reviewCriterion() {
     blocking: true,
     verificationIntent: ["Complete one review and verify the saved result."],
     requiredAssurance: ["deterministic" as const],
-    evidenceIntent: ["artifact-ref" as const],
   };
 }
 

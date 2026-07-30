@@ -21,6 +21,14 @@ import {
 
 export type LlmResponseSchema = PiPlannerResponseSchema;
 
+export const WORKFLOW_COMPOSITION_REPAIR_REF_FIELDS = [
+  "agentDefinitionRef",
+  "agentProfileRef",
+  "evaluatorProfileRef",
+  "contextPolicyRef",
+  "workspacePolicyRef",
+] as const;
+
 export type LlmTextClient = {
   generateText(input: {
     model?: string;
@@ -134,7 +142,6 @@ export const WORKFLOW_COMPOSITION_PLAN_JSON_SCHEMA = {
         "vaultLeasePolicyRefs",
         "inputArtifactRefs",
         "outputArtifactRefs",
-        "recoveryStrategyRefs",
         "rationale",
       ],
       allOf: [
@@ -167,11 +174,14 @@ export const WORKFLOW_COMPOSITION_PLAN_JSON_SCHEMA = {
         mcpGrantRefs: { type: "array", items: { type: "string", minLength: 1 } },
         vaultLeasePolicyRefs: { type: "array", items: { type: "string", minLength: 1 } },
         inputArtifactRefs: { type: "array", items: { type: "string", minLength: 1 } },
-        outputArtifactRefs: { type: "array", items: { type: "string", minLength: 1 } },
+        outputArtifactRefs: {
+          type: "array",
+          maxItems: 1,
+          items: { type: "string", minLength: 1 },
+        },
         evaluatorProfileRef: { type: "string", minLength: 1 },
         contextPolicyRef: { type: "string", minLength: 1 },
         workspacePolicyRef: { type: "string", minLength: 1 },
-        recoveryStrategyRefs: { type: "array", items: { type: "string", minLength: 1 } },
         rationale: { type: "string", minLength: 1 },
       },
     },
@@ -188,6 +198,63 @@ export const WORKFLOW_COMPOSITION_PLAN_JSON_SCHEMA = {
     nodePromptSpec: {
       type: "object",
       additionalProperties: false,
+      allOf: [
+        {
+          if: { properties: { nodeType: { const: "plan" } } },
+          then: {
+            anyOf: [
+              { required: ["planningQuestions"], properties: { planningQuestions: { type: "array", minItems: 1 } } },
+              { required: ["decisionCriteria"], properties: { decisionCriteria: { type: "array", minItems: 1 } } },
+            ],
+          },
+        },
+        {
+          if: { properties: { nodeType: { const: "implement" } } },
+          then: {
+            required: ["implementationScope"],
+            properties: { implementationScope: { type: "array", minItems: 1 } },
+          },
+        },
+        {
+          if: { properties: { nodeType: { const: "verify" } } },
+          then: {
+            anyOf: [
+              { required: ["verificationChecks"], properties: { verificationChecks: { type: "array", minItems: 1 } } },
+              { required: ["testCases"], properties: { testCases: { type: "array", minItems: 1 } } },
+            ],
+          },
+        },
+        {
+          if: { properties: { nodeType: { const: "evidence" } } },
+          then: {
+            anyOf: [
+              { required: ["verificationChecks"], properties: { verificationChecks: { type: "array", minItems: 1 } } },
+              { required: ["testCases"], properties: { testCases: { type: "array", minItems: 1 } } },
+            ],
+          },
+        },
+        {
+          if: { properties: { nodeType: { const: "repair" } } },
+          then: {
+            required: ["repairInputs"],
+            properties: { repairInputs: { type: "array", minItems: 1 } },
+          },
+        },
+        {
+          if: { properties: { nodeType: { const: "review" } } },
+          then: {
+            required: ["reviewChecklist"],
+            properties: { reviewChecklist: { type: "array", minItems: 1 } },
+          },
+        },
+        {
+          if: { properties: { nodeType: { const: "summary" } } },
+          then: {
+            required: ["summarySections"],
+            properties: { summarySections: { type: "array", minItems: 1 } },
+          },
+        },
+      ],
       required: [
         "nodeType",
         "goal",
@@ -406,7 +473,7 @@ export const WORKFLOW_COMPOSITION_PATCH_RESPONSE_SCHEMA: PiPlannerResponseSchema
               properties: {
                 op: { const: "replace-ref" },
                 taskId: { type: "string", minLength: 1 },
-                field: { type: "string", minLength: 1 },
+                field: { type: "string", enum: [...WORKFLOW_COMPOSITION_REPAIR_REF_FIELDS] },
                 fromRef: { type: "string", minLength: 1 },
                 toRef: { type: "string", minLength: 1 },
               },
@@ -606,6 +673,8 @@ function validateRepairOperation(value: unknown, path: string, issues: WorkflowC
   if (value.op === "replace-ref") {
     if (typeof value.taskId !== "string" || typeof value.field !== "string" || typeof value.fromRef !== "string" || typeof value.toRef !== "string") {
       issues.push(issue("composer_output_schema_violation", path, "replace-ref requires taskId, field, fromRef, and toRef"));
+    } else if (!(WORKFLOW_COMPOSITION_REPAIR_REF_FIELDS as readonly string[]).includes(value.field)) {
+      issues.push(issue("composer_output_schema_violation", `${path}.field`, `replace-ref field must be one of ${WORKFLOW_COMPOSITION_REPAIR_REF_FIELDS.join(", ")}`));
     }
     return;
   }
@@ -624,7 +693,7 @@ function renderCompositionRepairPrompt(
     "Shape: {\"schemaVersion\":\"southstar.workflow_composition_patch.v1\",\"basePlanHash\":\"...\",\"operations\":[{\"op\":\"replace-task\",\"taskId\":\"...\",\"task\":{...}}],\"rationale\":\"...\"}.",
     "Use the exact basePlanHash supplied below. Emit exactly one operation. Do not add/remove tasks, change task ids, slice ids, requirement ownership, or invent Library refs.",
     "A replace-task operation must preserve the task's id, sliceId, requirementIds, dependsOn, and templateSlotRef; change only fields implicated by the structured issue.",
-    "A replace-ref operation is allowed only for one existing string reference field and must use exact values from the supplied candidate packet.",
+    `A replace-ref operation is allowed only for one task reference field (${WORKFLOW_COMPOSITION_REPAIR_REF_FIELDS.join(", ")}) and must use exact values from the supplied candidate packet. selectedWorkflowTemplateRef is a plan-level selection and is never repairable by this patch contract.`,
     "Library/runtime gaps are not repairable: return a patch only when the existing plan can be corrected within these bounds; otherwise the host will block.",
     composerSop ? `Approved Composer SOP ${composerSop.objectKey}@${composerSop.versionRef}:\n${composerSop.body}` : "",
     runtimeProfileBinding ? `Runtime host bindings (authoritative):\n${JSON.stringify(runtimeProfileBinding)}` : "",
@@ -653,14 +722,15 @@ export function renderComposerPrompt(
   const allowedRefsByField = composerAllowedRefsByField(boundedPacket);
   const evaluatorArtifactCompatibility = composerEvaluatorArtifactCompatibility(boundedPacket);
   const forbiddenGoalDesignRefs = goalDesignPackage ? goalDesignForbiddenRefs(goalDesignPackage) : [];
-  const frozenValidationConstraints = goalDesignPackage?.schemaVersion === "southstar.goal_design_package.v3"
+  const frozenValidationConstraints = goalDesignPackage
     ? [
         "FrozenValidationBindings are authoritative and immutable during DAG composition.",
         "For every verify or review task, evaluatorProfileRef must equal the evaluatorProfileRef of a frozen Criterion binding for one of that task's requirementIds.",
         "Use each frozen Criterion binding's artifactContractRef as the artifact that its evaluator profile validates.",
         "For every verify or review task, pair the frozen evaluator profile with the matching frozen artifactContractRef and preserve that pair for the covered Criterion; do not substitute a different artifact just because it is compatible in the graph.",
         "For every covered Criterion, at least one outcome producer or evidence task must emit its frozen artifactContractRef in outputArtifactRefs; do not leave a generic implementation_report when the Criterion binding selected a different artifact contract.",
-        "A verify or review node must preserve Criterion granularity in nodePromptSpec: name each covered criterion id, observable claim, required assurance, procedure, expected evidence kinds, and blocking behavior. Do not write one broad evaluator instruction that merges independent Criteria.",
+        "Each task owns at most one output artifact contract: outputArtifactRefs must contain zero or one ref. If a node needs multiple independent outputs, compose separate tasks with explicit dependencies; never bundle unrelated artifacts on one task.",
+        "A verify or review node must preserve Criterion granularity in nodePromptSpec: name each covered criterion id, observable claim, required assurance, selected procedure, accepted artifact contract refs, accepted observation schema refs, and blocking behavior. Do not write one broad evaluator instruction that merges independent Criteria.",
         "Do not use a validation binding id as evaluatorProfileRef, and do not replace or invent evaluator profile or artifact refs.",
         "Preserve each Criterion binding's evaluatorProfileVersionRef and artifactContractVersionRef through the supplied Library candidate graph; the host validates their selected versions.",
       ]
@@ -672,6 +742,8 @@ export function renderComposerPrompt(
         "Never use GoalDesignPackage.goalDesignSkillRef, goalDesignSkillVersionRef, or any file/path alias of the Goal Design skill as agentDefinitionRef, skillRefs, instructionRefs, agentProfileRef, evaluatorProfileRef, toolGrantRefs, or mcpGrantRefs.",
         "Every producer, evaluator, repair, review, and summary task must name one existing sliceId.",
         "Producer tasks may use only requirementIds owned by their sliceId. Verify/review tasks may cover multiple slices when their dependencies and evaluator contracts justify it.",
+        "For every GoalDesignPackage.slicePlan.slices entry, emit at least one requirement-owning producer task (implement, repair, or general) and at least one verify/review task whose requirementIds contain one of that slice's exact requirementIds. Copy requirement ids literally from GoalContractRequirements; never use a task id, slice id, title, or alias in requirementIds.",
+        "Before returning the plan, check every blocking Goal Contract requirement: it must appear verbatim in task.requirementIds, have a producer outputArtifactRefs entry for each frozen Criterion artifact contract, and have a distinct verify/review task directly dependent on those artifact-producing tasks.",
         "Do not merge slices, move requirement ownership, or invent slice ids.",
         "A dependency is valid only when inputArtifactRefs consumes an upstream outputArtifactRef.",
         "If the Slice Plan cannot be compiled, return slice_plan_revision_required instead of rewriting it.",
@@ -689,15 +761,16 @@ export function renderComposerPrompt(
     "Use GraphMetadataCandidates as the direct source of selectable refs for DAG tasks and generated profiles.",
     "When GraphMetadataCandidates is present, selected agentDefinitionRef, skillRef, toolGrantRef, mcpGrantRef, instructionRef, artifact ref, and evaluator ref must come from GraphMetadataCandidates.nodes.",
     "AllowedRefsByField is authoritative and partitions selectable refs by Library object kind. Every ref field must use an exact value from its own list; never substitute a ref from another field list.",
+    "selectedWorkflowTemplateRef is optional. If TemplatePolicy.mode is auto and WorkflowTemplateCandidates is empty, omit it. If present, copy one exact ref from WorkflowTemplateCandidates. Under TemplatePolicy.mode require, copy the exact policy.templateRef; under prefer, do not silently replace the preferred template. Never emit a template alias, a generated template ref, or a ref that is not in the candidate list.",
     "agentDefinitionRef accepts only AllowedRefsByField.agentDefinitionRef. evaluatorProfileRef, toolGrantRefs, and artifact refs are different kinds and can never be used as agentDefinitionRef.",
     "contextPolicyRef, sessionPolicyRef, and workspacePolicyRef must use the exact approved policy_bundle refs from their corresponding AllowedRefsByField lists. The policy bundle state.policyKind must match the field; never use an aggregate policy or an invented alias.",
     "generatedComponentProposals may generate agent_profile only. A generated agent profile id may be used as agentProfileRef only; it does not create an agentDefinitionRef, skillRef, toolGrantRef, MCP grant, instruction, artifact, or evaluator.",
     "Never invent generated.* refs for primitive fields. If a required AllowedRefsByField list is empty, do not substitute another kind or claim that a generated profile fills it.",
-    "EvaluatorArtifactCompatibility is authoritative. A task evaluatorProfileRef must be paired with outputArtifactRefs that appear in that evaluator's compatibility list.",
+    "EvaluatorArtifactCompatibility is authoritative when a verify/review task declares a distinct evaluator output binding. A decision task that only consumes upstream evidence must omit outputArtifactRefs; never re-emit an upstream artifact contract.",
     "Do not select stored agent_profile refs from the library. For every DAG task, create a generated agent profile id and include it in generatedComponentProposals as kind agent_profile with validationStatus validated.",
     "Choose agents and skills by semantic fit to the Goal Contract, Slice Plan, node responsibility, titles, descriptions, and body previews. An agent-to-skill uses edge is a preference signal, not a prerequisite: independently approved agents and skills may be combined dynamically.",
     "Graph edges that express intrinsic requirements remain mandatory: when a selected skill requires a tool, MCP grant, or instruction, include that dependency. Never invent a dependency or substitute a different ref kind.",
-    "Tool nodes describe logical Library grants. Select toolGrantRefs by required operations and capability edges; the host binds those refs to real harness tools and rejects missing runtime bindings.",
+    "Tool nodes describe logical Library grants. Select toolGrantRefs by the approved runtimeToolNames and observationSchemaRefs exposed by the graph; the host binds those refs to real harness tools and rejects missing runtime bindings.",
     "For every executable verification procedure, select the approved tool and/or MCP grants required by that procedure's Library capability graph and keep those grants in the generated agentProfile. The host adapter owns the execution protocol; never substitute an unrelated grant or invent a runtime tool binding. If the approved graph has no executable binding for the procedure, leave the task unbound so host execution fails closed instead of fabricating one.",
     "You may propose a generated agent profile only by combining refs from profilePrimitiveCandidates and GraphMetadataCandidates.",
     "When selecting a generated profile, include it in generatedComponentProposals with kind agent_profile, validationStatus validated, and agentProfile.",
@@ -724,9 +797,9 @@ export function renderComposerPrompt(
     "Design for harness engineering: choose workerKind per task from execution_worker, validation_worker, repair_worker, or review_worker based on the goal, risk, and required artifacts.",
     "For workflows that create or modify artifacts, include a positive validation path with validation_worker, review_worker, deterministic checks, or another graph-justified verifier.",
     "For ordinary initial workflow generation, do not pre-add repair/reverify nodes unless the user explicitly asks for a static bounded repair path in the initial DAG. Instead, make validation_worker nodePromptSpec produce repair-ready failure reports for Southstar runtime dynamic repair revision.",
-    "For Runtime dynamic repair request goals, generate only the additional bounded repair and reverify tasks needed to continue the existing run. The repair task must use workerKind=repair_worker and consume the failed verification report; the reverify task must use workerKind=validation_worker and depend on the repair task.",
+    "For runtime repair requests, generate only the smallest bounded continuation justified by the supplied failure evidence and frozen result contracts. Do not assume a repair/reverify pair: choose task count, node types, and worker bindings from the declared result, observation, and decision ownership. Every appended task must consume only declared refs, emit only its selected contract, and preserve the existing run's accepted lineage.",
     "Validation-oriented agent profiles may use a lightweight/no-reasoning model profile when deterministic shell/test verification is sufficient, but must still include provider, harnessRef, instruction, toolPolicy, and budgetPolicy.",
-    "Never create cyclic dependencies. Runtime dynamic repair is represented by appended repair/reverify nodes, not by back edges to earlier nodes.",
+    "Never create cyclic dependencies. Runtime repair is represented by appended tasks whose dependencies and reconnect target are justified by the frozen contracts, not by task-name, worker-kind, or domain assumptions.",
     "Every task must include nodePromptSpec. Treat nodePromptSpec as the per-node prompt contract that the Docker worker will see: nodeType, goal, requirements, boundaries, nonGoals, deliverableDocuments, expectedOutputs, testCases, acceptanceCriteria, and optional failureReportContract.",
     "Every nodePromptSpec.testCases item must include a non-empty name and expected string; expected is the observable result of that case, not an optional note.",
     "Every task must include sliceId. When GoalDesignPackage is provided, sliceId must come from GoalDesignPackage.slicePlan.slices.",
@@ -772,13 +845,9 @@ export function renderComposerPrompt(
           "",
           "GoalDesignPackage:",
           JSON.stringify(goalDesignPackage),
-          ...(goalDesignPackage.schemaVersion === "southstar.goal_design_package.v3"
-            ? [
-                "",
-                "FrozenValidationBindings:",
-                JSON.stringify(goalDesignPackage.validationBindings),
-              ]
-            : []),
+          "",
+          "FrozenValidationBindings:",
+          JSON.stringify(goalDesignPackage.validationBindings),
           "",
           "SliceConstraints:",
           JSON.stringify(sliceConstraints),
@@ -887,14 +956,16 @@ function renderDagAndAgentProfileSop(): string {
     "4a. Attach every task to the requirementIds it contributes to. Explicit coordination and summary nodes are the only exception. Every blocking requirement needs artifact-producing work and an independent verify/review evaluator with evidence.",
     "5. Execution workers create or modify requested artifacts. Validation, review, or deterministic-check workers positively verify artifacts when the workflow creates or modifies them.",
     "5a. Workspace mutation is a concurrency contract, not a domain assumption: use read_only for safe parallel reads, shared_write for writes that must be serialized, append_only only for disjoint append namespaces, and git_worktree only when the task needs an isolated Git workspace. The runtime may reject an unsupported isolation request as a durable failure; never assume a worktree exists unless the task envelope says so.",
-    "6. Initial workflow rule: when validation can fail, do not automatically add repair/reverify nodes. Instead, make the validation node produce a repair-ready failure artifact that conforms exactly to its selected outputArtifactRefs contract and evaluatorProfileRef. Read the declared artifact requiredFields/schemaRef/validationRules and evaluator result contract; do not invent a generic report shape or fixed field names.",
-    "6a. Runtime dynamic repair rule: when the goal begins with a Runtime dynamic repair request, output a bounded appended flow: one repair node and one reverify node unless the failure evidence clearly requires more. The repair node consumes the failed artifact and prior implementation artifacts, preserves existing behavior, fixes only the reported failures, and outputs an artifact conforming to its selected contract. The reverify node depends on the repair node, reruns the failed checks plus relevant regression checks, and emits evaluator evidence using the reverify task's declared output artifact/evaluator contract.",
-    "6b. Repair/reverify node prompt requirements: repair nodePromptSpec must include repairInputs, mustPreserve, implementationScope, testCases, expectedOutputs, acceptanceCriteria, and failureReportContract. Reverify nodePromptSpec must include verificationChecks, testCases, failureArtifactContract, expectedOutputs, acceptanceCriteria, and an explicit rule to set the evaluator's declared blocking/failure fields to the failing values for any blocking failure. The required fields and evidence kinds must come from the selected Library artifact/evaluator contracts.",
+    "6. Initial workflow rule: when validation can fail, do not automatically add repair/reverify nodes. Instead, make the validation node produce a result that conforms exactly to its frozen output/decision contract and evaluator bindings. Read the declared JSON Schemas and accepted lineage refs; do not invent a generic report shape or fixed domain fields.",
+    "6a. Runtime repair rule: when the goal begins with a runtime repair request, output only the bounded appended continuation justified by the failure evidence and frozen result contracts. Do not assume a fixed number or pairing of tasks. Each task must consume only declared artifact/observation/decision refs, preserve accepted lineage, and emit only the contract it owns.",
+    "6b. Appended-task prompt requirements are contract-driven: a task that modifies an artifact must state its repairInputs or implementationScope, mustPreserve, testCases, expectedOutputs, acceptanceCriteria, and failureReportContract when the selected node contract requires them; a task that owns a decision must state its verificationChecks, testCases, failureArtifactContract, expectedOutputs, acceptanceCriteria, and how it submits each frozen decision with its observed verdict. Output properties and accepted evidence refs must come from the selected Library contracts.",
     "7. For each task, choose agentDefinitionRef, skillRefs, toolGrantRefs, mcpGrantRefs, instructionRefs, inputArtifactRefs, and outputArtifactRefs from the graph. Choose evaluatorProfileRef only for verify or review tasks, and only from the frozen validation binding required for that task.",
-    "7a. Producer, evidence, plan, summary, and general tasks must omit evaluatorProfileRef. Verify and review tasks must select an evaluator profile with a non-empty evaluators array and explicit onFailure policy; never use a verificationProcedures-only profile as a runtime evaluator.",
+    "7b. Each task owns at most one output artifact contract: outputArtifactRefs must contain zero or one ref. If a node needs multiple independent outputs, compose separate tasks with explicit dependencies; never bundle unrelated artifacts on one task.",
+    "7c. A decision/verify task reads accepted upstream artifact and observation refs; it must omit outputArtifactRefs unless it emits a distinct evaluator report contract that is not accepted by any of its own decision bindings. Never re-emit an upstream evidence contract as a verifier output.",
+    "7a. Producer, evidence, plan, summary, and general tasks must omit evaluatorProfileRef. Verify and review tasks must select an evaluator profile with a non-empty evaluators array; never use a verificationProcedures-only profile as a runtime evaluator.",
     "8. For each task, write nodePromptSpec as the worker-facing prompt brief: nodeType, node-local goal, requirements, boundaries, nonGoals, deliverableDocuments, expectedOutputs, testCases, acceptanceCriteria, and failureReportContract when failure should feed repair. The brief must quote or summarize the selected artifact/evaluator contract fields instead of relying on a generic artifact name.",
-    "8a. Type-specific nodePromptSpec fields: plan uses planningQuestions/decisionCriteria/planArtifactContract; implement uses implementationScope/filesLikelyToTouch/testCases; verify uses verificationChecks/testCases/failureArtifactContract; repair uses repairInputs/mustPreserve/reverificationChecks; review uses reviewChecklist/riskCriteria; summary uses summarySections/handoffCriteria.",
-    "9. Verify graph closure before output: selected skills must include their required tools, MCP grants, and instructions; evaluator must validate output artifacts; conflicting/incompatible edges must not be selected together. Do not require a pre-authored agent-to-skill edge.",
+    "8a. Type-specific nodePromptSpec fields are required and must be non-empty: plan uses planningQuestions or decisionCriteria (and planArtifactContract when selected); implement uses implementationScope, filesLikelyToTouch, and testCases; verify uses verificationChecks or testCases (and failureArtifactContract when selected); evidence uses verificationChecks or testCases; repair uses repairInputs, mustPreserve, and reverificationChecks; review uses reviewChecklist and riskCriteria; summary uses summarySections and handoffCriteria.",
+    "9. Verify graph closure before output: selected skills must include their required tools, MCP grants, and instructions; every decision binding must consume only its declared upstream artifact/observation refs; output ownership and decision ownership must remain independently validated; conflicting/incompatible edges must not be selected together. Do not require a pre-authored agent-to-skill edge.",
     "10. For each generated profile, output a complete agentProfile that the compiler can materialize into Docker worker input agent-profile/profile.json and task execution.",
     "11. Each agentProfile must include workerKind, provider, model, thinkingLevel, harnessRef, instruction, promptTemplateRef, contextPolicyRef, sessionPolicyRef, memoryScopes, agentsMdRefs, vaultLeasePolicyRefs, toolPolicy, budgetPolicy, and execution. Policy refs must be exact approved policy_bundle refs; do not emit generated policy ids.",
     "12. agentProfile.execution must include engine=tork, image, command, env, mounts, timeoutSeconds, and infraRetry.maxAttempts. Use an empty mounts array for workspace access; Southstar runtime injects the real host workspace mount from the task envelope. Never output source=\"workspace\" or container paths as mount sources.",
@@ -1015,6 +1086,13 @@ function validateTask(value: unknown, index: number, issues: WorkflowComposition
   }
   for (const field of TASK_STRING_ARRAY_FIELDS) {
     requireStringArray(value[field], `${path}.${field}`, issues);
+  }
+  if (Array.isArray(value.outputArtifactRefs) && value.outputArtifactRefs.length > 1) {
+    issues.push(issue(
+      "composer_output_schema_violation",
+      `${path}.outputArtifactRefs`,
+      "must contain at most one artifact contract; split independent outputs into separate tasks",
+    ));
   }
   if (value.contextPolicyRef !== undefined) {
     requireString(value.contextPolicyRef, `${path}.contextPolicyRef`, issues);
@@ -1332,14 +1410,14 @@ function validatePolicyStringArrays(
   value: unknown,
   path: string,
   fields: string[],
-  requiredFields: string[],
+  requiredKeys: string[],
   issues: WorkflowCompositionValidationIssue[],
 ): void {
   if (!isRecord(value) || Array.isArray(value)) {
     issues.push(issue("composer_output_schema_violation", path, "must be an object"));
     return;
   }
-  validateObjectShape(value, fields, requiredFields, path, issues);
+  validateObjectShape(value, fields, requiredKeys, path, issues);
   for (const field of fields) {
     if (value[field] !== undefined) requireStringArray(value[field], `${path}.${field}`, issues);
   }
@@ -1349,14 +1427,14 @@ function validateBudgetPolicy(
   value: unknown,
   path: string,
   issues: WorkflowCompositionValidationIssue[],
-  requiredFields: string[] = [],
+  requiredKeys: string[] = [],
 ): void {
   if (!isRecord(value) || Array.isArray(value)) {
     issues.push(issue("composer_output_schema_violation", path, "must be an object"));
     return;
   }
   const fields = ["maxInputTokens", "maxOutputTokens", "maxCostMicrosUsd", "maxWallTimeSeconds"];
-  validateObjectShape(value, fields, requiredFields, path, issues);
+  validateObjectShape(value, fields, requiredKeys, path, issues);
   for (const field of fields) {
     if (value[field] !== undefined && (typeof value[field] !== "number" || !Number.isFinite(value[field]))) {
       issues.push(issue("composer_output_schema_violation", `${path}.${field}`, "must be a finite number"));
@@ -1675,5 +1753,4 @@ const TASK_STRING_ARRAY_FIELDS: Array<keyof WorkflowCompositionTask> = [
   "vaultLeasePolicyRefs",
   "inputArtifactRefs",
   "outputArtifactRefs",
-  "recoveryStrategyRefs",
 ];

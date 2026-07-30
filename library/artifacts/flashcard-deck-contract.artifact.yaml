@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.flashcard-deck-contract
 title: "Flashcard Deck Contract"
 scope: "general"
@@ -10,20 +10,7 @@ semanticTags:
 mediaTypes:
   - "application/json"
 schemaRef: "schema.flashcard-deck-contract.v1"
-requiredFields:
-  - "deckId"
-  - "cards"
-  - "sourceLanguage"
-  - "targetLanguage"
-validationRules:
-  - "rule.deck-id-stable"
-  - "rule.deck-cards-non-empty"
-  - "rule.card-front-back-required"
-evidenceKinds:
-  - "workspace-snapshot"
-  - "file-diff"
-  - "artifact-ref"
-evidenceFields: []
+payloadSchema: {"type":"object","properties":{"deckId":{"type":["string","number","boolean","object","array"]},"cards":{"type":["string","number","boolean","object","array"]},"sourceLanguage":{"type":["string","number","boolean","object","array"]},"targetLanguage":{"type":["string","number","boolean","object","array"]}},"required":["deckId","cards","sourceLanguage","targetLanguage"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
 importDraftId: "library-import-draft-5b27e3ac-0add-43e4-af93-312d4f120c0f"

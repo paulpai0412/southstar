@@ -1,0 +1,41 @@
+schemaVersion: southstar.library.evaluator_profile_file.v2
+id: evaluator.ledger-crud-persistence-evaluator
+title: "Ledger CRUD Persistence Evaluator"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "transactions"
+  - "crud"
+  - "ledger"
+  - "usd"
+  - "iso-date"
+validatesArtifactRefs:
+  - "artifact.ledger-crud-persistence-evidence"
+requiredInputs:
+  - "artifact.ledger-crud-persistence-evidence"
+verificationModes:
+  - "deterministic"
+  - "browser_interaction"
+verificationProcedures:
+  - id: "verify-ledger-crud-persistence-deterministic"
+    checkKind: "deterministic"
+    instruction: "Verify the deterministic test evidence demonstrates create, edit, and delete mutations persist in ledger storage and enforce required transaction fields (ISO date, description, positive USD amount)."
+    acceptedArtifactContractRefs:
+      - "artifact.ledger-crud-persistence-evidence"
+    acceptedObservationSchemaRefs: []
+  - id: "verify-ledger-crud-ui-flows"
+    checkKind: "browser_interaction"
+    instruction: "Verify browser CRUD evidence shows create, list, edit, and delete transaction actions at the startup URL with visible list updates after each action."
+    acceptedArtifactContractRefs:
+      - "artifact.ledger-crud-persistence-evidence"
+    acceptedObservationSchemaRefs: []
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-artifact"
+  - "schema-nonconformance"
+  - "insufficient-evidence"
+  - "verification-failed"
+importDraftId: "library-import-goal-fda069263d6fbda9b1842b67c016c6f3"
+importCandidateKey: "evaluator.ledger-crud-persistence-evaluator"

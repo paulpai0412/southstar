@@ -45,6 +45,14 @@ export function describeSideEffect(effect: string): string {
   return sideEffectDescriptions[effect] ?? `${humanizeReference(effect)} is requested by this goal.`;
 }
 
+export function requiredSchemaProperties(value: unknown): string[] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  const required = (value as Record<string, unknown>).required;
+  return Array.isArray(required)
+    ? required.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
+    : [];
+}
+
 export function scopeEffortDescription(contract: { requirements: readonly ContractRequirementShape[] }): string {
   const requirementCount = contract.requirements.length;
   const criterionCount = contract.requirements.reduce((total, requirement) => total + (requirement.acceptanceCriteria?.length ?? 0), 0);
@@ -65,7 +73,9 @@ export function describeLibraryObject(
         description,
         stringValue(state.schemaRef) ? `schema: ${stringValue(state.schemaRef)}` : undefined,
         stringArray(state.mediaTypes).length > 0 ? `media: ${stringArray(state.mediaTypes).join(", ")}` : undefined,
-        stringArray(state.requiredFields).length > 0 ? `fields: ${stringArray(state.requiredFields).join(", ")}` : undefined,
+        requiredSchemaProperties(state.payloadSchema).length > 0
+          ? `fields: ${requiredSchemaProperties(state.payloadSchema).join(", ")}`
+          : undefined,
       ]
     : [
         title,

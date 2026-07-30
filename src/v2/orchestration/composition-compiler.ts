@@ -11,6 +11,7 @@ import type {
 } from "../design-library/types.ts";
 import { findLibraryObjectByKey } from "../design-library/library-graph-store.ts";
 import { contentHashForPayload } from "../design-library/canonical-json.ts";
+import { assertJsonSchema } from "../design-library/json-schema.ts";
 import type {
   AgentProfile,
   ArtifactContract,
@@ -20,11 +21,11 @@ import type {
   MemoryPolicyDefinition,
   RoleDefinition,
   SessionPolicyDefinition,
-  StopConditionDefinition,
   WorkspacePolicyDefinition,
 } from "../design-library/runtime-types.ts";
 import type { LibraryObjectSummary } from "../design-library/types.ts";
 import type { LibraryObjectVersionRef, SouthstarWorkflowManifest, TaskExecutionSpec, WorkflowTaskDefinition } from "../manifests/types.ts";
+import { freezeTaskResultContract, type FrozenDecisionBinding, type FrozenObservationBinding } from "../agent-runner/task-result-contract.ts";
 import {
   collectSelectedObjectVersionRefs,
   collectSelectedRefs,
@@ -35,7 +36,7 @@ import {
 import { validateWorkflowCompositionPlan } from "./composition-validator.ts";
 import {
   buildGoalRequirementCoverage,
-  type GoalRequirementCoverageV1,
+  type GoalRequirementCoverageV2,
 } from "./goal-requirement-coverage.ts";
 import {
   goalContractHash,
@@ -79,7 +80,7 @@ export type OrchestrationSnapshotV1 = {
 
 export type CompiledWorkflowComposition = {
   workflow: SouthstarWorkflowManifest;
-  goalRequirementCoverage: GoalRequirementCoverageV1;
+  goalRequirementCoverage: GoalRequirementCoverageV2;
   orchestrationSnapshot: OrchestrationSnapshotV1;
 };
 
@@ -179,7 +180,7 @@ export async function compileWorkflowComposition(
       throw new Error(`selected workflow template object-version pair does not match current head: ${templateVersionId}`);
     }
   }
-  const taskDefinitions = input.composition.tasks.map((task): WorkflowTaskDefinition => {
+  const taskDefinitions = await Promise.all(input.composition.tasks.map(async (task): Promise<WorkflowTaskDefinition> => {
     const role = required(rolesByAgentRef.get(task.agentDefinitionRef), `missing resolved role for ${task.agentDefinitionRef}`);
     const profile = required(
       profilesByRef.get(task.agentProfileRef),
@@ -190,6 +191,12 @@ export async function compileWorkflowComposition(
       task.instructionRefs[0] ?? `instruction.${profile.promptTemplateRef}`,
     );
     const nodePromptSpec = nodePromptSpecForTask(input.goalContract, task);
+    const resultContract = await resultContractForTask(db, {
+      task,
+      artifactContracts,
+      evaluatorPipelines,
+      compositionTasks: input.composition.tasks,
+    });
     return {
       id: task.id,
       name: task.name,
@@ -207,10 +214,10 @@ export async function compileWorkflowComposition(
         ...(task.workspaceMutation ? { workspaceMutation: task.workspaceMutation } : {}),
       },
       requiredArtifactRefs: task.outputArtifactRefs.map(normalizeArtifactRef),
+      resultContract,
       ...(task.evaluatorProfileRef
         ? { evaluatorPipelineRef: normalizeEvaluatorRef(task.evaluatorProfileRef) }
         : {}),
-      recoveryStrategyRefs: task.recoveryStrategyRefs,
       ...(task.contextPolicyRef ? { contextPolicyRef: task.contextPolicyRef } : {}),
       ...(task.workspacePolicyRef ? { workspacePolicyRef: task.workspacePolicyRef } : {}),
       ...(task.workspaceMutation ? { workspaceMutation: task.workspaceMutation } : {}),
@@ -224,7 +231,6 @@ export async function compileWorkflowComposition(
         infraRetry: { maxAttempts: execution.infraRetry.maxAttempts },
       },
       rootSession: {
-        validator: "schema-evaluator-v1",
         maxRepairAttempts: 2,
       },
       instructionRefs: task.instructionRefs,
@@ -241,7 +247,7 @@ export async function compileWorkflowComposition(
         },
       ],
     };
-  });
+  }));
 
   const workflow: SouthstarWorkflowManifest = {
     schemaVersion: "southstar.v2",
@@ -263,17 +269,8 @@ export async function compileWorkflowComposition(
     sessionPolicies: runtimePolicies.sessionPolicies,
     memoryPolicies: runtimePolicies.memoryPolicies,
     workspacePolicies: runtimePolicies.workspacePolicies,
-    stopConditions: defaultStopConditions(evaluatorPipelines),
     tasks: taskDefinitions,
     harnessDefinitions: buildHarnessDefinitions(taskDefinitions, manifestDomain),
-    evaluators: [
-      {
-        id: "schema-evaluator-v1",
-        kind: "schema",
-        artifactTypes: [...new Set(taskDefinitions.flatMap((task) => task.requiredArtifactRefs ?? []))],
-        requiredFields: ["summary"],
-      },
-    ],
     compiledFrom: selectedTemplateRef && templateVersionId
       ? {
           sourceKind: "workflow_template",
@@ -578,15 +575,12 @@ async function resolveRuntimeArtifactContracts(
     }
     if (object.status !== "approved") throw new Error(`Library artifact contract is not approved: ${artifactRef}`);
     const libraryVersionRef = required(object.headVersionId, `missing immutable version for ${artifactRef}`);
-    const state = object.state;
-    const contract: ArtifactContract = {
+    const contract = artifactContractFromLibraryState(object.state, {
       id: normalizeArtifactRef(artifactRef),
-      artifactType: stringAt(state.artifactType, `${artifactRef}.artifactType`),
-      requiredFields: stringArrayAt(state.requiredFields, `${artifactRef}.requiredFields`),
-      evidenceFields: stringArrayAt(state.evidenceFields, `${artifactRef}.evidenceFields`),
       libraryObjectRef: object.objectKey,
       libraryVersionRef,
-    };
+      path: artifactRef,
+    });
     contracts.set(contract.id, contract);
   }
   return [...contracts.values()].sort((left, right) => left.id.localeCompare(right.id));
@@ -613,7 +607,6 @@ async function resolveRuntimeEvaluatorPipelines(
     const pipeline: EvaluatorPipelineDefinition = {
       id: normalizeEvaluatorRef(evaluatorRef),
       evaluators: parseEvaluatorSteps(state.evaluators),
-      onFailure: parseEvaluatorOnFailure(state.onFailure),
       libraryObjectRef: object.objectKey,
       libraryVersionRef,
     };
@@ -632,20 +625,12 @@ export async function compileGoalDesignArtifactContracts(
       const artifactRef = criterionBinding.artifactContractRef;
       const versionRef = criterionBinding.artifactContractVersionRef;
       const object = await requireApprovedPinnedLibraryObject(db, artifactRef, versionRef, "artifact_contract");
-      const state = object.state;
-      contracts.set(normalizeArtifactRef(artifactRef), {
+      contracts.set(normalizeArtifactRef(artifactRef), artifactContractFromLibraryState(object.state, {
         id: normalizeArtifactRef(artifactRef),
-        artifactType: stringAt(state.artifactType, `${artifactRef}.artifactType`),
-        requiredFields: stringArrayAt(state.requiredFields, `${artifactRef}.requiredFields`),
-        evidenceFields: stringArrayAt(state.evidenceFields, `${artifactRef}.evidenceFields`),
-        mediaTypes: stringArrayAt(state.mediaTypes, `${artifactRef}.mediaTypes`),
-        validationRules: stringArrayAt(state.validationRules, `${artifactRef}.validationRules`),
-        evidenceKinds: stringArrayAt(state.evidenceKinds, `${artifactRef}.evidenceKinds`),
-        schemaRef: stringAt(state.schemaRef, `${artifactRef}.schemaRef`),
-        provenanceRequirements: stringArrayAt(state.provenanceRequirements, `${artifactRef}.provenanceRequirements`),
         libraryObjectRef: artifactRef,
         libraryVersionRef: versionRef,
-      });
+        path: artifactRef,
+      }));
     }
   }
   return [...contracts.values()].sort((left, right) => left.id.localeCompare(right.id));
@@ -678,11 +663,6 @@ export async function compileGoalDesignEvaluatorPipelines(
       if (procedure.checkKind !== criterionBinding.verificationMode) {
         throw new Error(`verification mode mismatch for ${criterionBinding.procedureRef}: expected ${criterionBinding.verificationMode}, got ${procedure.checkKind}`);
       }
-      for (const evidenceKind of criterionBinding.expectedEvidenceKinds) {
-        if (!procedure.allowedEvidenceKinds.includes(evidenceKind)) {
-          throw new Error(`unsupported evidence kind ${evidenceKind} for ${criterionBinding.procedureRef}`);
-        }
-      }
       const step: EvaluatorStepDefinition = {
         id: `${pipelineId}-${normalizeRuntimeId(criterionBinding.criterionContract.id)}-${criterionBinding.verificationMode}`,
         kind: evaluatorStepKind(criterionBinding.verificationMode),
@@ -691,6 +671,7 @@ export async function compileGoalDesignEvaluatorPipelines(
           validationBindingId: binding.id,
           requirementId: binding.requirementId,
           criterionId: criterionBinding.criterionContract.id,
+          criterionVersion: criterionBinding.criterionContract.version,
           acceptanceCriterion: criterionBinding.criterionContract.observableClaim,
           procedureRef: criterionBinding.procedureRef,
           procedureVersionRef: criterionBinding.procedureVersionRef ?? criterionBinding.evaluatorProfileVersionRef,
@@ -702,11 +683,17 @@ export async function compileGoalDesignEvaluatorPipelines(
           ...(criterionBinding.parameterSchema ? { parameterSchema: criterionBinding.parameterSchema } : {}),
           instruction: procedure.instruction,
           verificationMode: criterionBinding.verificationMode,
-          expectedEvidenceKinds: criterionBinding.expectedEvidenceKinds,
-          allowedEvidenceKinds: procedure.allowedEvidenceKinds,
           requiredInputs: stringArrayAt(state.requiredInputs, `${criterionBinding.evaluatorProfileRef}.requiredInputs`),
           resultSchemaRef: stringAt(state.resultSchemaRef, `${criterionBinding.evaluatorProfileRef}.resultSchemaRef`),
           independence: criterionBinding.independence,
+          acceptedArtifactContractRefs: requiredNonEmptyStringArray(
+            procedure.acceptedArtifactContractRefs,
+            `${criterionBinding.evaluatorProfileRef}.${criterionBinding.procedureRef}.acceptedArtifactContractRefs`,
+          ).map(normalizeArtifactRef),
+          acceptedObservationSchemaRefs: stringArrayAt(
+            procedure.acceptedObservationSchemaRefs,
+            `${criterionBinding.evaluatorProfileRef}.${criterionBinding.procedureRef}.acceptedObservationSchemaRefs`,
+          ),
           artifactContractRefs: [criterionBinding.artifactContractRef],
           artifactContractVersionRefs: [criterionBinding.artifactContractVersionRef],
           failureClassifications: criterionBinding.failureClassifications,
@@ -723,7 +710,6 @@ export async function compileGoalDesignEvaluatorPipelines(
           normalizeArtifactRef(criterionBinding.artifactContractRef),
         ]),
         validationBindingIds: uniqueSorted([...(existing?.validationBindingIds ?? []), binding.id]),
-        onFailure: { defaultStrategy: "request-workflow-revision" },
       });
     }
   }
@@ -751,7 +737,8 @@ async function requireApprovedPinnedLibraryObject(
 function evaluatorProcedures(value: unknown, evaluatorRef: string): Map<string, {
   checkKind: string;
   instruction: string;
-  allowedEvidenceKinds: string[];
+  acceptedArtifactContractRefs: string[];
+  acceptedObservationSchemaRefs: string[];
   procedureVersionRef?: string;
   oracleRef?: string;
   oracleVersionRef?: string;
@@ -763,7 +750,8 @@ function evaluatorProcedures(value: unknown, evaluatorRef: string): Map<string, 
   const result = new Map<string, {
     checkKind: string;
     instruction: string;
-    allowedEvidenceKinds: string[];
+    acceptedArtifactContractRefs: string[];
+    acceptedObservationSchemaRefs: string[];
     procedureVersionRef?: string;
     oracleRef?: string;
     oracleVersionRef?: string;
@@ -785,7 +773,14 @@ function evaluatorProcedures(value: unknown, evaluatorRef: string): Map<string, 
     result.set(id, {
       checkKind: stringAt(procedure.checkKind, `${evaluatorRef}.verificationProcedures.${index}.checkKind`),
       instruction: stringAt(procedure.instruction, `${evaluatorRef}.verificationProcedures.${index}.instruction`),
-      allowedEvidenceKinds: stringArrayAt(procedure.allowedEvidenceKinds, `${evaluatorRef}.verificationProcedures.${index}.allowedEvidenceKinds`),
+      acceptedArtifactContractRefs: requiredNonEmptyStringArray(
+        procedure.acceptedArtifactContractRefs,
+        `${evaluatorRef}.verificationProcedures.${index}.acceptedArtifactContractRefs`,
+      ),
+      acceptedObservationSchemaRefs: stringArrayAt(
+        procedure.acceptedObservationSchemaRefs,
+        `${evaluatorRef}.verificationProcedures.${index}.acceptedObservationSchemaRefs`,
+      ),
       ...(procedureVersionRef ? { procedureVersionRef } : {}),
       ...(oracleRef ? { oracleRef } : {}),
       ...(oracleVersionRef ? { oracleVersionRef } : {}),
@@ -843,14 +838,6 @@ function mergeLibraryObjectVersionRefs(
     .sort((left, right) => left.objectKey.localeCompare(right.objectKey));
 }
 
-function defaultStopConditions(evaluatorPipelines: EvaluatorPipelineDefinition[]): StopConditionDefinition[] {
-  return [{
-    id: "stop.generated",
-    type: "artifact-accepted",
-    evaluatorRefs: evaluatorPipelines.map((pipeline) => pipeline.id),
-  }];
-}
-
 function parseEvaluatorSteps(value: unknown): EvaluatorStepDefinition[] {
   if (!Array.isArray(value) || value.length === 0) {
     throw new Error("evaluator profile requires a non-empty evaluators array");
@@ -871,15 +858,6 @@ function parseEvaluatorSteps(value: unknown): EvaluatorStepDefinition[] {
       required: record.required,
     };
   });
-}
-
-function parseEvaluatorOnFailure(value: unknown): EvaluatorPipelineDefinition["onFailure"] {
-  const record = required(isRecord(value) ? value : null, "evaluator profile requires onFailure");
-  const strategy = stringAt(record.defaultStrategy, "evaluator profile onFailure.defaultStrategy");
-  if (!isEvaluatorFailureStrategy(strategy)) {
-    throw new Error("invalid evaluator profile onFailure.defaultStrategy");
-  }
-  return { defaultStrategy: strategy };
 }
 
 function validatedGeneratedAgentProfiles(plan: WorkflowCompositionPlan): Set<string> {
@@ -1088,6 +1066,12 @@ function stringArrayAt(value: unknown, path: string): string[] {
   return [...value];
 }
 
+function requiredNonEmptyStringArray(value: unknown, path: string): string[] {
+  const values = stringArrayAt(value, path).map((item) => item.trim()).filter(Boolean);
+  if (values.length === 0) throw new Error(`expected non-empty string array at ${path}`);
+  return [...new Set(values)];
+}
+
 function numberAt(value: unknown, path: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new Error(`expected number at ${path}`);
@@ -1148,16 +1132,141 @@ function isEvaluatorStepKind(value: string): value is EvaluatorStepDefinition["k
     value === "policy";
 }
 
-function isEvaluatorFailureStrategy(value: string | undefined): value is EvaluatorPipelineDefinition["onFailure"]["defaultStrategy"] {
-  return value === "retry-same-agent" ||
-    value === "fork-from-checkpoint" ||
-    value === "rollback-workspace" ||
-    value === "request-workflow-revision" ||
-    value === "ask-human";
-}
-
 function normalizeInstructionRef(instructionRef: string): string {
   return instructionRef.replace(/^instruction\./, "");
+}
+
+function artifactContractFromLibraryState(
+  state: Record<string, unknown>,
+  input: { id: string; libraryObjectRef: string; libraryVersionRef: string; path: string },
+): ArtifactContract {
+  return {
+    id: input.id,
+    artifactType: stringAt(state.artifactType, `${input.path}.artifactType`),
+    schemaRef: stringAt(state.schemaRef, `${input.path}.schemaRef`),
+    payloadSchema: assertJsonSchema(state.payloadSchema, `${input.path}.payloadSchema`),
+    mediaTypes: stringArrayAt(state.mediaTypes, `${input.path}.mediaTypes`),
+    provenanceRequirements: stringArrayAt(state.provenanceRequirements, `${input.path}.provenanceRequirements`),
+    libraryObjectRef: input.libraryObjectRef,
+    libraryVersionRef: input.libraryVersionRef,
+  };
+}
+
+async function resultContractForTask(
+  db: SouthstarDb,
+  input: {
+    task: WorkflowCompositionTask;
+    artifactContracts: ArtifactContract[];
+    evaluatorPipelines: EvaluatorPipelineDefinition[];
+    compositionTasks: WorkflowCompositionTask[];
+  },
+): Promise<ReturnType<typeof freezeTaskResultContract>> {
+  if (input.task.outputArtifactRefs.length > 1) {
+    throw new Error(`task ${input.task.id} has multiple independent output artifacts; split the task before compiling`);
+  }
+  const outputArtifactRef = input.task.outputArtifactRefs[0];
+  const outputContract = outputArtifactRef
+    ? required(input.artifactContracts.find((contract) => contract.id === normalizeArtifactRef(outputArtifactRef)), `missing output artifact contract ${outputArtifactRef}`)
+    : undefined;
+  const outputBinding = outputContract
+    ? {
+        id: `output:${input.task.id}:${outputContract.id}`,
+        ownerTaskId: input.task.id,
+        artifactContractRef: outputContract.id,
+        artifactContractVersionRef: outputContract.libraryVersionRef,
+        schemaRef: outputContract.schemaRef,
+        payloadSchema: outputContract.payloadSchema,
+      }
+    : undefined;
+
+  const observationBindings: FrozenObservationBinding[] = [];
+  for (const toolRef of uniqueSorted(input.task.toolGrantRefs)) {
+    const object = await findLibraryObjectByKey(db, toolRef);
+    if (!object || object.objectKind !== "tool_definition" || object.status !== "approved") {
+      throw new Error(`task ${input.task.id} requires an approved tool definition: ${toolRef}`);
+    }
+    const schemas = stringArrayAt(object.state.observationSchemaRefs, `${toolRef}.observationSchemaRefs`);
+    for (const schemaRef of schemas) {
+      observationBindings.push({
+        id: `observation:${input.task.id}:${normalizeRuntimeId(toolRef)}:${normalizeRuntimeId(schemaRef)}`,
+        ownerTaskId: input.task.id,
+        sourceToolRefs: [toolRef],
+        observationSchemaRef: schemaRef,
+      });
+    }
+  }
+
+  const evaluatorProfileRef = input.task.evaluatorProfileRef;
+  const pipeline = evaluatorProfileRef
+    ? required(input.evaluatorPipelines.find((candidate) => candidate.id === normalizeEvaluatorRef(evaluatorProfileRef)), `missing evaluator pipeline ${evaluatorProfileRef}`)
+    : undefined;
+  const taskRequirementIds = new Set(input.task.requirementIds);
+  const decisionBindings: FrozenDecisionBinding[] = pipeline?.evaluators.flatMap((step) => {
+    const config = step.config;
+    const criterionId = nonEmptyString(config.criterionId);
+    if (!criterionId) return [];
+    const requirementId = nonEmptyString(config.requirementId);
+    const criterionVersion = config.criterionVersion;
+    if (!requirementId) throw new Error(`evaluator step ${step.id} is missing requirementId`);
+    if (!taskRequirementIds.has(requirementId)) return [];
+    if (typeof criterionVersion !== "number" || !Number.isInteger(criterionVersion) || criterionVersion < 1) {
+      throw new Error(`evaluator step ${step.id} is missing a positive criterionVersion`);
+    }
+    const acceptedArtifactContractRefs = stringArrayAt(config.acceptedArtifactContractRefs, `${step.id}.acceptedArtifactContractRefs`)
+      .map(normalizeArtifactRef);
+    const acceptedObservationSchemaRefs = stringArrayAt(config.acceptedObservationSchemaRefs, `${step.id}.acceptedObservationSchemaRefs`);
+    const independence = config.independence;
+    if (independence !== "independent") throw new Error(`evaluator step ${step.id} must declare independent ownership`);
+    return [{
+      id: `decision:${input.task.id}:${criterionId}`,
+      ownerTaskId: input.task.id,
+      requirementId,
+      criterionId,
+      criterionVersion,
+      acceptedArtifactContractRefs,
+      acceptedObservationSchemaRefs,
+      independence,
+    }];
+  }) ?? [];
+
+  for (const decision of decisionBindings) {
+    if (decision.acceptedArtifactContractRefs.length === 0 && decision.acceptedObservationSchemaRefs.length === 0) {
+      throw new Error(`decision ${decision.id} must accept at least one artifact or observation schema`);
+    }
+    for (const artifactRef of decision.acceptedArtifactContractRefs) {
+      const producer = input.compositionTasks.find((candidate) => candidate.outputArtifactRefs.some((ref) => normalizeArtifactRef(ref) === artifactRef));
+      if (!producer) throw new Error(`decision ${decision.id} has no producer for artifact contract ${artifactRef}`);
+      if (producer.id === input.task.id) throw new Error(`decision ${decision.id} violates independent artifact ownership`);
+    }
+    for (const schemaRef of decision.acceptedObservationSchemaRefs) {
+      const owner = await observationOwnerForSchema(db, input.compositionTasks, schemaRef);
+      if (owner?.id === input.task.id) throw new Error(`decision ${decision.id} violates independent observation ownership`);
+      if (!owner) throw new Error(`decision ${decision.id} has no observation owner for schema ${schemaRef}`);
+    }
+  }
+  if (outputBinding && decisionBindings.some((decision) => (
+    decision.acceptedArtifactContractRefs.includes(outputBinding.artifactContractRef)
+  ))) {
+    throw new Error(
+      `task ${input.task.id} cannot emit artifact contract ${outputBinding.artifactContractRef} while its decisions accept that same contract; use a distinct evaluator report contract or omit the output`,
+    );
+  }
+  return freezeTaskResultContract({ outputBinding, observationBindings, decisionBindings });
+}
+
+async function observationOwnerForSchema(
+  db: SouthstarDb,
+  tasks: WorkflowCompositionTask[],
+  schemaRef: string,
+): Promise<WorkflowCompositionTask | undefined> {
+  for (const task of tasks) {
+    for (const toolRef of task.toolGrantRefs) {
+      const object = await findLibraryObjectByKey(db, toolRef);
+      if (object?.objectKind !== "tool_definition") continue;
+      if (Array.isArray(object.state.observationSchemaRefs) && object.state.observationSchemaRefs.includes(schemaRef)) return task;
+    }
+  }
+  return undefined;
 }
 
 function normalizeArtifactRef(artifactRef: string): string {

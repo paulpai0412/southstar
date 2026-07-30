@@ -52,6 +52,7 @@ export async function validateWorkflowCompositionPlan(
     issues.push(issue("unknown_template", "selectedWorkflowTemplateRef", "required template policy must select an approved workflow template"));
   }
   const constraints = selectedTemplateRef ? compositionConstraintsForTemplate(packet, selectedTemplateRef) : null;
+  validateExplicitNodePromptSpecs(plan, issues);
   validateTaskDependencies(plan, issues);
   validateProducerDependencyArtifactFlow(plan, issues);
   if (options.goalDesignPackage) {
@@ -79,18 +80,63 @@ export async function validateWorkflowCompositionPlan(
     options.runtimeBindingCapabilities,
   );
   await validateEvaluatorContracts(db, plan, issues, options.goalDesignPackage);
-  const validationScope = workflowValidationScope(options);
-  await validateGeneratedProfileClosure(db, plan, issues, validationScope);
+  validateNodeWorkerKinds(plan, issues);
+  const validationScope = workflowValidationScope(options, packet);
+  if (!validationScope) {
+    issues.push(issue(
+      "composer_output_schema_violation",
+      "scope",
+      "workflow composition validation requires an explicit Library scope or Goal Contract domain",
+    ));
+  } else {
+    await validateGeneratedProfileClosure(db, plan, issues, validationScope);
+    await validateEdgeConstraints(db, plan, issues, validationScope, options.goalDesignPackage);
+  }
   await validatePolicyClosure(db, plan, issues);
-  await validateEdgeConstraints(db, plan, issues, validationScope, options.goalDesignPackage);
   return { ok: issues.length === 0, issues };
 }
 
-function workflowValidationScope(options: ValidateWorkflowCompositionOptions): string {
+function validateNodeWorkerKinds(
+  plan: WorkflowCompositionPlan,
+  issues: WorkflowCompositionValidationIssue[],
+): void {
+  const profiles = new Map(
+    plan.generatedComponentProposals
+      .filter((proposal) => proposal.kind === "agent_profile" && proposal.validationStatus === "validated" && proposal.agentProfile)
+      .map((proposal) => [proposal.id, proposal.agentProfile]),
+  );
+  for (const [taskIndex, task] of plan.tasks.entries()) {
+    const nodeType = classifyWorkflowCompositionTask(task);
+    if (nodeType !== "verify" && nodeType !== "review") continue;
+    const workerKind = profiles.get(task.agentProfileRef)?.workerKind;
+    if (workerKind === "validation_worker" || workerKind === "review_worker") continue;
+    issues.push(issue(
+      "worker_kind_node_mismatch",
+      `tasks.${taskIndex}.agentProfileRef`,
+      `${nodeType} task ${task.id} must use a validation_worker or review_worker profile so evaluator failure can enter recovery`,
+    ));
+  }
+}
+
+function validateExplicitNodePromptSpecs(
+  plan: WorkflowCompositionPlan,
+  issues: WorkflowCompositionValidationIssue[],
+): void {
+  for (const [taskIndex, task] of plan.tasks.entries()) {
+    if (task.nodePromptSpec) continue;
+    issues.push(issue(
+      "composer_output_schema_violation",
+      `tasks.${taskIndex}.nodePromptSpec`,
+      `task ${task.id} must declare nodePromptSpec.nodeType and its worker-facing prompt contract`,
+    ));
+  }
+}
+
+function workflowValidationScope(options: ValidateWorkflowCompositionOptions, packet: CandidatePacket): string | undefined {
   return nonEmptyString(options.scope)
     ?? nonEmptyString(options.goalContract?.domain)
     ?? nonEmptyString(options.goalDesignPackage?.goalContract.domain)
-    ?? "all";
+    ?? nonEmptyString(packet.graphMetadataCandidates?.scope);
 }
 
 function validateGoalDesignSlicePlan(
@@ -125,17 +171,15 @@ function validateGoalDesignSlicePlan(
         ));
         continue;
       }
-      if (packageValue.schemaVersion === "southstar.goal_design_package.v3") {
-        const allowedEvaluatorRefs = new Set(packageValue.validationBindings
-          .filter((binding) => task.requirementIds.includes(binding.requirementId))
-          .flatMap((binding) => binding.criterionBindings.map((item) => item.evaluatorProfileRef)));
-        if (allowedEvaluatorRefs.size > 0 && !allowedEvaluatorRefs.has(task.evaluatorProfileRef)) {
-          issues.push(issue(
-            "evaluator_binding_mismatch",
-            `tasks.${taskIndex}.evaluatorProfileRef`,
-            `task ${task.id} must use a frozen evaluator profile for its requirement bindings`,
-          ));
-        }
+      const allowedEvaluatorRefs = new Set(packageValue.validationBindings
+        .filter((binding) => task.requirementIds.includes(binding.requirementId))
+        .flatMap((binding) => binding.criterionBindings.map((item) => item.evaluatorProfileRef)));
+      if (allowedEvaluatorRefs.size > 0 && !allowedEvaluatorRefs.has(task.evaluatorProfileRef)) {
+        issues.push(issue(
+          "evaluator_binding_mismatch",
+          `tasks.${taskIndex}.evaluatorProfileRef`,
+          `task ${task.id} must use a frozen evaluator profile for its requirement bindings`,
+        ));
       }
       continue;
     }
@@ -209,14 +253,11 @@ async function validateEvaluatorContracts(
     if (!object || object.objectKind !== "evaluator_profile" || object.status !== "approved") continue;
     const state = object.state;
     const hasRuntimeEvaluators = Array.isArray(state.evaluators) && state.evaluators.length > 0;
-    const hasRuntimeFailurePolicy = isRecord(state.onFailure)
-      && typeof state.onFailure.defaultStrategy === "string"
-      && state.onFailure.defaultStrategy.trim().length > 0;
-    if (hasRuntimeEvaluators && hasRuntimeFailurePolicy) continue;
+    if (hasRuntimeEvaluators) continue;
     issues.push(issue(
       "evaluator_runtime_contract_missing",
       `tasks.${taskIndex}.evaluatorProfileRef`,
-      `${evaluatorRef} exposes Goal Design verificationProcedures but no executable runtime evaluators/onFailure contract; bind it to a frozen validation Criterion or omit it from this task`,
+      `${evaluatorRef} exposes Goal Design verificationProcedures but no executable runtime evaluators contract; bind it to a frozen validation Criterion or omit it from this task`,
     ));
   }
 }
@@ -370,13 +411,6 @@ function validateGoalRequirementCoverage(
         "requirement_evaluator_not_independent",
         path,
         `blocking requirement evaluator must be distinct from and directly depend on every frozen Criterion artifact source: ${requirement.id}`,
-      ));
-    }
-    if (entry.requiredEvidenceKinds.length === 0) {
-      issues.push(issue(
-        "requirement_missing_evidence",
-        path,
-        `blocking requirement evaluator has no required evidence: ${requirement.id}`,
       ));
     }
   }
@@ -1102,7 +1136,6 @@ async function validateEdgeConstraints(
 ): Promise<void> {
   const generatedProfileRefs = validatedGeneratedAgentProfiles(plan);
   const hostArtifactRefs = new Set(packageValue?.slicePlan.slices.flatMap((slice) => slice.expectedArtifactRefs) ?? []);
-  const hostEvaluatorArtifactRefs = goalDesignEvaluatorArtifactRefs(packageValue);
   for (const [taskIndex, task] of plan.tasks.entries()) {
     if (!generatedProfileRefs.has(task.agentProfileRef)) {
       await requireOutgoingEdge(
@@ -1189,19 +1222,6 @@ async function validateEdgeConstraints(
           `tasks.${taskIndex}.outputArtifactRefs`,
         );
       }
-      if (!task.evaluatorProfileRef) continue;
-      const hostArtifactsForEvaluator = hostEvaluatorArtifactRefs.get(task.evaluatorProfileRef);
-      if (hostArtifactsForEvaluator?.has(artifactRef)) continue;
-      await requireAnyOutgoingEdge(
-        db,
-        task.evaluatorProfileRef,
-        ["validates_artifact", "validates"],
-        artifactRef,
-        scope,
-        issues,
-        "evaluator_does_not_validate_artifact",
-        `tasks.${taskIndex}.evaluatorProfileRef`,
-      );
     }
   }
 }
@@ -1273,19 +1293,6 @@ function goalDesignHostRefs(packageValue: GoalDesignPackage): Set<string> {
       ])
     )),
   ]);
-}
-
-function goalDesignEvaluatorArtifactRefs(packageValue: GoalDesignPackage | undefined): Map<string, Set<string>> {
-  const result = new Map<string, Set<string>>();
-  if (!packageValue) return result;
-  for (const binding of packageValue.validationBindings) {
-    for (const item of binding.criterionBindings) {
-      const refs = result.get(item.evaluatorProfileRef) ?? new Set<string>();
-      refs.add(item.artifactContractRef);
-      result.set(item.evaluatorProfileRef, refs);
-    }
-  }
-  return result;
 }
 
 function graphMetadataRefSet(packet: CandidatePacket): Set<string> | null {

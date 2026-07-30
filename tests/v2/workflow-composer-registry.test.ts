@@ -124,7 +124,6 @@ function minimalPlan(taskId: string): WorkflowCompositionPlan {
         inputArtifactRefs: [],
         outputArtifactRefs: ["artifact.test-plan"],
         evaluatorProfileRef: "evaluator.test-plan-quality",
-        recoveryStrategyRefs: ["retry-same-agent"],
         rationale: "mock",
       },
     ],

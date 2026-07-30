@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.reminder-due-alert-transition-evaluator
 title: "Reminder Due Alert Transition Evaluator"
 scope: "engineering"
@@ -10,38 +10,33 @@ validatesArtifactRefs:
   - "artifact.reminder-due-alert-transition-report"
 requiredInputs:
   - "reminderDueAlertTransitionReport"
-evidenceKinds:
-  - "command-output"
-  - "screenshot"
-  - "workspace-snapshot"
 verificationModes:
   - "browser_interaction"
 verificationProcedures:
   - id: "verify-due-alert-visible-at-trigger-time"
     checkKind: "browser_interaction"
     instruction: "Verify that timing command output and UI screenshot together show a clear due reminder alert when reminder time is reached while the page is open."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "screenshot"
+    acceptedArtifactContractRefs:
+      - "artifact.reminder-due-alert-transition-report"
+    acceptedObservationSchemaRefs: []
   - id: "verify-completion-clears-pending-reminder-alert"
     checkKind: "browser_interaction"
     instruction: "Verify that after marking a due reminder complete it no longer appears as pending in UI/state evidence."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.reminder-due-alert-transition-report"
+    acceptedObservationSchemaRefs: []
   - id: "verify-snooze-reschedules-reminder-by-five-minutes"
     checkKind: "browser_interaction"
     instruction: "Verify that selecting snooze re-schedules the due reminder to five minutes later and the updated reminder time is visible."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.reminder-due-alert-transition-report"
+    acceptedObservationSchemaRefs: []
   - id: "verify-due-reminder-lifecycle-evidence-completeness"
     checkKind: "browser_interaction"
     instruction: "Verify that due-trigger evidence, alert visibility, and post-action state snapshots together provide complete lifecycle coverage for due reminder handling."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "screenshot"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.reminder-due-alert-transition-report"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

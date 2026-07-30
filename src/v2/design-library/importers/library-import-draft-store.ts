@@ -1041,6 +1041,9 @@ function renderLibraryImportCandidate(
   candidate: LibraryImportCandidate,
   options: { sourceContent?: string } = {},
 ): { relativePath: string; content: string } {
+  if (candidate.kind === "artifact" && !candidate.payloadSchema) {
+    throw new Error(`artifact candidate ${candidate.objectKey} is missing payloadSchema`);
+  }
   const slug = slugFromCandidate(candidate);
   const relativePath = candidateRelativePath(candidate.kind, slug);
   const schemaVersion = candidateSchemaVersion(candidate.kind);
@@ -1066,8 +1069,8 @@ function renderLibraryImportCandidate(
         : candidate.kind === "tool"
           ? [
             ...(candidate.description ? [`description: ${yamlScalar(candidate.description)}`] : []),
-            ...yamlArray("operations", candidate.operations),
             ...yamlArray("runtimeToolNames", candidate.runtimeToolNames),
+            ...yamlArray("observationSchemaRefs", candidate.observationSchemaRefs),
           ]
         : candidate.kind === "artifact"
           ? [
@@ -1075,11 +1078,8 @@ function renderLibraryImportCandidate(
             ...(candidate.semanticTags ? yamlArray("semanticTags", candidate.semanticTags) : []),
             `artifactType: ${yamlScalar(candidate.artifactType ?? "")}`,
             ...yamlArray("mediaTypes", candidate.mediaTypes),
-            ...yamlArray("evidenceKinds", candidate.evidenceKinds),
-            ...yamlArray("validationRules", candidate.validationRules),
             `schemaRef: ${yamlScalar(candidate.schemaRef ?? "")}`,
-            ...yamlArray("requiredFields", candidate.requiredFields),
-            ...yamlArray("evidenceFields", candidate.evidenceFields),
+            `payloadSchema: ${JSON.stringify(candidate.payloadSchema)}`,
             ...yamlArray("provenanceRequirements", candidate.provenanceRequirements),
           ]
           : candidate.kind === "evaluator"
@@ -1088,11 +1088,9 @@ function renderLibraryImportCandidate(
               ...(candidate.semanticTags ? yamlArray("semanticTags", candidate.semanticTags) : []),
               ...yamlArray("validatesArtifactRefs", candidate.validatesArtifactRefs),
               ...yamlArray("requiredInputs", candidate.requiredInputs),
-              ...yamlArray("evidenceKinds", candidate.evidenceKinds),
               ...yamlArray("verificationModes", candidate.verificationModes),
               ...yamlVerificationProcedures(candidate.verificationProcedures),
               ...yamlEvaluatorSteps(candidate.evaluators),
-              ...yamlObject("onFailure", candidate.onFailure),
               `independencePolicy: ${yamlScalar(candidate.independencePolicy ?? "")}`,
               `resultSchemaRef: ${yamlScalar(candidate.resultSchemaRef ?? "")}`,
               ...yamlArray("failureClassifications", candidate.failureClassifications),
@@ -1254,12 +1252,12 @@ function candidateRelativePath(kind: LibraryImportCandidateKind, slug: string): 
 function candidateSchemaVersion(kind: LibraryImportCandidateKind): string {
   if (kind === "agent") return "southstar.library.agent_definition_file.v1";
   if (kind === "skill") return "southstar.library.skill_spec_file.v1";
-  if (kind === "tool") return "southstar.library.tool_definition_file.v1";
+  if (kind === "tool") return "southstar.library.tool_definition_file.v2";
   if (kind === "mcp") return "southstar.library.mcp_grant_file.v1";
   if (kind === "domain") return "southstar.library.domain_taxonomy_file.v1";
   if (kind === "capability") return "southstar.library.capability_spec_file.v1";
-  if (kind === "artifact") return "southstar.library.artifact_contract_file.v1";
-  return "southstar.library.evaluator_profile_file.v1";
+  if (kind === "artifact") return "southstar.library.artifact_contract_file.v2";
+  return "southstar.library.evaluator_profile_file.v2";
 }
 
 function asImportCandidates(value: unknown): LibraryImportCandidate[] {
@@ -1309,16 +1307,29 @@ function asImportCoverageConstraints(value: unknown): LibraryImportCoverageConst
     if (!Array.isArray(record.criterionIds) || record.criterionIds.some((criterionId) => typeof criterionId !== "string" || criterionId.trim().length === 0)) {
       throw new Error(`coverageConstraints.${index}.criterionIds must be a string array`);
     }
-    if (record.criterionStatements !== undefined && !Array.isArray(record.criterionStatements)) {
+    if (!Array.isArray(record.criterionStatements)) {
       throw new Error(`coverageConstraints.${index}.criterionStatements must be an array`);
     }
-    const criterionStatements = (record.criterionStatements ?? []).map((item, criterionIndex) => {
+    const criterionStatements = record.criterionStatements.map((item, criterionIndex) => {
       const criterion = asRecord(item);
+      const requiredAssurance = requiredString(
+        criterion.requiredAssurance,
+        `coverageConstraints.${index}.criterionStatements.${criterionIndex}.requiredAssurance`,
+      );
+      if (!(["deterministic", "browser_interaction", "semantic_review", "human_approval"] as string[]).includes(requiredAssurance)) {
+        throw new Error(`coverageConstraints.${index}.criterionStatements.${criterionIndex}.requiredAssurance is unsupported`);
+      }
       return {
         criterionId: requiredString(criterion.criterionId, `coverageConstraints.${index}.criterionStatements.${criterionIndex}.criterionId`),
         statement: requiredString(criterion.statement, `coverageConstraints.${index}.criterionStatements.${criterionIndex}.statement`),
+        requiredAssurance: requiredAssurance as LibraryImportCoverageConstraint["criterionStatements"][number]["requiredAssurance"],
       };
     });
+    const criterionIds = [...new Set(record.criterionIds as string[])].sort();
+    const statementIds = [...new Set(criterionStatements.map((criterion) => criterion.criterionId))].sort();
+    if (JSON.stringify(criterionIds) !== JSON.stringify(statementIds)) {
+      throw new Error(`coverageConstraints.${index}.criterionStatements must describe every criterionId exactly once`);
+    }
     if (record.expectedOutcomeArtifacts !== undefined && !Array.isArray(record.expectedOutcomeArtifacts)) {
       throw new Error(`coverageConstraints.${index}.expectedOutcomeArtifacts must be an array`);
     }
@@ -1335,8 +1346,7 @@ function asImportCoverageConstraints(value: unknown): LibraryImportCoverageConst
     return {
       gapRef: requiredString(record.gapRef, `coverageConstraints.${index}.gapRef`),
       requirementId: requiredString(record.requirementId, `coverageConstraints.${index}.requirementId`),
-      criterionIds: [...new Set(record.criterionIds as string[])].sort(),
-      requiredEvidenceKinds: strictStoredStringArray(record.requiredEvidenceKinds, `coverageConstraints.${index}.requiredEvidenceKinds`),
+      criterionIds,
       blocking: record.blocking,
       gapKind: requiredString(record.gapKind, `coverageConstraints.${index}.gapKind`),
       ...(record.requirementStatement === undefined ? {} : {
@@ -1443,16 +1453,27 @@ function yamlVerificationProcedures(
       lines.push(`    oracleVersionRef: ${yamlScalar(procedure.oracleVersionRef!)}`);
     }
     if (procedure.parameterSchema && Object.keys(procedure.parameterSchema).length > 0) {
-      lines.push("    parameterSchema:");
-      for (const [name, spec] of Object.entries(procedure.parameterSchema)) {
-        lines.push(`      ${yamlScalar(name)}:`);
-        lines.push(`        type: ${yamlScalar(spec.type)}`);
-        if (spec.required !== undefined) lines.push(`        required: ${spec.required ? "true" : "false"}`);
-      }
+      // The library file parser intentionally supports the canonical scalar/object
+      // surface, not arbitrary YAML nesting. Keep this contract object on one
+      // JSON-valued line so its parameter names cannot be mistaken for procedure
+      // fields during the round trip.
+      lines.push(`    parameterSchema: ${JSON.stringify(procedure.parameterSchema)}`);
     }
-    lines.push("    allowedEvidenceKinds:");
-    for (const evidenceKind of procedure.allowedEvidenceKinds) {
-      lines.push(`      - ${yamlScalar(evidenceKind)}`);
+    lines.push("    acceptedArtifactContractRefs:");
+    for (const artifactRef of procedure.acceptedArtifactContractRefs ?? []) {
+      lines.push(`      - ${yamlScalar(artifactRef)}`);
+    }
+    const observationSchemaRefs = procedure.acceptedObservationSchemaRefs;
+    if (!observationSchemaRefs) {
+      throw new Error(`library import evaluator procedure ${procedure.id} is missing acceptedObservationSchemaRefs`);
+    }
+    if (observationSchemaRefs.length === 0) {
+      lines.push("    acceptedObservationSchemaRefs: []");
+    } else {
+      lines.push("    acceptedObservationSchemaRefs:");
+      for (const schemaRef of observationSchemaRefs) {
+        lines.push(`      - ${yamlScalar(schemaRef)}`);
+      }
     }
   }
   return lines;

@@ -412,7 +412,7 @@ async function requireWorkspaceSnapshotEvidencePg(
   if (!resource || resource.runId !== input.runId || resource.taskId !== input.taskId) {
     throw new Error(`rollback-session workspace snapshot evidence not found: ${ref}`);
   }
-  if (!["available", "captured", "created", "succeeded"].includes(resource.status)) {
+  if (resource.status !== "captured") {
     throw new Error(`rollback-session workspace snapshot evidence is not usable: ${ref} status=${resource.status}`);
   }
   return {

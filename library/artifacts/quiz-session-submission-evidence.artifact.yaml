@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.quiz-session-submission-evidence
 title: "Quiz Session Submission Evidence"
 scope: "software"
@@ -11,21 +11,8 @@ artifactType: "quiz_session_submission_record"
 mediaTypes:
   - "application/json"
   - "image/png"
-evidenceKinds:
-  - "screenshot"
-  - "url"
-validationRules:
-  - "must include evidence that a quiz session starts when at least one question source exists"
-  - "must include at least one answerable question captured in session state"
-  - "must include submission transition evidence and resulting result-page visibility"
 schemaRef: "southstar.artifact.quiz_session_submission_record.v1"
-requiredFields:
-  - "questionSetSnapshot"
-  - "sessionStart"
-  - "answerSubmission"
-  - "resultView"
-  - "evidence"
-evidenceFields: []
+payloadSchema: {"type":"object","properties":{"questionSetSnapshot":{"type":["string","number","boolean","object","array"]},"sessionStart":{"type":["string","number","boolean","object","array"]},"answerSubmission":{"type":["string","number","boolean","object","array"]},"resultView":{"type":["string","number","boolean","object","array"]},"evidence":{"type":["string","number","boolean","object","array"]}},"required":["questionSetSnapshot","sessionStart","answerSubmission","resultView","evidence"],"additionalProperties":false}
 provenanceRequirements:
   - "derived-from-browser-interaction"
   - "captures-session-start-and-submit-states"

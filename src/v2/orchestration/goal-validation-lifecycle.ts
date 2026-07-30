@@ -60,14 +60,8 @@ export type GoalValidationLifecycleResult = {
   goalContractHash: string;
   blockers: string[];
   goalValidationResolution: GoalValidationResolutionV2;
-  validationBindings: GoalValidationResolutionV2["bindings"];
   validationGaps: GoalValidationResolutionV2["gaps"];
   libraryImportDraftId?: string;
-  invalidated?: {
-    validationBindings: boolean;
-    slicePlan: boolean;
-    dagDraft: boolean;
-  };
 };
 
 export type GoalValidationFailureV1 = {
@@ -309,11 +303,13 @@ async function resolveAndPersistGoalValidationUncoalescedPg(
     }
     if (!input.libraryImportLlmProvider) return persisted;
 
+    const approvedValidationCandidates = await resolveApprovedValidationCandidates(db);
     const request = buildGoalValidationImportRequest({
       goalContract: snapshot.goalContract,
       goalContractHash: snapshot.goalContractHash,
       requirementDraft: snapshot.requirementDraft,
       resolution,
+      approvedObservationSchemaRefs: [...approvedValidationCandidates.approvedObservationSchemaRefs],
     });
     const importDraft = await createLibraryImportDraft(db, {
       source: { kind: "paste", label: "Confirmed Goal validation gaps", content: JSON.stringify(request.payload) },
@@ -454,26 +450,6 @@ export async function persistGoalValidationResolutionPg(
     if (contentHashForPayload(asRecord(revision.payload).resolution) !== contentHashForPayload(input.resolution)) {
       throw new Error(`goal_validation_resolution_conflict: ${revisionKey}`);
     }
-    for (const binding of input.resolution.bindings) {
-      const stored = await insertRuntimeResourceIfAbsentPg(tx, {
-        resourceType: "goal_requirement_validation_binding",
-        resourceKey: `${revisionKey}:${binding.id}`,
-        scope: "planner",
-        status: "ready",
-        title: `Validation binding ${binding.id}`,
-        payload: {
-          draftId: input.draftId,
-          goalContractHash: snapshot.goalContractHash,
-          goalRequirementDraftHash: snapshot.requirementDraft.draftHash,
-          resolutionHash: input.resolution.resolutionHash,
-          binding,
-        },
-        summary: { draftId: input.draftId, requirementId: binding.requirementId, resolutionHash: input.resolution.resolutionHash },
-      });
-      if (contentHashForPayload(asRecord(stored.payload).binding) !== contentHashForPayload(binding)) {
-        throw new Error(`goal_validation_binding_conflict: ${stored.resourceKey}`);
-      }
-    }
     const existingResolutionHash = optionalString(asRecord(row.payload_json.goalValidationResolution).resolutionHash);
     const existingImportDraftId = existingResolutionHash === input.resolution.resolutionHash
       ? optionalString(row.payload_json.libraryImportDraftId)
@@ -502,8 +478,6 @@ export async function persistGoalValidationResolutionPg(
         ...payloadWithoutImportDraft,
         goalDesignPhase: phase,
         goalValidationResolution: input.resolution,
-        validationBindings: input.resolution.bindings,
-        requirementValidationBindings: input.resolution.bindings,
         validationGaps: input.resolution.gaps,
         ...(existingImportDraftId ? { libraryImportDraftId: existingImportDraftId } : {}),
       },
@@ -907,7 +881,6 @@ function goalValidationLifecycleResult(
     goalContractHash: source.goalContractHash,
     blockers: source.requirementDraft.blockingInputs,
     goalValidationResolution: resolution,
-    validationBindings: resolution.bindings,
     validationGaps: resolution.gaps,
     ...(libraryImportDraftId ? { libraryImportDraftId } : {}),
   };

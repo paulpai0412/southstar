@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.reminder-creation-validation-report
 title: "Reminder Creation Validation Report"
 scope: "engineering"
@@ -9,25 +9,8 @@ semanticTags:
 artifactType: "reminder-creation-validation-report"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "screenshot"
-  - "workspace-snapshot"
-validationRules:
-  - "captures-valid-reminder-create-outcome"
-  - "captures-invalid-reminder-input-blocking"
-  - "captures-post-submit-reminder-list-state"
-  - "captures-reminder-schedule-kind"
 schemaRef: "southstar.artifact.reminder_creation_validation_report.v1"
-requiredFields:
-  - "validCreateCase"
-  - "invalidCreateCase"
-  - "postSubmitListState"
-  - "scheduleKind"
-evidenceFields:
-  - "validCreateCase.screenshotRef"
-  - "validCreateCase.workspaceSnapshotRef"
-  - "invalidCreateCase.screenshotRef"
-  - "postSubmitListState.workspaceSnapshotRef"
+payloadSchema: {"type":"object","properties":{"validCreateCase":{"type":["string","number","boolean","object","array"]},"invalidCreateCase":{"type":["string","number","boolean","object","array"]},"postSubmitListState":{"type":["string","number","boolean","object","array"]},"scheduleKind":{"type":["string","number","boolean","object","array"]}},"required":["validCreateCase","invalidCreateCase","postSubmitListState","scheduleKind"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
 importDraftId: "library-import-goal-c6cf8d0663ce58657e9d146ff6669b1d"

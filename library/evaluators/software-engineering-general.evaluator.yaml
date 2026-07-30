@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.software-engineering-general
 title: "Software Engineering General Evaluator"
 scope: "software"
@@ -21,16 +21,6 @@ requiredInputs:
   - "criteriaSet"
   - "artifact-ref"
   - "evidenceRefs"
-evidenceKinds:
-  - "file-diff"
-  - "test-result"
-  - "command-output"
-  - "url"
-  - "screenshot"
-  - "human-approval"
-  - "artifact-ref"
-  - "workspace-snapshot"
-  - "policy-decision"
 verificationModes:
   - "deterministic"
   - "browser_interaction"
@@ -40,74 +30,59 @@ verificationProcedures:
   - id: "procedure.contract-and-test-integrity"
     checkKind: "deterministic"
     instruction: "Validate the declared contract and schema, execute the required automated checks, and confirm the recorded result is tied to the exact requirement criteria and source revision."
-    allowedEvidenceKinds:
-      - "file-diff"
-      - "test-result"
-      - "command-output"
-      - "artifact-ref"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.software-validation-evidence-bundle"
+      - "artifact.reproducible-validation-evidence-map"
+    acceptedObservationSchemaRefs: []
   - id: "procedure.api-and-behavior-contract"
     checkKind: "deterministic"
     instruction: "Exercise the declared API or service behavior and compare actual responses, state transitions, and failure handling with the observable Criterion claim."
-    allowedEvidenceKinds:
-      - "test-result"
-      - "command-output"
-      - "url"
-      - "artifact-ref"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.software-validation-evidence-bundle"
+      - "artifact.reproducible-validation-evidence-map"
+    acceptedObservationSchemaRefs: []
   - id: "procedure.data-invariant-reconciliation"
     checkKind: "deterministic"
     instruction: "Recompute declared data invariants or aggregates from the captured records and reconcile them with the system output without relying on an unverified summary."
-    allowedEvidenceKinds:
-      - "test-result"
-      - "command-output"
-      - "artifact-ref"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.software-validation-evidence-bundle"
+      - "artifact.reproducible-validation-evidence-map"
+    acceptedObservationSchemaRefs: []
   - id: "procedure.persistence-idempotency-recovery"
     checkKind: "deterministic"
     instruction: "Verify persistence across the required lifecycle boundary, repeated equivalent requests, restart or recovery when claimed, and the absence of duplicate or stale state."
-    allowedEvidenceKinds:
-      - "file-diff"
-      - "test-result"
-      - "command-output"
-      - "artifact-ref"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.software-validation-evidence-bundle"
+      - "artifact.reproducible-validation-evidence-map"
+    acceptedObservationSchemaRefs: []
   - id: "procedure.authorization-and-security"
     checkKind: "deterministic"
     instruction: "Verify authorization decisions, protected boundaries, input or policy constraints, and denial behavior using the declared security evidence and without inferring success from implementation presence alone."
-    allowedEvidenceKinds:
-      - "test-result"
-      - "command-output"
-      - "policy-decision"
-      - "artifact-ref"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.software-validation-evidence-bundle"
+      - "artifact.reproducible-validation-evidence-map"
+    acceptedObservationSchemaRefs: []
   - id: "procedure.browser-interaction"
     checkKind: "browser_interaction"
     instruction: "Use the official playwright-cli directly in the evaluator runtime. Start with playwright-cli open <url> --browser chromium, perform the frozen user journey in that session, inspect visible state with snapshot, find, eval, run-code, screenshot, or console commands, and capture the required URL and screenshot evidence. Do not report a browser result from source inspection or unexecuted command text."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "url"
-      - "test-result"
-      - "command-output"
-      - "artifact-ref"
+    acceptedArtifactContractRefs:
+      - "artifact.software-validation-evidence-bundle"
+      - "artifact.reproducible-validation-evidence-map"
+    acceptedObservationSchemaRefs: []
   - id: "procedure.semantic-cross-evidence"
     checkKind: "semantic_review"
     instruction: "Review the Criterion meaning and determine whether implementation, execution results, artifacts, workspace state, and policy evidence collectively support the same observable claim without contradiction."
-    allowedEvidenceKinds:
-      - "file-diff"
-      - "test-result"
-      - "command-output"
-      - "artifact-ref"
-      - "workspace-snapshot"
-      - "policy-decision"
+    acceptedArtifactContractRefs:
+      - "artifact.software-validation-evidence-bundle"
+      - "artifact.reproducible-validation-evidence-map"
+    acceptedObservationSchemaRefs: []
   - id: "procedure.human-assurance-gate"
     checkKind: "human_approval"
     instruction: "Verify that the required human assurance or risk decision is explicit, attributable, current for the same revision, and supported by the referenced evidence rather than replacing missing deterministic checks."
-    allowedEvidenceKinds:
-      - "human-approval"
-      - "policy-decision"
-      - "artifact-ref"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.software-validation-evidence-bundle"
+      - "artifact.reproducible-validation-evidence-map"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

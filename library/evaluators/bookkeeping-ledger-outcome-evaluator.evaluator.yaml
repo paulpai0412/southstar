@@ -1,0 +1,46 @@
+schemaVersion: southstar.library.evaluator_profile_file.v2
+id: evaluator.bookkeeping-ledger-outcome-evaluator
+title: "Bookkeeping Ledger Outcome Evaluator"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "ledger"
+  - "transactions"
+  - "crud"
+  - "summaries"
+  - "balance"
+  - "persistence"
+validatesArtifactRefs:
+  - "artifact.bookkeeping-ledger-outcome-evidence"
+requiredInputs:
+  - "artifact.bookkeeping-ledger-outcome-evidence"
+verificationModes:
+  - "deterministic"
+  - "browser_interaction"
+verificationProcedures:
+  - id: "deterministic-ledger-validation-and-summary-check"
+    checkKind: "deterministic"
+    instruction: "Validate deterministic test evidence confirms transaction rules (income-or-expense type, ISO date, positive amount) before persistence and confirms income/expense/balance reconciliation against persisted ledger records using referenced command outputs and test result references."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-ledger-outcome-evidence"
+    acceptedObservationSchemaRefs:
+      - "southstar.observation.tool_execution.v1"
+  - id: "browser-crud-and-continuity-check"
+    checkKind: "browser_interaction"
+    instruction: "Validate browser evidence at a startup URL shows create, edit, and delete transaction flows with corresponding list-state changes, and continuity checks proving the same records and derived totals remain after refresh and after application restart, supported by screenshot and URL references."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-ledger-outcome-evidence"
+    acceptedObservationSchemaRefs: []
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "artifact-schema-invalid"
+  - "artifact-schema-missing"
+  - "validation-test-failed"
+  - "crud-ui-evidence-incomplete"
+  - "summary-reconciliation-failed"
+  - "refresh-continuity-failed"
+  - "restart-continuity-failed"
+importDraftId: "library-import-goal-79c3c32097a356ee11ec77d39b7205d2"
+importCandidateKey: "evaluator.bookkeeping-ledger-outcome-evaluator"

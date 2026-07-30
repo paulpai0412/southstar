@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.vocabulary-entry-persistence-evidence
 title: "Vocabulary Entry Persistence Evidence"
 scope: "engineering"
@@ -13,28 +13,8 @@ semanticTags:
 artifactType: "vocabulary-entry-persistence-dataset"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "command-output"
-  - "test-result"
-  - "screenshot"
-  - "url"
-validationRules:
-  - "entries-must-include-word-translation-example"
-  - "persisted-and-listed-values-must-match"
-  - "entry-count-must-match-records"
 schemaRef: "southstar.artifact.vocabulary_entry_persistence_evidence.v1"
-requiredFields:
-  - "entries"
-  - "entries[].word"
-  - "entries[].translation"
-  - "entries[].example"
-  - "persistedEntryCount"
-  - "listedEntryCount"
-evidenceFields:
-  - "automatedCommandOutputEvidence"
-  - "automatedTestResultEvidence"
-  - "uiScreenshotEvidence"
-  - "uiUrlEvidence"
+payloadSchema: {"type":"object","properties":{"entries":{"type":["string","number","boolean","object","array"]},"entries[]":{"type":"object","properties":{"word":{"type":["string","number","boolean","object","array"]},"translation":{"type":["string","number","boolean","object","array"]},"example":{"type":["string","number","boolean","object","array"]}},"required":["word","translation","example"],"additionalProperties":false},"persistedEntryCount":{"type":["string","number","boolean","object","array"]},"listedEntryCount":{"type":["string","number","boolean","object","array"]}},"required":["entries","entries[]","persistedEntryCount","listedEntryCount"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
   - "local-persistence-state"

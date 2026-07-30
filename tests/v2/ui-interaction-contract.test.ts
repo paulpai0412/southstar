@@ -100,7 +100,6 @@ function knownRequirementDraft() {
         blocking: true,
         verificationIntent: ["Exercise reveal and inspect the resulting answer state."],
         requiredAssurance: ["browser_interaction"],
-        evidenceIntent: ["screenshot", "url"],
       }],
       expectedOutcomeArtifacts: [{ description: "Review interaction" }],
       verificationIntent: ["Exercise the reveal action."],

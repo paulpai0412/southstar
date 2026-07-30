@@ -210,7 +210,6 @@ export type GoalRequirementReviewResult = {
   goalContractHash?: string;
   blockers: string[];
   invalidated?: {
-    validationBindings: boolean;
     slicePlan: boolean;
     dagDraft: boolean;
     evidence: boolean;
@@ -361,8 +360,6 @@ export async function createStagedGoalSliceRevisionPg(
       goalContract,
       goalContractHash: contractHash,
       goalValidationResolution: resolution,
-      validationBindings: resolution.bindings,
-      requirementValidationBindings: resolution.bindings,
       validationGaps: [],
       validationIssues: [],
       confirmable: false,
@@ -855,7 +852,6 @@ export async function reviseGoalRequirementPg(
       oldDraftHash: current.draftHash,
       nextDraftHash: next.draftHash,
     });
-    invalidated.validationBindings ||= Boolean(payload.validationBindings || payload.requirementValidationBindings || payload.goalValidationResolution);
     invalidated.slicePlan ||= Boolean(payload.slicePlan || payload.goalDesignPackage || payload.goalDesignPackageHash);
     invalidated.dagDraft ||= Boolean(payload.workflow || payload.workflowManifest || payload.composition);
     const nextPayload = withoutGoalRequirementDerived(payload);
@@ -1901,7 +1897,6 @@ function withoutGoalRequirementDerived(payload: Record<string, unknown>): Record
     validationBindings: _validationBindings,
     goalRequirementCoverage: _goalRequirementCoverage,
     goalRequirementCoverageHash: _goalRequirementCoverageHash,
-    requirementValidationBindings: _requirementValidationBindings,
     goalValidationResolution: _goalValidationResolution,
     validationGaps: _validationGaps,
     orchestrationSnapshot: _orchestrationSnapshot,
@@ -2017,17 +2012,17 @@ async function assertNoMaterializedGoalRequirementRunTx(db: SouthstarDb, draftId
 async function markRequirementDerivedResourcesStaleTx(
   db: SouthstarDb,
   input: { draftId: string; oldDraftHash: string; nextDraftHash: string },
-): Promise<{ validationBindings: boolean; slicePlan: boolean; dagDraft: boolean; evidence: boolean; evaluation: boolean }> {
+): Promise<{ slicePlan: boolean; dagDraft: boolean; evidence: boolean; evaluation: boolean }> {
   const stalePayload = JSON.stringify({
     staleReason: "goal_requirements_revised",
     supersededByDraftHash: input.nextDraftHash,
     staleAt: new Date().toISOString(),
   });
-  const bindings = await db.query(
+  await db.query(
     `update southstar.runtime_resources
         set status = 'stale', payload_json = payload_json || $2::jsonb,
             summary_json = summary_json || $2::jsonb, updated_at = now()
-      where resource_type in ('goal_contract_confirmation', 'goal_validation_resolution', 'goal_validation_resolution_revision', 'goal_requirement_validation_binding', 'goal_requirement_coverage', 'ui_interaction_contract_revision')
+      where resource_type in ('goal_contract_confirmation', 'goal_validation_resolution', 'goal_validation_resolution_revision', 'goal_requirement_coverage', 'ui_interaction_contract_revision')
         and (
           resource_key = $1
           or payload_json->>'draftId' = $1
@@ -2094,7 +2089,7 @@ async function markRequirementDerivedResourcesStaleTx(
   const evaluation = await db.query(
     `update southstar.runtime_resources
         set status = 'stale', summary_json = summary_json || $2::jsonb, updated_at = now()
-      where resource_type in ('goal_outcome', 'requirement_evaluator_result', 'evaluator_result', 'validator_result')
+      where resource_type in ('goal_outcome', 'requirement_evaluator_result', 'evaluator_result')
         and (
           payload_json->>'draftId' = $1
           or payload_json->>'goalRequirementDraftId' = $1
@@ -2120,7 +2115,6 @@ async function markRequirementDerivedResourcesStaleTx(
     [input.draftId, stalePayload, input.oldDraftHash],
   );
   return {
-    validationBindings: (bindings.rowCount ?? 0) > 0,
     slicePlan: (slices.rowCount ?? 0) > 0,
     dagDraft: (dagDrafts.rowCount ?? 0) > 0,
     evidence: (evidence.rowCount ?? 0) > 0,

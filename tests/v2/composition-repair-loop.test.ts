@@ -349,7 +349,6 @@ function task(
     inputArtifactRefs: [],
     outputArtifactRefs,
     evaluatorProfileRef,
-    recoveryStrategyRefs: ["retry-same-agent"],
     rationale: id,
   };
 }

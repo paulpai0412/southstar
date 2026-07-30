@@ -135,11 +135,13 @@ export async function seedDeterministicWorkflowGraph(db: SouthstarDb, scope = "s
         scope,
         title: titleFromRef(artifactRef),
         artifactType: artifactRef.slice("artifact.".length),
-        requiredFields: ["summary"],
-        evidenceFields: ["summary"],
+        payloadSchema: {
+          type: "object",
+          required: ["summary"],
+          properties: { summary: { type: "string", minLength: 1 } },
+          additionalProperties: false,
+        },
         mediaTypes: ["application/json"],
-        validationRules: ["Must describe the completed task output."],
-        evidenceKinds: ["test-result"],
         schemaRef: `southstar.${artifactRef}.v1`,
         provenanceRequirements: ["workspace-artifact"],
       },
@@ -159,16 +161,16 @@ export async function seedDeterministicWorkflowGraph(db: SouthstarDb, scope = "s
       state: {
         scope,
         title: titleFromRef(evaluatorRef),
+        validatesArtifactRefs: [artifactRefForEvaluator(evaluatorRef)],
         requiredInputs: ["accepted-artifact"],
-        evidenceKinds: ["test-result"],
         verificationModes: ["deterministic"],
         evaluators: [{ id: `${evaluatorRef}-schema`, kind: "schema", config: {}, required: true }],
-        onFailure: { defaultStrategy: "request-workflow-revision" },
         verificationProcedures: [{
           id: "procedure.test",
           checkKind: "deterministic",
           instruction: "Verify the accepted task output against the frozen criterion.",
-          allowedEvidenceKinds: ["test-result"],
+          acceptedArtifactContractRefs: [artifactRefForEvaluator(evaluatorRef)],
+          acceptedObservationSchemaRefs: [],
         }],
         independencePolicy: "independent",
         resultSchemaRef: "southstar.requirement_evaluator_result.v2",
@@ -245,6 +247,13 @@ export async function seedDeterministicWorkflowGraph(db: SouthstarDb, scope = "s
       scope,
     });
   }
+}
+
+function artifactRefForEvaluator(evaluatorRef: string): string {
+  if (evaluatorRef.includes("plan")) return "artifact.implementation_plan";
+  if (evaluatorRef.includes("verification")) return "artifact.verification_report";
+  if (evaluatorRef.includes("completion")) return "artifact.completion_report";
+  return "artifact.implementation_report";
 }
 
 export async function seedRuntimePolicies(db: SouthstarDb, scope: string): Promise<void> {
@@ -460,7 +469,6 @@ function task(
     inputArtifactRefs: [],
     outputArtifactRefs,
     ...(validationTask ? { evaluatorProfileRef } : {}),
-    recoveryStrategyRefs: ["retry-same-agent"],
     rationale: `Select ${agentProfileRef} for ${id}`,
   };
 }

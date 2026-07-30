@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.bookkeeping-persistence-continuity-evidence
 title: "Bookkeeping Persistence Continuity Evidence"
 scope: "software"
@@ -12,26 +12,8 @@ artifactType: "bookkeeping-persistence-continuity-evidence"
 mediaTypes:
   - "application/json"
   - "text/plain"
-evidenceKinds:
-  - "command-output"
-  - "test-result"
-  - "workspace-snapshot"
-validationRules:
-  - "Must include snapshots captured before refresh, after refresh, and after restart for the same logical dataset."
-  - "Snapshot comparison must prove record identity consistency with no missing or duplicated entries."
-  - "Command output must document refresh/restart execution context and successful completion."
-  - "Test results must confirm list and summary consistency across lifecycle boundaries."
 schemaRef: "southstar.artifact.bookkeeping_persistence_continuity_evidence.v1"
-requiredFields:
-  - "preRefreshSnapshotRef"
-  - "postRefreshSnapshotRef"
-  - "postRestartSnapshotRef"
-  - "snapshotComparisonReport"
-  - "recordIdentitySet"
-  - "restartCommandOutputRef"
-  - "persistenceTestResultRef"
-  - "evidenceTimestampRange"
-evidenceFields: []
+payloadSchema: {"type":"object","properties":{"preRefreshSnapshotRef":{"type":["string","number","boolean","object","array"]},"postRefreshSnapshotRef":{"type":["string","number","boolean","object","array"]},"postRestartSnapshotRef":{"type":["string","number","boolean","object","array"]},"snapshotComparisonReport":{"type":["string","number","boolean","object","array"]},"recordIdentitySet":{"type":["string","number","boolean","object","array"]},"restartCommandOutputRef":{"type":["string","number","boolean","object","array"]},"persistenceTestResultRef":{"type":["string","number","boolean","object","array"]},"evidenceTimestampRange":{"type":["string","number","boolean","object","array"]}},"required":["preRefreshSnapshotRef","postRefreshSnapshotRef","postRestartSnapshotRef","snapshotComparisonReport","recordIdentitySet","restartCommandOutputRef","persistenceTestResultRef","evidenceTimestampRange"],"additionalProperties":false}
 provenanceRequirements:
   - "All snapshots must be generated from the same environment and dataset lineage."
   - "Refresh and restart evidence must reference the same application instance configuration and data store."

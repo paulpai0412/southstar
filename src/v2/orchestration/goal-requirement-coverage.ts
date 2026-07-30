@@ -1,4 +1,3 @@
-import type { EvidenceKind } from "../artifacts/types.ts";
 import { criterionValidationCheckKey, type AssuranceRiskAcceptanceV1 } from "../design-library/types.ts";
 import type { WorkflowCompositionPlan, WorkflowCompositionTask } from "../design-library/types.ts";
 import type { GoalDesignPackage } from "./goal-design.ts";
@@ -9,8 +8,8 @@ import {
   isExplicitCoverageExceptionTask,
 } from "./workflow-node-classifier.ts";
 
-export type GoalRequirementCoverageV1 = {
-  schemaVersion: "southstar.goal_requirement_coverage.v1";
+export type GoalRequirementCoverageV2 = {
+  schemaVersion: "southstar.goal_requirement_coverage.v2";
   goalContractHash: string;
   assuranceRiskAcceptances: AssuranceRiskAcceptanceV1[];
   entries: Array<{
@@ -39,38 +38,30 @@ export type GoalRequirementCoverageV1 = {
       oracleRef?: string;
       oracleVersionRef?: string;
       typedParameters?: Record<string, unknown>;
-      expectedEvidenceKinds: EvidenceKind[];
     }>;
     criterionIds: string[];
     acceptanceCriteria: string[];
-    requiredEvidenceKinds: EvidenceKind[];
   }>;
 };
 
-const EVIDENCE_KINDS: readonly EvidenceKind[] = [
-  "file-diff",
-  "test-result",
-  "command-output",
-  "url",
-  "screenshot",
-  "human-approval",
-  "artifact-ref",
-  "workspace-snapshot",
-  "policy-decision",
-];
-
-export function storedGoalRequirementCoverage(value: unknown): GoalRequirementCoverageV1 | undefined {
+export function storedGoalRequirementCoverage(value: unknown): GoalRequirementCoverageV2 | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
   const coverage = value as Record<string, unknown>;
-  if (coverage.schemaVersion !== "southstar.goal_requirement_coverage.v1") return undefined;
+  if (coverage.schemaVersion !== "southstar.goal_requirement_coverage.v2") return undefined;
+  if (!hasOnlyKeys(coverage, ["schemaVersion", "goalContractHash", "assuranceRiskAcceptances", "entries"])) return undefined;
   if (typeof coverage.goalContractHash !== "string" || coverage.goalContractHash.length === 0) return undefined;
   if (!Array.isArray(coverage.entries)) return undefined;
   if (!isAssuranceRiskAcceptanceArray(coverage.assuranceRiskAcceptances)) return undefined;
   const requirementIds = new Set<string>();
-  const entries: GoalRequirementCoverageV1["entries"] = [];
+  const entries: GoalRequirementCoverageV2["entries"] = [];
   for (const value of coverage.entries) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
     const entry = value as Record<string, unknown>;
+    if (!hasOnlyKeys(entry, [
+      "requirementId", "producerTaskIds", "evidenceTaskIds", "artifactRefs", "artifactContractRefs",
+      "evaluatorTaskIds", "evaluatorProfileRefs", "evaluatorProfileVersionRefs", "semanticTags",
+      "validationBindingId", "criterionBindings", "criterionIds", "acceptanceCriteria",
+    ])) return undefined;
     if (typeof entry.requirementId !== "string" || entry.requirementId.length === 0 || requirementIds.has(entry.requirementId)) return undefined;
     requirementIds.add(entry.requirementId);
     if (!isStringArray(entry.producerTaskIds)
@@ -85,8 +76,7 @@ export function storedGoalRequirementCoverage(value: unknown): GoalRequirementCo
       || (entry.validationBindingId !== undefined && (typeof entry.validationBindingId !== "string" || entry.validationBindingId.length === 0))
       || !isCriterionBindingArray(entry.criterionBindings)
       || !isStringArray(entry.criterionIds)
-      || !isStringArray(entry.acceptanceCriteria)
-      || !isEvidenceKindArray(entry.requiredEvidenceKinds)) return undefined;
+      || !isStringArray(entry.acceptanceCriteria)) return undefined;
     entries.push({
       requirementId: entry.requirementId,
       producerTaskIds: entry.producerTaskIds,
@@ -101,11 +91,10 @@ export function storedGoalRequirementCoverage(value: unknown): GoalRequirementCo
       criterionBindings: entry.criterionBindings,
       criterionIds: entry.criterionIds,
       acceptanceCriteria: entry.acceptanceCriteria,
-      requiredEvidenceKinds: entry.requiredEvidenceKinds,
     });
   }
   return {
-    schemaVersion: "southstar.goal_requirement_coverage.v1",
+    schemaVersion: "southstar.goal_requirement_coverage.v2",
     goalContractHash: coverage.goalContractHash,
     assuranceRiskAcceptances: coverage.assuranceRiskAcceptances,
     entries,
@@ -117,10 +106,10 @@ export function buildGoalRequirementCoverage(input: {
   composition: WorkflowCompositionPlan;
   goalDesignPackage: GoalDesignPackage;
   targetRequirementIds?: string[];
-}): GoalRequirementCoverageV1 {
+}): GoalRequirementCoverageV2 {
   const requirements = coverageRequirements(input.goalContract, input.targetRequirementIds);
   return {
-    schemaVersion: "southstar.goal_requirement_coverage.v1",
+    schemaVersion: "southstar.goal_requirement_coverage.v2",
     goalContractHash: goalContractHash(input.goalContract),
     assuranceRiskAcceptances: (input.goalDesignPackage.assuranceRiskAcceptances ?? []).map((acceptance) => ({
       ...acceptance,
@@ -131,7 +120,7 @@ export function buildGoalRequirementCoverage(input: {
       const producerTasks = linkedTasks.filter(isProducerTask);
       const evidenceTasks = linkedTasks.filter(isEvidenceTask);
       const evaluatorTasks = linkedTasks.filter(isEvaluatorTask);
-      if (!input.goalDesignPackage || input.goalDesignPackage.schemaVersion !== "southstar.goal_design_package.v3") {
+      if (!input.goalDesignPackage) {
         throw new Error("Goal Requirement coverage requires southstar.goal_design_package.v3");
       }
       const frozenBindings = input.goalDesignPackage.validationBindings.filter((binding) => (
@@ -154,16 +143,11 @@ export function buildGoalRequirementCoverage(input: {
         ...(binding.procedureVersionRef ? { procedureVersionRef: binding.procedureVersionRef } : {}),
         ...(binding.oracleRef ? { oracleRef: binding.oracleRef, oracleVersionRef: binding.oracleVersionRef } : {}),
         ...(binding.typedParameters ? { typedParameters: binding.typedParameters } : {}),
-        expectedEvidenceKinds: [...binding.expectedEvidenceKinds] as EvidenceKind[],
       })) ?? [];
-      const frozenEvidenceKinds = criterionBindings.flatMap((binding) => binding.expectedEvidenceKinds);
       const criterionIds = uniqueInOrder(criterionBindings.map((binding) => binding.criterionId));
       const firstBindingByCriterion = new Map(
         frozenBinding?.criterionBindings.map((binding) => [binding.criterionContract.id, binding]) ?? [],
       );
-      if (frozenEvidenceKinds.some((kind) => !isEvidenceKind(kind))) {
-        throw new Error(`validation binding contains unsupported evidence kind for ${requirement.id}`);
-      }
       return {
         requirementId: requirement.id,
         producerTaskIds: uniqueSorted(producerTasks.map((task) => task.id)),
@@ -183,14 +167,13 @@ export function buildGoalRequirementCoverage(input: {
           }
           return claim;
         }),
-        requiredEvidenceKinds: uniqueSorted(frozenEvidenceKinds) as EvidenceKind[],
         semanticTags: [...requirement.semanticTags],
       };
     }),
   };
 }
 
-function isCriterionBindingArray(value: unknown): value is GoalRequirementCoverageV1["entries"][number]["criterionBindings"] {
+function isCriterionBindingArray(value: unknown): value is GoalRequirementCoverageV2["entries"][number]["criterionBindings"] {
   if (!Array.isArray(value)) return false;
   const modes = new Set(["deterministic", "browser_interaction", "semantic_review", "human_approval"]);
   const criterionIds = new Set<string>();
@@ -198,6 +181,11 @@ function isCriterionBindingArray(value: unknown): value is GoalRequirementCovera
   return value.every((item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return false;
     const binding = item as Record<string, unknown>;
+    if (!hasOnlyKeys(binding, [
+      "criterionId", "criterionVersion", "blocking", "artifactContractRef", "artifactContractVersionRef",
+      "evaluatorProfileRef", "evaluatorProfileVersionRef", "verificationMode", "procedureRef",
+      "procedureVersionRef", "oracleRef", "oracleVersionRef", "typedParameters",
+    ])) return false;
     if (typeof binding.criterionId !== "string" || binding.criterionId.length === 0) return false;
     if (criterionIds.has(binding.criterionId)) return false;
     criterionIds.add(binding.criterionId);
@@ -220,7 +208,7 @@ function isCriterionBindingArray(value: unknown): value is GoalRequirementCovera
       && (binding.oracleRef === undefined || isNonEmptyString(binding.oracleRef))
       && (binding.oracleVersionRef === undefined || isNonEmptyString(binding.oracleVersionRef))
       && (binding.typedParameters === undefined || Boolean(binding.typedParameters && typeof binding.typedParameters === "object" && !Array.isArray(binding.typedParameters)))
-      && isEvidenceKindArray(binding.expectedEvidenceKinds);
+      ;
   });
 }
 
@@ -294,10 +282,6 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
 
-function isEvidenceKindArray(value: unknown): value is EvidenceKind[] {
-  return Array.isArray(value) && value.every(isEvidenceKind);
-}
-
-function isEvidenceKind(kind: unknown): kind is EvidenceKind {
-  return typeof kind === "string" && EVIDENCE_KINDS.some((candidate) => candidate === kind);
+function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
+  return Object.keys(value).every((key) => allowed.includes(key));
 }

@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.vocabulary-quiz-accuracy-assurance-evidence
 title: "Vocabulary Quiz Accuracy Assurance Evidence"
 scope: "engineering"
@@ -10,34 +10,8 @@ semanticTags:
 artifactType: "vocabulary-quiz-accuracy-assurance"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "screenshot"
-  - "test-result"
-  - "url"
-  - "artifact-ref"
-  - "workspace-snapshot"
-  - "command-output"
-validationRules:
-  - "answer-records-persisted-with-correctness-markers"
-  - "session-and-cumulative-accuracy-derived-from-persisted-answers"
-  - "browser-accuracy-display-evidence-linked"
-  - "cross-session-accuracy-evidence-linked"
 schemaRef: "schema.vocabulary.quiz_accuracy_assurance_evidence.v1"
-requiredFields:
-  - "quizSessionId"
-  - "answers"
-  - "answers[].prompt"
-  - "answers[].submittedAnswer"
-  - "answers[].isCorrect"
-  - "sessionAccuracy"
-  - "cumulativeAccuracy"
-evidenceFields:
-  - "evidence.screenshots"
-  - "evidence.testResults"
-  - "evidence.urls"
-  - "evidence.artifactRefs"
-  - "evidence.workspaceSnapshots"
-  - "evidence.commandOutputs"
+payloadSchema: {"type":"object","properties":{"quizSessionId":{"type":["string","number","boolean","object","array"]},"answers":{"type":["string","number","boolean","object","array"]},"answers[]":{"type":"object","properties":{"prompt":{"type":["string","number","boolean","object","array"]},"submittedAnswer":{"type":["string","number","boolean","object","array"]},"isCorrect":{"type":["string","number","boolean","object","array"]}},"required":["prompt","submittedAnswer","isCorrect"],"additionalProperties":false},"sessionAccuracy":{"type":["string","number","boolean","object","array"]},"cumulativeAccuracy":{"type":["string","number","boolean","object","array"]}},"required":["quizSessionId","answers","answers[]","sessionAccuracy","cumulativeAccuracy"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
   - "local-runtime-execution"

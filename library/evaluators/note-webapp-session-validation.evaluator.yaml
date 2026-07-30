@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.note-webapp-session-validation
 title: "Anonymous Session Note Web App Evaluator"
 scope: "software"
@@ -14,20 +14,15 @@ validatesArtifactRefs:
 requiredInputs:
   - "noteWebAppEvidenceArtifactRef"
   - "expectedEntryUrl"
-evidenceKinds:
-  - "screenshot"
-  - "url"
-  - "artifact-ref"
 verificationModes:
   - "browser_interaction"
 verificationProcedures:
   - id: "browser-note-webapp-session-flow"
     checkKind: "browser_interaction"
     instruction: "Validate from provided evidence that users can access the app entry URL without login, see note input and note list on initial page load, submit a note that appears in the list without a page reload, and observe session-only behavior where previously added notes are absent after an explicit reload. Use replayable artifact evidence to confirm sequence integrity."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "url"
-      - "artifact-ref"
+    acceptedArtifactContractRefs:
+      - "artifact.note-webapp-session-validation-evidence"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

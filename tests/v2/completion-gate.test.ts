@@ -44,45 +44,6 @@ test("completion reports satisfied separately from degraded operational health",
   }
 });
 
-test("completion gate persists a passed result for every declared stop condition", async () => {
-  const db = await createTestPostgresDb();
-  try {
-    const { runId } = await seedCoveredGoalRun(db, "run-stop-condition-persisted");
-    await db.query(
-      `update southstar.workflow_runs
-          set workflow_manifest_json = workflow_manifest_json || $2::jsonb
-        where id = $1`,
-      [runId, JSON.stringify({
-        stopConditions: [{ id: "stop.generated", type: "artifact-accepted", evaluatorRefs: ["independent"] }],
-      })],
-    );
-
-    const result = await evaluateRunCompletionGatePg(db, { runId });
-
-    assert.equal(result.outcomeStatus, "satisfied");
-    const stopCondition = await db.one<{
-      status: string;
-      payload_json: { conditionId: string; conditionType: string; outcomeStatus: string; evaluatorRefs: string[] };
-    }>(
-      `select status, payload_json
-         from southstar.runtime_resources
-        where run_id = $1 and resource_type = 'stop_condition_result' and resource_key = $2`,
-      [runId, `stop-condition:${runId}:stop.generated`],
-    );
-    assert.equal(stopCondition.status, "passed");
-    assert.deepEqual(stopCondition.payload_json, {
-      schemaVersion: "southstar.stop_condition_result.v1",
-      conditionId: "stop.generated",
-      conditionType: "artifact-accepted",
-      evaluatorRefs: ["independent"],
-      outcomeStatus: "satisfied",
-      passed: true,
-    });
-  } finally {
-    await db.close();
-  }
-});
-
 test("completion cannot satisfy an uncovered blocking requirement", async () => {
   const db = await createTestPostgresDb();
   try {
@@ -297,23 +258,10 @@ test("completion blocks and persists invalid frozen coverage with phantom produc
   }
 });
 
-test("completion reuses artifact type aliases and colon-prefixed evaluator refs", async () => {
-  const db = await createTestPostgresDb();
-  try {
-    const { runId } = await seedCoveredGoalRun(db, "run-coverage-ref-aliases", { useAliases: true });
-
-    const result = await evaluateRunCompletionGatePg(db, { runId });
-
-    assert.equal(result.outcomeStatus, "satisfied");
-  } finally {
-    await db.close();
-  }
-});
-
 test("completion blocks V1 evaluator lineage without frozen criteria", async () => {
   const db = await createTestPostgresDb();
   try {
-    const { runId } = await seedLegacyCoveredGoalRun(db, "run-v1-evaluator-lineage");
+    const { runId } = await seedGoalRunWithIncompatibleEvaluatorResult(db, "run-v1-evaluator-lineage");
 
     const result = await evaluateRunCompletionGatePg(db, { runId });
 
@@ -624,13 +572,12 @@ async function evaluatorResult(db: SouthstarDb, runId: string): Promise<{
   );
 }
 
-async function seedLegacyCoveredGoalRun(
+async function seedGoalRunWithIncompatibleEvaluatorResult(
   db: SouthstarDb,
   runId: string,
   options: {
     evaluatorVerdict?: "passed" | "failed";
     includeOptionalRequirement?: boolean;
-    useAliases?: boolean;
     requirementBlocking?: boolean;
     criterionBlocking?: boolean;
     secondCriterion?: boolean;
@@ -744,7 +691,7 @@ async function seedLegacyCoveredGoalRun(
     artifactType: "implementation_report",
     status: "accepted",
     content: { ok: true },
-    contractRefs: [options.useAliases ? "implementation_report" : "artifact.output"],
+    contractRefs: ["artifact.output"],
     contractVersionRefs: ["artifact.output@1"],
     summary: "Produced output",
     producedAt: "2026-07-11T00:00:00.000Z",
@@ -758,17 +705,16 @@ async function seedLegacyCoveredGoalRun(
     status: "frozen",
     title: "Frozen coverage",
     payload: {
-      schemaVersion: "southstar.goal_requirement_coverage.v1",
+      schemaVersion: "southstar.goal_requirement_coverage.v2",
       goalContractHash: contractHash,
       entries: [
         {
           requirementId: "req-blocking",
           semanticTags: ["outcome"],
           producerTaskIds: ["task-producer"],
-          artifactRefs: [options.useAliases ? "artifact:output" : "artifact.output"],
+          artifactRefs: ["artifact.output"],
           evaluatorTaskIds: ["task-evaluator"],
-          evaluatorProfileRefs: [options.useAliases ? "evaluator:independent" : "evaluator.independent"],
-          requiredEvidenceKinds: ["artifact-ref"],
+          evaluatorProfileRefs: ["evaluator.independent"],
         },
         ...(options.includeOptionalRequirement ? [{
           requirementId: "req-optional",
@@ -777,7 +723,6 @@ async function seedLegacyCoveredGoalRun(
           artifactRefs: [],
           evaluatorTaskIds: [],
           evaluatorProfileRefs: [],
-          requiredEvidenceKinds: [],
         }] : []),
       ],
     },
@@ -861,14 +806,13 @@ async function seedCoveredGoalRun(
   options: {
     evaluatorVerdict?: "passed" | "failed";
     includeOptionalRequirement?: boolean;
-    useAliases?: boolean;
     omitCriterion?: boolean;
     requirementBlocking?: boolean;
     criterionBlocking?: boolean;
     secondCriterion?: boolean;
   } = {},
 ): Promise<{ runId: string }> {
-  await seedLegacyCoveredGoalRun(db, runId, options);
+  await seedGoalRunWithIncompatibleEvaluatorResult(db, runId, options);
   const artifact = await db.one<{ resource_key: string }>(
     `select resource_key
        from southstar.runtime_resources
@@ -893,11 +837,10 @@ async function seedCoveredGoalRun(
     blocking: options.criterionBlocking ?? true,
     artifactContractRef: "artifact.output",
     artifactContractVersionRef: "artifact.output@1",
-    evaluatorProfileRef: options.useAliases ? "evaluator:independent" : "evaluator.independent",
+    evaluatorProfileRef: "evaluator.independent",
     evaluatorProfileVersionRef: "evaluator.independent@2",
     verificationMode: "deterministic" as const,
     procedureRef: "procedure:criterion-blocking",
-    expectedEvidenceKinds: ["artifact-ref" as const],
   }, ...(options.secondCriterion ? [{
     criterionId: "criterion-secondary",
     criterionVersion: 1,
@@ -908,7 +851,6 @@ async function seedCoveredGoalRun(
     evaluatorProfileVersionRef: "evaluator.secondary@5",
     verificationMode: "deterministic" as const,
     procedureRef: "procedure:criterion-secondary",
-    expectedEvidenceKinds: ["artifact-ref" as const],
   }] : [])];
   await upsertRuntimeResourcePg(db, {
     id: `coverage-${runId}`,
@@ -919,14 +861,14 @@ async function seedCoveredGoalRun(
     status: "frozen",
     title: "Frozen criterion coverage",
     payload: {
-      schemaVersion: "southstar.goal_requirement_coverage.v1",
+      schemaVersion: "southstar.goal_requirement_coverage.v2",
       goalContractHash: goalContractHashValue,
       assuranceRiskAcceptances: [],
       entries: [{
         requirementId: "req-blocking",
         semanticTags: ["outcome"],
         producerTaskIds: ["task-producer"],
-        artifactRefs: [options.useAliases ? "artifact:output" : "artifact.output"],
+        artifactRefs: ["artifact.output"],
         artifactContractRefs: ["artifact.output"],
         evaluatorTaskIds: ["task-evaluator", ...(options.secondCriterion ? ["task-evaluator-secondary"] : [])],
         evaluatorProfileRefs: [...new Set(criterionBindings.map((binding) => binding.evaluatorProfileRef))].sort(),
@@ -938,7 +880,6 @@ async function seedCoveredGoalRun(
           "The produced artifact is independently verified",
           ...(options.secondCriterion ? ["The produced artifact passes a second independent check"] : []),
         ],
-        requiredEvidenceKinds: ["artifact-ref"],
       }, ...(options.includeOptionalRequirement ? [{
         requirementId: "req-optional",
         semanticTags: ["polish"],
@@ -951,7 +892,6 @@ async function seedCoveredGoalRun(
         criterionBindings: [],
         criterionIds: [],
         acceptanceCriteria: [],
-        requiredEvidenceKinds: [],
       }] : [])],
     },
   });
@@ -975,10 +915,8 @@ async function seedCoveredGoalRun(
             acceptanceCriterion: "The produced artifact is independently verified",
             procedureRef: "procedure:criterion-blocking",
             verificationMode: "deterministic",
-            expectedEvidenceKinds: ["artifact-ref"],
           },
         }],
-        onFailure: { defaultStrategy: "request-workflow-revision" },
       }, ...(options.secondCriterion ? [{
         id: "secondary",
         libraryObjectRef: "evaluator.secondary",
@@ -994,10 +932,8 @@ async function seedCoveredGoalRun(
             acceptanceCriterion: "The produced artifact passes a second independent check",
             procedureRef: "procedure:criterion-secondary",
             verificationMode: "deterministic",
-            expectedEvidenceKinds: ["artifact-ref"],
           },
         }],
-        onFailure: { defaultStrategy: "request-workflow-revision" },
       }] : [])],
     })],
   );
@@ -1010,10 +946,23 @@ async function seedCoveredGoalRun(
     scope: "evaluator",
     status: "complete",
     payload: {
-      schemaVersion: "southstar.runtime.evidence_packet.v1",
+      schemaVersion: "southstar.runtime.evidence_packet.v2",
+      id: `evidence-${runId}`,
       runId,
-      taskId: "task-evaluator",
-      artifactRef: artifact.resource_key,
+      evaluatorTaskId: "task-evaluator",
+      evaluatorAttemptId: "attempt-1",
+      evaluatorArtifactRef: artifact.resource_key,
+      refs: [{
+        ref: artifact.resource_key,
+        refType: "artifact",
+        contractRef: "artifact.output",
+        sourceTaskId: "task-producer",
+        status: "accepted",
+      }],
+      requiredArtifactContractRefs: ["artifact.output"],
+      requiredObservationSchemaRefs: [],
+      missingSchemaRefs: [],
+      completeness: { requiredCount: 1, presentCount: 1, missingSchemaRefs: [] },
       lineage: {
         goalContractHash: goalContractHashValue,
         evaluatorTaskId: "task-evaluator",
@@ -1048,7 +997,7 @@ async function seedCoveredGoalRun(
       evaluatorId: `evaluator-${runId}`,
       evaluatorTaskId: "task-evaluator",
       attemptId: "attempt-1",
-      evaluatorProfileRef: options.useAliases ? "evaluator:independent" : "evaluator.independent",
+      evaluatorProfileRef: "evaluator.independent",
       evaluatorProfileVersionRef: "evaluator.independent@2",
       verdict: options.evaluatorVerdict ?? "passed",
       criteriaResults: options.omitCriterion ? [] : [{
@@ -1071,10 +1020,23 @@ async function seedCoveredGoalRun(
       scope: "evaluator",
       status: "complete",
       payload: {
-        schemaVersion: "southstar.runtime.evidence_packet.v1",
+        schemaVersion: "southstar.runtime.evidence_packet.v2",
+        id: `evidence-secondary-${runId}`,
         runId,
-        taskId: "task-evaluator-secondary",
-        artifactRef: artifact.resource_key,
+        evaluatorTaskId: "task-evaluator-secondary",
+        evaluatorAttemptId: "attempt-1",
+        evaluatorArtifactRef: artifact.resource_key,
+        refs: [{
+          ref: artifact.resource_key,
+          refType: "artifact",
+          contractRef: "artifact.output",
+          sourceTaskId: "task-producer",
+          status: "accepted",
+        }],
+        requiredArtifactContractRefs: ["artifact.output"],
+        requiredObservationSchemaRefs: [],
+        missingSchemaRefs: [],
+        completeness: { requiredCount: 1, presentCount: 1, missingSchemaRefs: [] },
         lineage: {
           goalContractHash: goalContractHashValue,
           evaluatorTaskId: "task-evaluator-secondary",

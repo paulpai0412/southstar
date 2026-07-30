@@ -298,7 +298,6 @@ export type CriterionValidationBindingV1 = {
   typedParameters?: Record<string, unknown>;
   /** Copy of the approved procedure schema used to validate typedParameters. */
   parameterSchema?: Record<string, { type: VerificationParameterType; required?: boolean }>;
-  expectedEvidenceKinds: string[];
   independence: "independent";
   failureClassifications: string[];
 };
@@ -491,7 +490,6 @@ export type WorkflowCompositionTask = {
   contextPolicyRef?: string;
   workspacePolicyRef?: string;
   workspaceMutation?: WorkspaceMutationSpec;
-  recoveryStrategyRefs: string[];
   rationale: string;
 };
 
@@ -556,8 +554,6 @@ export type WorkflowCompositionPatch = {
   basePlanHash: string;
   operations: Array<
     | { op: "replace-task"; taskId: string; task: WorkflowCompositionTask }
-    | { op: "remove-task"; taskId: string }
-    | { op: "add-task"; task: WorkflowCompositionTask }
     | { op: "replace-ref"; taskId: string; field: keyof WorkflowCompositionTask; fromRef: string; toRef: string }
   >;
   rationale: string;
@@ -580,6 +576,7 @@ export type WorkflowCompositionValidationIssueCode =
   | "slice_without_evaluator"
   | "evaluator_binding_mismatch"
   | "evaluator_required_for_validation_task"
+  | "worker_kind_node_mismatch"
   | "evaluator_validation_binding_on_non_validation_task"
   | "evaluator_runtime_contract_missing"
   | "slice_plan_revision_required"
@@ -599,7 +596,6 @@ export type WorkflowCompositionValidationIssueCode =
   | "template_slot_not_allowed"
   | "policy_conflict"
   | "conflicting_refs"
-  | "evaluator_does_not_validate_artifact"
   | "generated_component_selected"
   | "agent_does_not_use_skill"
   | "generated_profile_missing_agent_profile"
@@ -617,7 +613,6 @@ export type WorkflowCompositionValidationIssueCode =
   | "requirement_missing_artifact"
   | "requirement_missing_evaluator"
   | "requirement_evaluator_not_independent"
-  | "requirement_missing_evidence"
   | "task_without_requirement_coverage";
 
 export type WorkflowCompositionValidationIssue = {

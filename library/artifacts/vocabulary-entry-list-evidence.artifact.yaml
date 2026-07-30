@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.vocabulary-entry-list-evidence
 title: "Vocabulary Entry List Evidence Artifact"
 scope: "engineering"
@@ -10,34 +10,8 @@ semanticTags:
 artifactType: "vocabulary-entry-list-evidence"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "artifact-ref"
-  - "command-output"
-  - "screenshot"
-  - "test-result"
-  - "url"
-  - "workspace-snapshot"
-validationRules:
-  - "entries-must-be-present-and-non-empty"
-  - "each-entry-must-include-word-translation-example"
-  - "persistence-readback-must-reference-local-workspace-data"
-  - "ui-and-test-evidence-must-correlate-with-recorded-entries"
 schemaRef: "southstar.artifact.vocabulary_entry_list_evidence.v2"
-requiredFields:
-  - "entries"
-  - "entries[].word"
-  - "entries[].translation"
-  - "entries[].example"
-  - "persistenceReadback"
-  - "uiInteractionEvidence"
-  - "testExecutionEvidence"
-evidenceFields:
-  - "artifactRefs"
-  - "commandOutputs"
-  - "screenshots"
-  - "testResults"
-  - "urls"
-  - "workspaceSnapshots"
+payloadSchema: {"type":"object","properties":{"entries":{"type":["string","number","boolean","object","array"]},"entries[]":{"type":"object","properties":{"word":{"type":["string","number","boolean","object","array"]},"translation":{"type":["string","number","boolean","object","array"]},"example":{"type":["string","number","boolean","object","array"]}},"required":["word","translation","example"],"additionalProperties":false},"persistenceReadback":{"type":["string","number","boolean","object","array"]},"uiInteractionEvidence":{"type":["string","number","boolean","object","array"]},"testExecutionEvidence":{"type":["string","number","boolean","object","array"]}},"required":["entries","entries[]","persistenceReadback","uiInteractionEvidence","testExecutionEvidence"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
   - "local-browser-session"

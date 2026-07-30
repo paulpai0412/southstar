@@ -1,4 +1,3 @@
-import { EVIDENCE_KINDS, type EvidenceKind } from "../artifacts/types.ts";
 import type { WorkflowComposerMode } from "../orchestration/composer-registry.ts";
 import {
   type GoalDesignMode,
@@ -195,7 +194,6 @@ export function parseGoalRequirementPatch(value: unknown): GoalRequirementDraftR
       blocking: requiredBoolean(criterion.blocking, `patch.acceptanceCriteria.${index}.blocking`),
       verificationIntent: parseRequiredStringArray(criterion.verificationIntent, `patch.acceptanceCriteria.${index}.verificationIntent`),
       requiredAssurance: parseRequiredAssurance(criterion.requiredAssurance, `patch.acceptanceCriteria.${index}.requiredAssurance`),
-      evidenceIntent: parseRequiredEvidenceKinds(criterion.evidenceIntent, `patch.acceptanceCriteria.${index}.evidenceIntent`),
     }));
   }
   if (value.expectedOutcomeArtifacts !== undefined) {
@@ -242,16 +240,6 @@ function parseRequiredStringArray(value: unknown, field: string): string[] {
     throw new Error(`${field} must be an array of strings`);
   }
   return value;
-}
-
-function parseRequiredEvidenceKinds(value: unknown, field: string): EvidenceKind[] {
-  const values = parseRequiredStringArray(value, field);
-  const allowed = new Set<string>(EVIDENCE_KINDS);
-  const unsupported = values.filter((item) => !allowed.has(item));
-  if (unsupported.length > 0) {
-    throw new Error(`${field} contains unsupported evidence kinds: ${unsupported.join(", ")}; allowed values: ${EVIDENCE_KINDS.join(", ")}`);
-  }
-  return values as EvidenceKind[];
 }
 
 function parseRequiredAssurance(

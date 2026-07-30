@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.vocabulary-local-persistence-evaluator
 title: "Vocabulary Local Persistence Evaluator"
 scope: "engineering"
@@ -11,11 +11,6 @@ validatesArtifactRefs:
   - "artifact.vocabulary-local-persistence-evidence"
 requiredInputs:
   - "artifact.vocabulary-local-persistence-evidence"
-evidenceKinds:
-  - "screenshot"
-  - "test-result"
-  - "url"
-  - "command-output"
 verificationModes:
   - "browser_interaction"
   - "deterministic"
@@ -24,24 +19,21 @@ verificationProcedures:
   - id: "browser-add-list-visibility"
     checkKind: "browser_interaction"
     instruction: "Verify browser execution evidence shows that submitting valid vocabulary values creates a visible list row containing matching word, translation, and example sentence values."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "test-result"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-local-persistence-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "deterministic-local-persistence"
     checkKind: "deterministic"
     instruction: "Verify deterministic test and command evidence confirms vocabulary entries persist locally and are retrievable after reload or restart boundaries."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "test-result"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-local-persistence-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "local-persistence-coverage-review"
     checkKind: "semantic_review"
     instruction: "Review the combined browser and deterministic evidence set for full requirement-level coverage of add/list behavior and local persistence assurance."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "test-result"
-      - "url"
-      - "command-output"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-local-persistence-evidence"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

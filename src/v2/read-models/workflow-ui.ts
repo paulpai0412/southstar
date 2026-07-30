@@ -15,7 +15,7 @@ import {
 } from "../orchestration/goal-contract.ts";
 import {
   storedGoalRequirementCoverage,
-  type GoalRequirementCoverageV1,
+  type GoalRequirementCoverageV2,
 } from "../orchestration/goal-requirement-coverage.ts";
 import { getResourceByKeyPg } from "../stores/postgres-runtime-store.ts";
 import { approvalCommands } from "./operator-attention.ts";
@@ -136,7 +136,7 @@ export type GoalMissionReadModel = {
     covered: number;
     total: number;
     failedRequirementIds: string[];
-    entries: GoalRequirementCoverageV1["entries"];
+    entries: GoalRequirementCoverageV2["entries"];
   };
   status: {
     execution: string;
@@ -167,7 +167,7 @@ export type WorkflowLineageReadModel = {
     goal: { id: string; contractHash?: string; title?: string; status: string };
     requirements: Array<{ id: string; statement: string; blocking: boolean; status: string }>;
     criteria: Array<{ id: string; version: number; requirementId: string; observableClaim: string; blocking: boolean; status: string }>;
-    checks: Array<{ id: string; criterionId: string; requirementId: string; verificationMode: string; status: string; evidenceKinds: string[] }>;
+    checks: Array<{ id: string; criterionId: string; requirementId: string; verificationMode: string; status: string }>;
     bindings: Array<{ id: string; requirementId: string; checkIds: string[]; status: string }>;
     slices: Array<{ id: string; requirementIds: string[]; outcome: string; status: string }>;
     dag: { id: string; mode: "draft" | "runtime"; status: string } | null;
@@ -220,7 +220,7 @@ export function buildWorkflowLineageReadModel(input: {
   nodes: WorkflowCanvasNode[];
   edges: WorkflowCanvasEdge[];
   goalContract?: GoalContractV1;
-  coverage?: GoalRequirementCoverageV1;
+  coverage?: GoalRequirementCoverageV2;
   evaluatorResults?: unknown[];
   completionStatus?: string;
 }): WorkflowLineageReadModel {
@@ -311,7 +311,6 @@ export function buildWorkflowLineageReadModel(input: {
     requirementId: entry.requirementId,
     verificationMode: binding.verificationMode,
     status: resultByCheck.get(`${binding.criterionId}::${binding.verificationMode}`) ?? "pending",
-    evidenceKinds: [...binding.expectedEvidenceKinds],
   })));
   const bindings = (input.coverage?.entries ?? []).map((entry) => ({
     id: entry.validationBindingId ?? `binding:${entry.requirementId}`,
@@ -818,7 +817,7 @@ function isDegradedProviderStatus(status: string): boolean {
 
 function goalMissionProjection(input: {
   goalContract: GoalContractV1;
-  coverage?: GoalRequirementCoverageV1;
+  coverage?: GoalRequirementCoverageV2;
   execution: string;
   outcome: GoalMissionReadModel["status"]["outcome"];
   health: GoalMissionReadModel["status"]["health"];

@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.vocabulary-entry-create-list-evidence
 title: "Vocabulary Entry Create List Evidence"
 scope: "software"
@@ -10,30 +10,8 @@ semanticTags:
 artifactType: "vocabulary-entry-create-list-evidence-report"
 mediaTypes:
   - "application/json"
-evidenceKinds:
-  - "command-output"
-  - "test-result"
-  - "screenshot"
-  - "url"
-validationRules:
-  - "vocabulary.entry.required-fields.v1"
-  - "vocabulary.entry.local-persistence-create-list.v1"
-  - "vocabulary.entry.browser-list-visibility.v1"
-  - "vocabulary.entry.cross-evidence-linkage.v1"
 schemaRef: "southstar.artifact.vocabulary_entry_create_list_evidence.v1"
-requiredFields:
-  - "entries"
-  - "entries[].word"
-  - "entries[].translation"
-  - "entries[].example"
-  - "persistenceVerification"
-  - "listRetrievalVerification"
-  - "uiSubmissionVerification"
-evidenceFields:
-  - "commandEvidenceRefs"
-  - "testEvidenceRefs"
-  - "screenshotEvidenceRefs"
-  - "urlEvidenceRefs"
+payloadSchema: {"type":"object","properties":{"entries":{"type":["string","number","boolean","object","array"]},"entries[]":{"type":"object","properties":{"word":{"type":["string","number","boolean","object","array"]},"translation":{"type":["string","number","boolean","object","array"]},"example":{"type":["string","number","boolean","object","array"]}},"required":["word","translation","example"],"additionalProperties":false},"persistenceVerification":{"type":["string","number","boolean","object","array"]},"listRetrievalVerification":{"type":["string","number","boolean","object","array"]},"uiSubmissionVerification":{"type":["string","number","boolean","object","array"]}},"required":["entries","entries[]","persistenceVerification","listRetrievalVerification","uiSubmissionVerification"],"additionalProperties":false}
 provenanceRequirements:
   - "workspace-artifact"
   - "local-persistence-run"

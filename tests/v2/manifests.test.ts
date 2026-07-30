@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { validatePlanBundle } from "../../src/v2/manifests/validate.ts";
 import type { PlanBundle } from "../../src/v2/manifests/types.ts";
+import { freezeTaskResultContract } from "../../src/v2/agent-runner/task-result-contract.ts";
 
 test("validates a canonical Southstar workflow manifest", () => {
   const bundle = makeBundle();
@@ -12,12 +13,9 @@ test("validates a canonical Southstar workflow manifest", () => {
 test("rejects an unpinned artifact contract referenced by a task", () => {
   const bundle = makeBundle();
   bundle.workflow.tasks[0]!.requiredArtifactRefs = ["implementation_report"];
-  bundle.workflow.artifactContracts = [{
-    id: "artifact.implementation_report",
-    artifactType: "implementation_report",
-    requiredFields: ["summary"],
-    evidenceFields: [],
-  }];
+  const unpinned = makeArtifactContract();
+  delete (unpinned as { libraryVersionRef?: string }).libraryVersionRef;
+  bundle.workflow.artifactContracts = [unpinned];
 
   const result = validatePlanBundle(bundle);
 
@@ -188,25 +186,20 @@ test("compiledFrom validates library_primitives provenance without template fiel
   assert.match(primitiveWithTemplateFields.issues.map((issue) => issue.message).join("\n"), /must not include template fields/);
 });
 
-test("compiledFrom rejects the legacy dynamic workflow template sentinel", () => {
-  const bundle = makeBundle();
-  bundle.workflow.compiledFrom = {
-    sourceKind: "workflow_template",
-    templateDefinitionId: "template.graph-dynamic-workflow",
-    templateVersionId: "template.graph-dynamic-workflow",
-    compilerVersion: "library-constrained-compiler-v1",
-    inputHash: "1".repeat(64),
-    libraryVersionRefs: ["template.graph-dynamic-workflow"],
-    libraryObjectVersionRefs: [{ objectKey: "template.graph-dynamic-workflow", versionRef: "template.graph-dynamic-workflow" }],
-  };
-
-  const result = validatePlanBundle(bundle);
-
-  assert.equal(result.ok, false);
-  assert.match(result.issues.map((issue) => issue.message).join("\n"), /sentinel workflow template ids/);
-});
-
 function makeBundle(): PlanBundle {
+  const artifactContract = makeArtifactContract();
+  const resultContract = freezeTaskResultContract({
+    outputBinding: {
+      id: "output:task-implement",
+      ownerTaskId: "task-implement",
+      artifactContractRef: "implementation_report",
+      artifactContractVersionRef: artifactContract.libraryVersionRef,
+      schemaRef: artifactContract.schemaRef,
+      payloadSchema: artifactContract.payloadSchema,
+    },
+    observationBindings: [],
+    decisionBindings: [],
+  });
   return {
     workflow: {
       schemaVersion: "southstar.v2",
@@ -215,11 +208,14 @@ function makeBundle(): PlanBundle {
       goalPrompt: "implement calc sum",
       domain: "software",
       intent: "implement_feature",
+      artifactContracts: [artifactContract],
       tasks: [{
         id: "task-implement",
         name: "Implement CLI",
         domain: "software",
         dependsOn: [],
+        requiredArtifactRefs: ["implementation_report"],
+        resultContract,
         execution: {
           engine: "tork",
           image: "southstar/codex-agent:local",
@@ -229,12 +225,12 @@ function makeBundle(): PlanBundle {
           timeoutSeconds: 900,
           infraRetry: { maxAttempts: 1 },
         },
-        rootSession: { validator: "schema-evaluator-v1", maxRepairAttempts: 2 },
+        rootSession: { maxRepairAttempts: 2 },
         subagents: [{
           id: "impl",
           harnessId: "codex",
           prompt: "implement",
-          requiredArtifacts: ["implementation-report"],
+          requiredArtifacts: ["implementation_report"],
         }],
       }],
       harnessDefinitions: [{
@@ -249,23 +245,33 @@ function makeBundle(): PlanBundle {
         supportsSteering: true,
         supportsProgress: true,
       }],
-      evaluators: [{
-        id: "schema-evaluator-v1",
-        kind: "schema",
-        artifactTypes: ["implementation-report"],
-        requiredFields: ["summary", "commandsRun", "risks"],
-      }],
       contextPolicies: [],
       sessionPolicies: [],
       memoryPolicies: [],
       workspacePolicies: [],
-      vaultPolicy: { leaseTtlSeconds: 900, mountMode: "ephemeral-file" },
-      mcpServers: [],
-      mcpGrants: [],
-      progressPolicy: { firstEventWithinSeconds: 10, minEventsPerLongTask: 3 },
-      steeringPolicy: { enabled: true, acceptedSignals: ["pause", "resume", "revise-prompt", "repair"] },
-      learningPolicy: { recordMemoryDeltas: true, recordWorkflowLearnings: true },
     },
     plannerTrace: { model: "pi-agent", promptHash: "hash", generatedAt: "2026-06-11T00:00:00.000Z" },
+  };
+}
+
+function makeArtifactContract() {
+  return {
+    id: "implementation_report",
+    artifactType: "implementation-report",
+    schemaRef: "schema.implementation-report.v1",
+    payloadSchema: {
+      type: "object",
+      required: ["status", "changes", "evidenceRefs"],
+      properties: {
+        status: { type: "string", minLength: 1 },
+        changes: { type: "array", items: { type: "string", minLength: 1 } },
+        evidenceRefs: { type: "array", items: { type: "string", minLength: 1 } },
+      },
+      additionalProperties: false,
+    },
+    mediaTypes: ["application/json"],
+    provenanceRequirements: ["task-callback"],
+    libraryObjectRef: "artifact.implementation_report",
+    libraryVersionRef: "artifact.implementation_report@v1",
   };
 }

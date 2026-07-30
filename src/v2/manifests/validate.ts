@@ -23,9 +23,6 @@ export function validateWorkflowManifest(workflow: SouthstarWorkflowManifest) {
   if (!Array.isArray(workflow.harnessDefinitions)) {
     issues.push({ path: "workflow.harnessDefinitions", message: "must be an array" });
   }
-  if (!Array.isArray(workflow.evaluators)) {
-    issues.push({ path: "workflow.evaluators", message: "must be an array" });
-  }
   validateRuntimePolicyClosure(workflow, issues);
   if (workflow.compiledFrom) {
     const sourceKind = workflow.compiledFrom.sourceKind;
@@ -40,9 +37,6 @@ export function validateWorkflowManifest(workflow: SouthstarWorkflowManifest) {
       }
       if (!templateCompiledFrom.templateVersionId) {
         issues.push({ path: "workflow.compiledFrom.templateVersionId", message: "is required when compiledFrom is present" });
-      }
-      if (templateCompiledFrom.templateDefinitionId === "template.graph-dynamic-workflow" || templateCompiledFrom.templateVersionId === "template.graph-dynamic-workflow") {
-        issues.push({ path: "workflow.compiledFrom.templateDefinitionId", message: "sentinel workflow template ids are not valid provenance" });
       }
     } else if (sourceKind !== "library_primitives") {
       issues.push({ path: "workflow.compiledFrom.sourceKind", message: "must be workflow_template or library_primitives" });
@@ -117,7 +111,6 @@ export function validateWorkflowManifest(workflow: SouthstarWorkflowManifest) {
   }
 
   const harnessIds = new Set(workflow.harnessDefinitions.map((harness) => harness.id));
-  const evaluatorIds = new Set(workflow.evaluators.map((evaluator) => evaluator.id));
   for (const task of workflow.tasks) {
     if (task.execution.engine !== "tork") {
       issues.push({ path: `workflow.tasks.${task.id}.execution.engine`, message: "MVP execution engine must be tork" });
@@ -129,9 +122,6 @@ export function validateWorkflowManifest(workflow: SouthstarWorkflowManifest) {
       issues.push({ path: `workflow.tasks.${task.id}.rootSession.maxRepairAttempts`, message: "must be >= 1" });
     }
     validateWorkspaceMutation(task.workspaceMutation, `workflow.tasks.${task.id}.workspaceMutation`, issues);
-    if (!evaluatorIds.has(task.rootSession.validator)) {
-      issues.push({ path: `workflow.tasks.${task.id}.rootSession.validator`, message: "unknown evaluator id" });
-    }
     for (const dependency of task.dependsOn) {
       if (!taskIds.has(dependency)) {
         issues.push({ path: `workflow.tasks.${task.id}.dependsOn`, message: `unknown dependency ${dependency}` });

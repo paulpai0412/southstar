@@ -31,7 +31,6 @@ function validInput(overrides: Partial<GoalRequirementDraftInputV1> = {}): GoalR
         blocking: true,
         verificationIntent: ["Open the accepted HTML artifact with network access disabled"],
         requiredAssurance: ["browser_interaction"],
-        evidenceIntent: ["url", "screenshot"],
       }],
       expectedOutcomeArtifacts: [{ description: "Offline HTML", mediaType: "text/html" }],
       verificationIntent: ["Open the file with network disabled"],
@@ -102,7 +101,6 @@ test("LLM Requirement interpreter returns rich requirements without Library refs
               blocking: true,
               verificationIntent: ["Open the accepted HTML artifact with network access disabled"],
               requiredAssurance: ["browser_interaction"],
-              evidenceIntent: ["screenshot"],
             }],
             expectedOutcomeArtifacts: [{ description: "Offline HTML", mediaType: "text/html" }],
             verificationIntent: ["Open in a browser"],
@@ -126,7 +124,7 @@ test("LLM Requirement interpreter returns rich requirements without Library refs
   assert.equal(draft.revision, 1);
   assert.match(prompts[0] ?? "", /GoalRequirementDraftOutputSchema/);
   assert.match(prompts[0] ?? "", /Do not return host-owned fields/);
-  assert.match(prompts[0] ?? "", /file-diff, test-result, command-output, url, screenshot/);
+  assert.match(prompts[0] ?? "", /selected Library Artifact\/Evaluator contracts define accepted payload and observation schemas/i);
   assert.match(prompts[0] ?? "", /Do not attach interactionContractRefs to persistence, data integrity, offline operation/);
   assert.match(prompts[0] ?? "", /select exactly one requiredAssurance class/i);
   assert.match(prompts[0] ?? "", /exactly one: deterministic \| browser_interaction \| semantic_review \| human_approval/);
@@ -231,14 +229,12 @@ test("LLM Requirement interpreter separates independently failing outcomes into 
                 blocking: true,
                 verificationIntent: ["Inspect the accepted artifact path and media type"],
                 requiredAssurance: ["deterministic"],
-                evidenceIntent: ["artifact-ref"],
               },
               {
                 observableClaim: "article.html opens while network access is disabled",
                 blocking: true,
                 verificationIntent: ["Open the accepted HTML artifact with network access disabled"],
                 requiredAssurance: ["browser_interaction"],
-                evidenceIntent: ["screenshot"],
               },
             ],
             expectedOutcomeArtifacts: [{ description: "Offline HTML", mediaType: "text/html" }],
@@ -312,36 +308,6 @@ test("LLM Requirement interpreter performs at most one schema repair", async () 
   assert.equal(draft.requirements.length, 1);
 });
 
-test("LLM Requirement interpreter repairs prose evidence intent into canonical evidence kinds", async () => {
-  let calls = 0;
-  const interpreter = createLlmGoalRequirementDraftInterpreter({
-    model: "inline-evidence-repair-test",
-    client: {
-      async generateText() {
-        calls += 1;
-        const requirement = structuredClone(validInput().requirements[0]!);
-        requirement.acceptanceCriteria[0]!.evidenceIntent = (calls === 1
-          ? ["Functional browser verification"]
-          : ["screenshot", "url"]) as typeof requirement.acceptanceCriteria[0]["evidenceIntent"];
-        return JSON.stringify({
-          summary: "Create an offline article",
-          requirements: [requirement],
-          nonGoals: [],
-          blockingInputs: [],
-        });
-      },
-    },
-  });
-  const draft = await interpreter.interpret({
-    goalPrompt: "Create an offline article",
-    cwd: "/workspace/article",
-    workspaceDiscovery: discovery("/workspace/article"),
-    goalDesignSkill: skill(),
-  });
-  assert.equal(calls, 2);
-  assert.deepEqual(draft.requirements[0]!.acceptanceCriteria[0]!.evidenceIntent, ["screenshot", "url"]);
-});
-
 test("LLM Requirement interpreter designs every declared UI interaction contract for host validation", async () => {
   const requirementDraft = finalizeGoalRequirementDraft({
     ...validInput(),
@@ -353,11 +319,13 @@ test("LLM Requirement interpreter designs every declared UI interaction contract
   const requirement = requirementDraft.requirements[0]!;
   const criterion = requirement.acceptanceCriteria[0]!;
   const prompts: string[] = [];
+  const responseSchemas: unknown[] = [];
   const interpreter = createLlmGoalRequirementDraftInterpreter({
     model: "inline-ui-contract-design",
     client: {
-      async generateText({ prompt }) {
+      async generateText({ prompt, responseSchema }) {
         prompts.push(prompt);
+        responseSchemas.push(responseSchema);
         return JSON.stringify({
           contracts: [{
             id: "ui.offline-reader",
@@ -387,6 +355,7 @@ test("LLM Requirement interpreter designs every declared UI interaction contract
   assert.deepEqual(contracts[0]!.requirementIds, [requirement.id]);
   assert.match(prompts[0] ?? "", /ExpectedInteractionContractRefs/);
   assert.match(prompts[0] ?? "", /button \| input \| textarea/);
+  assert.equal((responseSchemas[0] as { name?: string } | undefined)?.name, "southstar_ui_interaction_contract_design");
 });
 
 test("LLM revision finalizes semantic content while preserving host lineage", async () => {
@@ -770,7 +739,6 @@ test("Requirement confirmation projects every staged Criterion id and version wi
       blocking: true,
       verificationIntent: ["Inspect the accepted HTML artifact metadata offline"],
       requiredAssurance: ["deterministic"],
-      evidenceIntent: ["test-result"],
     },
   ];
   const draft = finalizeGoalRequirementDraft(input);
@@ -797,7 +765,6 @@ test("Requirement confirmation freezes the complete atomic Criterion contract", 
     blocking: true,
     verificationIntent: ["Open the accepted HTML artifact with network access disabled"],
     requiredAssurance: ["browser_interaction"],
-    evidenceIntent: ["screenshot"],
   }];
   const draft = finalizeGoalRequirementDraft(input);
   const draftCriterion = draft.requirements[0]!.acceptanceCriteria[0]! as unknown as Record<string, unknown>;
@@ -853,7 +820,6 @@ test("first confirmation assigns version one even after the proposal was revised
         blocking: true,
         verificationIntent: ["Open the accepted HTML artifact offline and inspect its heading"],
         requiredAssurance: ["browser_interaction"],
-        evidenceIntent: ["screenshot"],
       }],
     },
   });
@@ -896,7 +862,6 @@ test("reconfirmation advances the canonical Goal Contract and changed Criterion 
         blocking: true,
         verificationIntent: ["Open the accepted HTML artifact offline and inspect its heading"],
         requiredAssurance: ["browser_interaction"],
-        evidenceIntent: ["screenshot"],
       }],
     },
   });
@@ -922,7 +887,6 @@ test("chat revision changes Criterion meaning by incrementing the existing ident
           blocking: true,
           verificationIntent: ["Open the accepted HTML artifact offline and inspect its heading"],
           requiredAssurance: ["browser_interaction"],
-          evidenceIntent: ["screenshot"],
         };
         return JSON.stringify({
           kind: "revision",
@@ -957,7 +921,6 @@ test("editing one Criterion preserves its canonical id and increments only its v
     blocking: true,
     verificationIntent: ["Open the accepted HTML artifact with network access disabled"],
     requiredAssurance: ["browser_interaction"],
-    evidenceIntent: ["screenshot"],
   }];
   const first = finalizeGoalRequirementDraft(firstInput);
   const firstCriterion = first.requirements[0]!.acceptanceCriteria[0]!;
@@ -971,7 +934,6 @@ test("editing one Criterion preserves its canonical id and increments only its v
         blocking: true,
         verificationIntent: ["Open the accepted HTML artifact offline and inspect its heading"],
         requiredAssurance: ["browser_interaction"],
-        evidenceIntent: ["screenshot"],
       }],
     },
   });

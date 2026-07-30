@@ -1,0 +1,42 @@
+schemaVersion: southstar.library.evaluator_profile_file.v2
+id: evaluator.bookkeeping-ledger-validation
+title: "Bookkeeping Ledger CRUD Evaluator"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "transactions"
+  - "ledger-crud"
+  - "local-ui"
+validatesArtifactRefs:
+  - "artifact.bookkeeping-ledger-validation-evidence"
+requiredInputs:
+  - "artifact.bookkeeping-ledger-validation-evidence"
+verificationModes:
+  - "browser_interaction"
+  - "deterministic"
+verificationProcedures:
+  - id: "browser-crud-ledger-verification"
+    checkKind: "browser_interaction"
+    instruction: "Validate that startup command output reports a reachable local URL, then verify browser evidence demonstrates create income, create expense, edit, and delete operations with persisted ledger-state assertions and screenshots."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-ledger-validation-evidence"
+    acceptedObservationSchemaRefs:
+      - "southstar.observation.tool_execution.v1"
+  - id: "deterministic-ledger-persistence-tests"
+    checkKind: "deterministic"
+    instruction: "Validate deterministic test evidence and command output confirming transaction CRUD rules, ISO date handling, positive amount constraints, and local ledger persistence behavior."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-ledger-validation-evidence"
+    acceptedObservationSchemaRefs:
+      - "southstar.observation.tool_execution.v1"
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "missing-required-evidence"
+  - "startup-url-not-reachable"
+  - "browser-crud-proof-missing"
+  - "ledger-persistence-assertion-missing"
+  - "deterministic-test-failed"
+importDraftId: "library-import-goal-b9198affe9ed2ee24ba75957c0bfc822"
+importCandidateKey: "evaluator.bookkeeping-ledger-validation"

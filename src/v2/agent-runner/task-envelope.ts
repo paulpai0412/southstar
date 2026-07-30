@@ -3,6 +3,7 @@ import type { AgentProfile, ArtifactContract, EvaluatorPipelineDefinition, RoleD
 import type { ResolvedSkillSnapshot } from "../skills/types.ts";
 import type { ContextPacket, ContextBlock } from "../context/types.ts";
 import type { ToolProxyPolicyPayload } from "../tool-proxy/types.ts";
+import type { FrozenTaskResultContract } from "./task-result-contract.ts";
 
 export type MemorySnapshot = {
   items: Array<{ id: string; body: unknown }>;
@@ -91,12 +92,18 @@ export type TaskEnvelopeV2 = {
     vaultLeasePolicyRefs: string[];
   };
   artifactContracts: ArtifactContract[];
+  /** Frozen executable submission contract. Every runnable task must carry one. */
+  resultContract: FrozenTaskResultContract;
   evaluatorPipeline?: EvaluatorPipelineDefinition;
-  session: { sessionId: string; baseCheckpointId?: string; maxRepairAttempts?: number };
+  session: { sessionId: string; baseCheckpointId?: string; maxRepairAttempts: number };
   workspace?: { handle: WorkspaceHandle; baseSnapshotRef?: WorkspaceSnapshotRef };
 };
 
 export function buildTaskEnvelopeV2(input: Omit<TaskEnvelopeV2, "schemaVersion" | "agentPrompt"> & { agentPrompt?: string }): TaskEnvelopeV2 {
+  if (!input.resultContract) throw new Error(`task ${input.taskId} is missing frozen result contract`);
+  if (!Number.isInteger(input.session.maxRepairAttempts) || input.session.maxRepairAttempts < 1) {
+    throw new Error(`task ${input.taskId} requires a positive maxRepairAttempts policy`);
+  }
   return {
     ...input,
     schemaVersion: "southstar.task-envelope.v2",
@@ -107,6 +114,7 @@ export function buildTaskEnvelopeV2(input: Omit<TaskEnvelopeV2, "schemaVersion" 
       toolProxyPolicy: input.toolProxyPolicy,
       materializedLibraryRefs: input.materializedLibraryRefs,
       artifactContracts: input.artifactContracts,
+      resultContract: input.resultContract,
       evaluatorPipeline: input.evaluatorPipeline,
     }),
     vaultLeases: input.vaultLeases.map((lease) => ({ leaseRef: lease.leaseRef, mountAs: lease.mountAs })),
@@ -123,6 +131,7 @@ export function refreshTaskEnvelopeV2Prompt(envelope: TaskEnvelopeV2): TaskEnvel
       toolProxyPolicy: envelope.toolProxyPolicy,
       materializedLibraryRefs: envelope.materializedLibraryRefs,
       artifactContracts: envelope.artifactContracts,
+      resultContract: envelope.resultContract,
       evaluatorPipeline: envelope.evaluatorPipeline,
     }),
   };
@@ -137,6 +146,7 @@ function renderContextPacketPrompt(
     toolProxyPolicy?: ToolProxyPolicyPayload;
     materializedLibraryRefs?: TaskEnvelopeV2["materializedLibraryRefs"];
     artifactContracts: ArtifactContract[];
+    resultContract: FrozenTaskResultContract;
     evaluatorPipeline?: EvaluatorPipelineDefinition;
   },
 ): string {
@@ -164,6 +174,7 @@ function renderContextPacketPrompt(
     formatBlocks("Memory", packet.selectedMemories),
     formatBlocks("Knowledge Cards", packet.selectedKnowledgeCards ?? []),
     formatPriorArtifacts(packet.priorArtifacts),
+    formatPriorObservations(packet.priorObservations ?? []),
     formatUiInteractionContracts(packet.uiInteractionContracts ?? []),
     formatBlocks("Checkpoint", packet.checkpointSummary ? [packet.checkpointSummary] : []),
     formatBlocks("Failure", packet.failureSummary ? [packet.failureSummary] : []),
@@ -171,15 +182,25 @@ function renderContextPacketPrompt(
     formatBlocks("Skills", packet.skillInstructions),
     formatBlocks("MCP grants", packet.mcpGrantSummary),
     formatRuntimeGrantContract(input),
+    formatResultContract(input.resultContract),
     formatArtifactContracts(input.artifactContracts),
     "",
-    formatEvaluatorPipelineContract(input.evaluatorPipeline, {
-      taskId: packet.taskId,
-      context: packet.goalRequirementContext,
-    }),
+    formatEvaluatorPipelineContract(input.evaluatorPipeline),
     `Forbidden actions: ${packet.forbiddenActions.length > 0 ? packet.forbiddenActions.join(", ") : "none"}`,
-    "Return exactly one JSON object with keys: artifact, progress, metrics.",
+    "Do not return task-result JSON in assistant text; call submit_task_result exactly once before finishing.",
   ].filter((line) => line !== "").join("\n");
+}
+
+function formatResultContract(contract: FrozenTaskResultContract): string {
+  return [
+    "Frozen task result contract:",
+    `- schemaVersion: ${contract.schemaVersion}`,
+    `- contractHash: ${contract.contractHash}`,
+    `- output binding: ${contract.outputBinding?.id ?? "none"}`,
+    `- observation bindings: ${contract.observationBindings.map((binding) => binding.id).join(", ") || "none"}`,
+    `- decision bindings: ${contract.decisionBindings.map((binding) => `${binding.id} (${binding.criterionId})`).join(", ") || "none"}`,
+    "Submit the task result only through the host-provided submit_task_result tool. Do not return a raw JSON result in assistant text.",
+  ].join("\n");
 }
 
 function formatGoalRequirementContext(context: ContextPacket["goalRequirementContext"]): string {
@@ -200,7 +221,7 @@ function formatUiInteractionContracts(contracts: NonNullable<ContextPacket["uiIn
   return [
     "",
     "UI Interaction Contracts:",
-    "Treat these confirmed, hash-bound structures as required product behavior. Do not replace them with arbitrary HTML, CSS, or scripts.",
+    "These confirmed, hash-bound structures are the executable UI contract. Use each element.id as the exact host-observable target and each action.triggerElementId for its interaction. Do not rename, alias, substitute, infer, or rewrite evidence selectors; any missing or mismatched target is contract_nonconformance and must fail closed.",
     ...contracts.map((contract) => [
       `Contract ${contract.id} revision ${contract.revision} hash ${contract.contractHash}`,
       `Requirement IDs: ${contract.requirementIds.join(", ")}`,
@@ -297,12 +318,32 @@ function formatPriorArtifacts(blocks: ContextBlock[]): string {
     "",
     "Prior artifacts:",
     ...blocks.flatMap((block) => [
-      `- ArtifactRef: ${block.sourceRef ?? block.id}`,
+      `- ArtifactRef: ${requiredContextRef(block, "artifact")}`,
       `  ${block.text}`,
     ]),
-    "Verifier and reviewer artifacts must return verifiedArtifactRefs containing every exact upstream ArtifactRef required by the frozen Criterion checks they evaluated. When a requirement has multiple producer or evidence-collector artifacts, include one matching ArtifactRef for each frozen artifact-contract version; never list only a convenient subset.",
+    "Use upstream artifact references only when they appear in the frozen task result contract. For a decision's evidenceRefs, submit exactly the ArtifactRef value shown above (the accepted artifact resource key, typically artifact_ref:...); nested file paths or *Ref values inside the artifact payload are content pointers, not host evidence refs. Never invent, alias, or recreate evidence.",
   ].join("\n");
 }
+
+function formatPriorObservations(blocks: ContextBlock[]): string {
+  if (blocks.length === 0) return "";
+  return [
+    "",
+    "Prior host observations:",
+    ...blocks.flatMap((block) => [
+      `- ObservationRef: ${requiredContextRef(block, "observation")}`,
+      `  ${block.text}`,
+    ]),
+    "Cite an ObservationRef exactly as shown only when its schemaRef is accepted by the frozen decision binding. Do not copy nested payload refs or invent observations.",
+  ].join("\n");
+}
+
+function requiredContextRef(block: ContextBlock, sourceType: "artifact" | "observation"): string {
+  const sourceRef = block.sourceRef?.trim();
+  if (!sourceRef) throw new Error(`${sourceType} context block ${block.id} is missing sourceRef`);
+  return sourceRef;
+}
+
 
 function formatRuntimeGrantContract(input: {
   mcpGrants: McpGrantInput[];
@@ -346,92 +387,20 @@ function formatArtifactContracts(contracts: ArtifactContract[]): string {
   return [
     "",
     "Artifact contracts:",
-    ...contracts.flatMap((contract) => {
-      const rules = contractSpecificOutputRules(contract);
-      return [
-        `- ${contract.id}: ${contract.artifactType}; required fields: ${contract.requiredFields.join(", ")}`,
-        ...(contract.evidenceKinds?.length ? [`  - evidenceKinds allowed values: ${contract.evidenceKinds.join(", ")}.`] : []),
-        ...(contract.validationRules?.map((rule) => `  - validation rule: ${rule}`) ?? []),
-        ...rules.map((rule) => `  - ${rule}`),
-      ];
-    }),
+    ...contracts.map((contract) => [
+      `- ${contract.id}: ${contract.artifactType}`,
+      `  - schemaRef: ${contract.schemaRef}`,
+      `  - mediaTypes: ${contract.mediaTypes.join(", ")}`,
+      `  - provenanceRequirements: ${contract.provenanceRequirements.join(", ")}`,
+      `  - libraryVersionRef: ${contract.libraryVersionRef}`,
+    ].join("\n")),
   ].join("\n");
-}
-
-function contractSpecificOutputRules(contract: ArtifactContract): string[] {
-  const fields = new Set([...contract.requiredFields, ...contract.evidenceFields]);
-  const evidenceKinds = new Set(contract.evidenceKinds ?? []);
-  const rules: string[] = [];
-  if (evidenceKinds.size > 0) {
-    rules.push(
-      `evidenceKind allowed values for this contract: ${[...evidenceKinds].join(", ")}.`,
-      "Every criteriaResults[].evidenceRefs value must equal the id of a schema-valid evidence record in the same artifact; descriptions, findings, and unlinked file paths are not evidence references.",
-      "An evidence record cannot borrow kind, execution outcome, or provenance from a different object. Put the id and every field required by that evidenceKind on the same record.",
-    );
-  }
-  if (fields.has("pass") || fields.has("safeToSave")) {
-    rules.push("pass and safeToSave, when present, must be booleans: true or false.");
-  }
-  if (fields.has("commandsRun") || evidenceKinds.has("command-output")) {
-    rules.push(
-      "commandsRun must be an array of executed command result objects, not bare strings.",
-      "commandsRun.status allowed values: passed, failed, blocked.",
-      `commandsRun item schema: {"command": "npm test" or ["npm","test"], "status": "passed", "exitCode": 0, "output": "bounded relevant output"}.`,
-      "Each commandsRun item must include status or exitCode; command records without an outcome do not satisfy command-output evidence.",
-      "exitCode must be an integer; use 0 for success and non-zero for failed command execution.",
-      `A command-output record cited by criteriaResults must use this schema on one object: {"id":"ev-command-1","evidenceKind":"command-output","command":"npm test" or ["npm","test"],"status":"passed"|"failed"|"blocked","exitCode":0,"output":"bounded relevant output","path":"optional safe evidence path"}.`,
-      "Prefer adding id and evidenceKind to the exact commandsRun item and citing that id. A separate object containing only id, output, or path is invalid command-output evidence even when another commandsRun item passed.",
-    );
-  }
-  if (fields.has("testResults") || evidenceKinds.has("test-result")) {
-    rules.push(
-      "testResults.status allowed values: passed, failed, failed_non_gating, blocked, not-verified, not-run, skipped, pass_with_environment_gap.",
-      "gating allowed values: blocking, non-gating.",
-      "when status is failed/blocked/not-verified/not-run, include gating: blocking or non-gating.",
-      `A cited test-result record must include {"id":"tr-1","evidenceKind":"test-result","status":"passed"|"failed"|"failed_non_gating"|"blocked"|"not-verified"|"not-run"|"skipped"|"pass_with_environment_gap","gating":"blocking"|"non-gating","summary":"bounded result"}.`,
-    );
-  }
-  if (evidenceKinds.has("url")) {
-    rules.push(`A cited URL record must include {"id":"ev-url-1","evidenceKind":"url","url":"credential-free http:// or https:// URL"}.`);
-  }
-  if (evidenceKinds.has("screenshot")) {
-    rules.push(`A cited screenshot record must include {"id":"ev-shot-1","evidenceKind":"screenshot","path":"safe relative .png, .jpg, .jpeg, or .webp path"}.`);
-  }
-  if (fields.has("verifiedArtifactRefs") || evidenceKinds.has("artifact-ref")) {
-    rules.push(
-      "verifiedArtifactRefs must be an array of exact upstream ArtifactRef values evaluated by this verifier.",
-      `A cited artifact-ref record must include {"id":"ev-artifact-1","evidenceKind":"artifact-ref","artifactRef":"exact ArtifactRef or safe artifact path"}.`,
-    );
-  }
-  if (fields.has("remainingFailures")) {
-    rules.push(
-      "remainingFailures, when present, must be an array; use [] only when every blocking check passed.",
-    );
-  }
-  if (fields.has("tests")) {
-    rules.push("tests must summarize executed test evidence (array of strings or structured entries).");
-  }
-  if (fields.has("acceptedArtifacts")) {
-    rules.push(
-      "acceptedArtifacts must reference upstream artifact IDs or requirements.",
-    );
-  }
-  return [...new Set(rules)];
 }
 
 function formatEvaluatorPipelineContract(
   pipeline: EvaluatorPipelineDefinition | undefined,
-  input: {
-    taskId: string;
-    context: ContextPacket["goalRequirementContext"];
-  },
 ): string {
   if (!pipeline) return "Evaluator pipeline: none (this task is not a validation node).";
-  const upstreamEvidence = hasUpstreamEvidenceOwner({
-    taskId: input.taskId,
-    context: input.context,
-    pipeline,
-  });
   const criterionSteps = pipeline.evaluators
     .map((step) => ({ step, config: step.config as Record<string, unknown> }))
     .filter(({ config }) => typeof config.criterionId === "string" && config.criterionId.length > 0);
@@ -440,59 +409,33 @@ function formatEvaluatorPipelineContract(
     `Evaluator pipeline: ${pipeline.id}`,
     `Evaluator profile ref: ${pipeline.libraryObjectRef ?? pipeline.id}`,
     `Evaluator profile version: ${pipeline.libraryVersionRef ?? "missing"}`,
-    "Criterion result contract:",
-    "- artifact.criteriaResults is required and must contain exactly one item for every criterion listed below.",
-    "- item schema: {\"criterionId\":\"...\",\"verdict\":\"passed|failed|blocked\",\"evidenceRefs\":[\"explicit-ref\"],\"findings\":[\"...\"]}.",
-    "- verdict allowed values are passed, failed, blocked. Do not emit any other value.",
-    "- evidenceRefs must point to explicit ref/evidenceRef/artifactRef/id/resourceKey/path/url values in the returned artifact evidence fields.",
-    "- strict return schema is enforced: return evidenceRecords and criteriaResults; artifact.evidenceRecords[] must contain {id, evidenceKind} records, and every criteriaResults[].evidenceRefs value must resolve to one of those ids with the required evidenceKind.",
-    "- Do not invent, alias, or infer evidence ids. If an expected evidence kind was not observed, report that criterion as blocked and cite only records that exist.",
-    "- Return JSON Schema: {\"artifact\":{\"evidenceRecords\": [{\"id\": \"string\", \"evidenceKind\": \"expected kind\"}], \"criteriaResults\": [{\"criterionId\": \"string\", \"verdict\": \"passed|failed|blocked\", \"evidenceRefs\": [\"evidence record id\"], \"findings\": [\"string\"]}]}, \"progress\": [\"string\"], \"metrics\": {}}.",
-    "- an overall artifact verdict/pass flag is advisory only; Southstar computes the final verdict from every criterion and validated evidence.",
+    "Decision bindings are frozen in the task result contract. Submit exactly one decision for every binding; the host validates binding IDs, criterion IDs, verdicts, and accepted evidence lineage.",
     ...criterionSteps.flatMap(({ config }) => {
-      const kinds = Array.isArray(config.expectedEvidenceKinds)
-        ? config.expectedEvidenceKinds.filter((value): value is string => typeof value === "string")
-        : [];
       const verificationMode = typeof config.verificationMode === "string" ? config.verificationMode : "missing";
       const instruction = typeof config.instruction === "string" ? config.instruction.trim() : "";
+      const acceptedArtifactContractRefs = Array.isArray(config.acceptedArtifactContractRefs)
+        ? config.acceptedArtifactContractRefs.filter((value): value is string => typeof value === "string")
+        : [];
+      const acceptedObservationSchemaRefs = Array.isArray(config.acceptedObservationSchemaRefs)
+        ? config.acceptedObservationSchemaRefs.filter((value): value is string => typeof value === "string")
+        : [];
       return [
-        `- ${String(config.criterionId)}: ${String(config.acceptanceCriterion ?? "")}; verification mode: ${verificationMode}; required evidence kinds: ${kinds.join(", ")}.`,
-        ...(instruction ? [`  Procedure: ${instruction}`] : []),
-        ...(upstreamEvidence
-          ? [
-            "  Assurance evidence is owned by an upstream evidence collector in this workflow.",
-            "  Do not rerun the evidence provider. Inspect only the accepted upstream artifact and cite its exact evidence record ids and ArtifactRef.",
-            "  If the accepted upstream artifact does not contain the required evidence, return this criterion as blocked; do not infer or recreate evidence.",
-          ]
+        `- ${String(config.criterionId)}: ${String(config.acceptanceCriterion ?? "")}; verification mode: ${verificationMode}.`,
+        `  Accepted artifact contracts: ${acceptedArtifactContractRefs.join(", ") || "none"}; accepted observation schemas: ${acceptedObservationSchemaRefs.join(", ") || "none"}.`,
+        ...(acceptedArtifactContractRefs.length > 0
+          ? ["  A passed decision must cite at least one exact available ArtifactRef for each accepted artifact contract listed above."]
           : []),
+        ...(acceptedObservationSchemaRefs.length > 0
+          ? ["  A passed decision must cite at least one exact available ObservationRef for each accepted observation schema listed above."]
+          : []),
+        ...(acceptedArtifactContractRefs.length > 0 || acceptedObservationSchemaRefs.length > 0
+          ? ["  Use the exact refs shown under Prior artifacts and Prior host observations; a schema or contract name alone is not an evidence ref."]
+          : []),
+        ...(instruction ? [`  Procedure: ${instruction}`] : []),
+        "  Use only evidence references accepted by this decision binding; the host observation/artifact store is authoritative.",
       ];
     }),
   ].join("\n");
-}
-
-export function hasUpstreamEvidenceOwner(input: {
-  taskId: string;
-  context?: ContextPacket["goalRequirementContext"];
-  pipeline?: EvaluatorPipelineDefinition;
-}): boolean {
-  const requirements = input.context?.requirements ?? [];
-  const criterionEvaluators = (input.pipeline?.evaluators ?? []).filter((evaluator) => (
-    isRecord(evaluator.config) && typeof evaluator.config.criterionId === "string" && evaluator.config.criterionId.length > 0
-  ));
-  if (criterionEvaluators.length === 0) return false;
-  return criterionEvaluators.every((evaluator) => {
-    const requirementId = isRecord(evaluator.config) && typeof evaluator.config.requirementId === "string"
-      ? evaluator.config.requirementId
-      : undefined;
-    const criterionId = isRecord(evaluator.config) && typeof evaluator.config.criterionId === "string"
-      ? evaluator.config.criterionId
-      : undefined;
-    const requirement = requirements.find((candidate) => (
-      (requirementId ? candidate.id === requirementId : false)
-      || (criterionId ? candidate.criterionIds.includes(criterionId) : false)
-    ));
-    return Boolean(requirement?.evidenceTaskIds?.some((taskId) => taskId !== input.taskId));
-  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

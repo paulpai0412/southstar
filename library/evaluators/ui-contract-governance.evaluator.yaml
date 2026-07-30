@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.ui-contract-governance
 title: "UI Contract Governance Evaluator"
 scope: "engineering"
@@ -15,12 +15,6 @@ requiredInputs:
   - "approvalEvidence"
   - "policyDecisionEvidence"
   - "uiAlignmentScreenshots"
-evidenceKinds:
-  - "artifact-ref"
-  - "workspace-snapshot"
-  - "human-approval"
-  - "policy-decision"
-  - "screenshot"
 verificationModes:
   - "semantic_review"
   - "human_approval"
@@ -30,33 +24,27 @@ verificationProcedures:
   - id: "governance-closure-composite-check"
     checkKind: "deterministic"
     instruction: "Confirm the package contains contract specification, checkpoint mapping, explicit approval decision records, policy decisions, implementation snapshot linkage, and browser evidence required for end-to-end governance closure."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "workspace-snapshot"
-      - "human-approval"
-      - "policy-decision"
-      - "screenshot"
+    acceptedArtifactContractRefs:
+      - "artifact.ui-contract-governance-package"
+    acceptedObservationSchemaRefs: []
   - id: "ui-contract-semantic-completeness-review"
     checkKind: "semantic_review"
     instruction: "Review the contract semantics to ensure UI elements, state transitions, and interaction rules are sufficiently specified for implementation verification."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "workspace-snapshot"
-      - "policy-decision"
+    acceptedArtifactContractRefs:
+      - "artifact.ui-contract-governance-package"
+    acceptedObservationSchemaRefs: []
   - id: "approval-decision-integrity-review"
     checkKind: "human_approval"
     instruction: "Validate that review outcomes contain explicit approve/return decisions with accountable approval evidence and consistent policy decision records."
-    allowedEvidenceKinds:
-      - "human-approval"
-      - "policy-decision"
-      - "artifact-ref"
+    acceptedArtifactContractRefs:
+      - "artifact.ui-contract-governance-package"
+    acceptedObservationSchemaRefs: []
   - id: "implementation-contract-alignment-check"
     checkKind: "browser_interaction"
     instruction: "Use the approved checkpoint mapping to verify implementation behavior aligns with the contract using persisted implementation references and captured UI evidence."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "workspace-snapshot"
-      - "screenshot"
+    acceptedArtifactContractRefs:
+      - "artifact.ui-contract-governance-package"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

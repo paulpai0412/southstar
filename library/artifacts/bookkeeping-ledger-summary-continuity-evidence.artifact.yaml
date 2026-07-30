@@ -1,0 +1,22 @@
+schemaVersion: southstar.library.artifact_contract_file.v2
+id: artifact.bookkeeping-ledger-summary-continuity-evidence
+title: "Bookkeeping Ledger Summary Continuity Evidence"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "summaries"
+  - "balance"
+  - "persistence"
+  - "continuity"
+artifactType: "ledger-summary-continuity-evidence"
+mediaTypes:
+  - "application/json"
+schemaRef: "artifact.bookkeeping_ledger_summary_continuity_evidence.v1"
+payloadSchema: {"type":"object","required":["summaryViews","continuityChecks","reconciliationChecks"],"properties":{"summaryViews":{"type":"array","items":{"type":"object","required":["screenshots","totals"],"properties":{"totals":{"type":"object","required":["incomeUsd","expenseUsd","balanceUsd"],"properties":{"incomeUsd":{"type":"number"},"balanceUsd":{"type":"number"},"expenseUsd":{"type":"number"}},"additionalProperties":false},"screenshots":{"type":"array","items":{"type":"object","required":["path","caption"],"properties":{"path":{"type":"string"},"caption":{"type":"string"}},"additionalProperties":false},"minItems":1},"visibleTransactions":{"type":"array","items":{"type":"object","required":["date","description","amountUsd","direction"],"properties":{"date":{"type":"string"},"amountUsd":{"type":"number"},"direction":{"enum":["income","expense"],"type":"string"},"description":{"type":"string"}},"additionalProperties":false}}},"additionalProperties":false},"minItems":1},"continuityChecks":{"type":"array","items":{"type":"object","required":["kind","status","details"],"properties":{"kind":{"enum":["browser-refresh","application-restart"],"type":"string"},"status":{"enum":["passed","failed"],"type":"string"},"details":{"type":"string"}},"additionalProperties":false},"minItems":1},"reconciliationChecks":{"type":"array","items":{"type":"object","required":["name","status","details"],"properties":{"name":{"type":"string"},"status":{"enum":["passed","failed"],"type":"string"},"details":{"type":"string"}},"additionalProperties":false},"minItems":1}},"additionalProperties":false}
+provenanceRequirements:
+  - "workspace-artifact"
+  - "local-browser-capture"
+  - "deterministic-test-output"
+importDraftId: "library-import-goal-a3f379f463fb55a195671f47e13623d2"
+importCandidateKey: "artifact.bookkeeping-ledger-summary-continuity-evidence"

@@ -139,7 +139,6 @@ type StreamRunEventsRequest = {
 type RuntimeLoopId =
   | "executor-reconciler"
   | "runnable-task-scheduler"
-  | "recovery-controller"
   | "tork-exception-observer"
   | "recovery-decision-applier";
 

@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.artifact_contract_file.v1
+schemaVersion: southstar.library.artifact_contract_file.v2
 id: artifact.review-session-log
 title: "Review Session Log Contract"
 scope: "general"
@@ -7,19 +7,7 @@ artifactType: "review-session-log"
 mediaTypes:
   - "application/json"
 schemaRef: "schema.review-session-log.v1"
-requiredFields:
-  - "sessionId"
-  - "startedAt"
-  - "completedAt"
-  - "answers"
-validationRules:
-  - "rule.session-time-order-valid"
-  - "rule.answers-reference-presented-cards"
-evidenceKinds:
-  - "test-result"
-  - "command-output"
-  - "artifact-ref"
-evidenceFields: []
+payloadSchema: {"type":"object","properties":{"sessionId":{"type":["string","number","boolean","object","array"]},"startedAt":{"type":["string","number","boolean","object","array"]},"completedAt":{"type":["string","number","boolean","object","array"]},"answers":{"type":["string","number","boolean","object","array"]}},"required":["sessionId","startedAt","completedAt","answers"],"additionalProperties":false}
 provenanceRequirements:
   - "accepted-flashcard-deck"
   - "recorded-review-session"

@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.vocabulary-learning-outcome-evaluator
 title: "Vocabulary Learning Outcome Evaluator"
 scope: "engineering"
@@ -19,13 +19,6 @@ requiredInputs:
   - "workspaceSnapshotEvidence"
   - "testResultEvidence"
   - "commandOutputEvidence"
-evidenceKinds:
-  - "artifact-ref"
-  - "command-output"
-  - "screenshot"
-  - "test-result"
-  - "url"
-  - "workspace-snapshot"
 verificationModes:
   - "browser_interaction"
   - "deterministic"
@@ -34,43 +27,39 @@ verificationProcedures:
   - id: "flashcard-empty-field-blocking-ui"
     checkKind: "browser_interaction"
     instruction: "Verify local flashcard entry submission is blocked when any required field is empty and a user-visible validation message is shown."
-    allowedEvidenceKinds:
-      - "screenshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-learning-outcome-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "quiz-feedback-browser-flow"
     checkKind: "browser_interaction"
     instruction: "Verify a local quiz run over saved vocabulary allows answer submission and immediately shows correct-or-incorrect feedback in the browser UI."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-learning-outcome-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "quiz-persistence-after-reload-browser"
     checkKind: "browser_interaction"
     instruction: "Verify submitted quiz answers remain available after page reload with prompt, submitted answer, and correctness preserved in local state."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "workspace-snapshot"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-learning-outcome-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "scoring-tests-deterministic"
     checkKind: "deterministic"
     instruction: "Verify automated scoring tests pass for session and cumulative accuracy computation from persisted answer history."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "test-result"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-learning-outcome-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "artifact-outcome-semantic-review"
     checkKind: "semantic_review"
     instruction: "Inspect the produced vocabulary outcome artifact to confirm persisted answer records and both session and cumulative accuracy values, cross-checked against workspace state."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-learning-outcome-evidence"
+    acceptedObservationSchemaRefs: []
   - id: "cross-evidence-closure-review"
     checkKind: "semantic_review"
     instruction: "Reconcile artifact, browser, workspace, and test evidence to confirm end-to-end quiz outcome integrity, including UI feedback, persistence continuity, and accuracy reporting."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "command-output"
-      - "screenshot"
-      - "test-result"
-      - "url"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-learning-outcome-evidence"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:

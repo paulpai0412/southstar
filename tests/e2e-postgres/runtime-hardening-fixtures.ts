@@ -2,6 +2,7 @@ import type { SouthstarDb } from "../../src/v2/db/postgres.ts";
 import type { ExecutorProvider, ExecutorSubmitRequest } from "../../src/v2/executor/provider.ts";
 import type { BrainProvider, BrainSessionBinding, WakeBrainInput } from "../../src/v2/brain/types.ts";
 import type { SouthstarWorkflowManifest } from "../../src/v2/manifests/types.ts";
+import { freezeTaskResultContract } from "../../src/v2/agent-runner/task-result-contract.ts";
 import { ARTIFACT_REF_RESOURCE_TYPE } from "../../src/v2/artifacts/types.ts";
 import { createPostgresSessionStore } from "../../src/v2/session/postgres-session-store.ts";
 import { createRunnableTaskScheduler } from "../../src/v2/scheduler/runnable-task-scheduler.ts";
@@ -61,11 +62,29 @@ export async function seedHardeningRunTask(
 }
 
 export function hardeningWorkflowManifest(runId: string, taskId = "task-a"): SouthstarWorkflowManifest {
+  const artifactContract = {
+    id: "implementation_report",
+    artifactType: "implementation-report",
+    schemaRef: "schema.implementation-report.v1",
+    payloadSchema: {
+      type: "object" as const,
+      required: ["summary"],
+      properties: { summary: { type: "string" as const, minLength: 1 } },
+      additionalProperties: false,
+    },
+    mediaTypes: ["application/json"],
+    provenanceRequirements: ["task-callback"],
+    libraryObjectRef: "artifact.implementation_report",
+    libraryVersionRef: "artifact.implementation_report@v1",
+  };
   return {
     schemaVersion: "southstar.v2",
     workflowId: `wf-${runId}`,
     title: "Runtime hardening case",
     goalPrompt: "runtime hardening case",
+    domain: "software",
+    intent: "runtime_hardening",
+    artifactContracts: [artifactContract],
     tasks: [{
       id: taskId,
       name: "Runtime task",
@@ -80,7 +99,20 @@ export function hardeningWorkflowManifest(runId: string, taskId = "task-a"): Sou
         timeoutSeconds: 600,
         infraRetry: { maxAttempts: 1 },
       },
-      rootSession: { validator: "schema-evaluator-v1", maxRepairAttempts: 1 },
+      requiredArtifactRefs: ["implementation_report"],
+      resultContract: freezeTaskResultContract({
+        outputBinding: {
+          id: `output:${taskId}`,
+          ownerTaskId: taskId,
+          artifactContractRef: "implementation_report",
+          artifactContractVersionRef: artifactContract.libraryVersionRef,
+          schemaRef: artifactContract.schemaRef,
+          payloadSchema: artifactContract.payloadSchema,
+        },
+        observationBindings: [],
+        decisionBindings: [],
+      }),
+      rootSession: { validator: "result-contract-validator", maxRepairAttempts: 1 },
       skillRefs: ["skill.software-implementation"],
       subagents: [{ id: "impl", harnessId: "codex", prompt: "complete the task", requiredArtifacts: ["implementation_report"] }],
     }],
@@ -96,14 +128,11 @@ export function hardeningWorkflowManifest(runId: string, taskId = "task-a"): Sou
       supportsSteering: true,
       supportsProgress: true,
     }],
-    evaluators: [{ id: "schema-evaluator-v1", kind: "schema", artifactTypes: ["implementation_report"], requiredFields: ["summary"] }],
-    vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
-    mcpServers: [],
-    mcpGrants: [],
-    progressPolicy: { firstEventWithinSeconds: 30, minEventsPerLongTask: 1 },
-    steeringPolicy: { enabled: true, acceptedSignals: [] },
-    learningPolicy: { recordMemoryDeltas: true, recordWorkflowLearnings: true },
-    executionPolicy: { maxParallelTasks: 1 },
+    evaluators: [{ id: "result-contract-validator", kind: "result-contract", artifactContractRefs: ["implementation_report"] }],
+    contextPolicies: [],
+    sessionPolicies: [],
+    memoryPolicies: [],
+    workspacePolicies: [],
   };
 }
 

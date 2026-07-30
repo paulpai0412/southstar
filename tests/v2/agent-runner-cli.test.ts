@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { runAgentRunnerCli } from "../../src/v2/agent-runner/cli.ts";
 import { parseAgentRunnerArgs, timeoutFromEnvelope } from "../../src/v2/agent-runner/cli.ts";
 import type { TaskEnvelopeV2 } from "../../src/v2/agent-runner/task-envelope.ts";
+import { freezeTaskResultContract } from "../../src/v2/agent-runner/task-result-contract.ts";
 
 test("agent runner CLI reads envelope, calls HTTP harness, and writes task result", async () => {
   const root = await mkdtemp(join(tmpdir(), "southstar-agent-runner-"));
@@ -14,10 +15,6 @@ test("agent runner CLI reads envelope, calls HTTP harness, and writes task resul
   const resultPath = join(root, "result.json");
   const taskEnvelope = envelopeV2();
   taskEnvelope.session.maxRepairAttempts = 2;
-  taskEnvelope.artifactContracts = [{
-    ...taskEnvelope.artifactContracts[0]!,
-    requiredFields: ["summary", "commandsRun", "risks"],
-  }];
   await writeFile(envelopePath, JSON.stringify(taskEnvelope), "utf8");
   let attempts = 0;
   const server = createServer(async (request, response) => {
@@ -28,15 +25,20 @@ test("agent runner CLI reads envelope, calls HTTP harness, and writes task resul
     response.setHeader("content-type", "application/json");
     if (payload.attempt === 1) {
       response.end(JSON.stringify({
-        artifact: { summary: "missing fields" },
+        submission: { output: { bindingId: "output:task-v2", payload: { status: "incomplete", changes: [] } }, decisions: [] },
+        observations: [],
         progress: ["first attempt"],
         metrics: { tokens: 10, costMicrosUsd: 10, toolCalls: 1 },
       }));
       return;
     }
-    assert.match(payload.repairInstruction ?? "", /commandsRun, risks/);
+    assert.match(payload.repairInstruction ?? "", /frozen task result schema/);
     response.end(JSON.stringify({
-      artifact: { summary: "done", commandsRun: ["npm test"], risks: [] },
+      submission: {
+        output: { bindingId: "output:task-v2", payload: { status: "complete", changes: ["implemented"], evidenceRefs: ["artifact:task-v2"] } },
+        decisions: [],
+      },
+      observations: [],
       progress: ["repair complete"],
       metrics: { tokens: 20, costMicrosUsd: 20, toolCalls: 2, retryCount: 1 },
     }));
@@ -131,7 +133,12 @@ test("agent runner CLI refreshes v2 context packet before harness run", async ()
       assert.match(payload.envelope?.agentPrompt ?? "", /Prior artifacts:/);
       assert.match(payload.envelope?.agentPrompt ?? "", /artifact-plan-1/);
       response.setHeader("content-type", "application/json");
-      response.end(JSON.stringify({ artifact: { summary: "done" }, progress: ["ok"], metrics: { tokens: 10 } }));
+      response.end(JSON.stringify({
+        submission: { output: { bindingId: "output:task-v2", payload: { status: "complete", changes: ["implemented"], evidenceRefs: ["artifact:task-v2"] } }, decisions: [] },
+        observations: [],
+        progress: ["ok"],
+        metrics: { tokens: 10 },
+      }));
       return;
     }
     response.statusCode = 404;
@@ -162,50 +169,6 @@ test("agent runner CLI refreshes v2 context packet before harness run", async ()
   }
 });
 
-test("agent runner CLI validates only fields declared by a dynamic contract", async () => {
-  const root = await mkdtemp(join(tmpdir(), "southstar-agent-runner-dynamic-contract-"));
-  const envelopePath = join(root, "envelope-dynamic-contract.json");
-  const resultPath = join(root, "result-dynamic-contract.json");
-  const dynamicEnvelope = envelopeV2();
-  dynamicEnvelope.artifactContracts = [{
-    id: "verification_report",
-    artifactType: "custom-verification-report",
-    requiredFields: ["verdict", "checks"],
-    evidenceFields: [],
-  }];
-  await writeFile(envelopePath, JSON.stringify(dynamicEnvelope), "utf8");
-  const server = createServer(async (_request, response) => {
-    response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify({
-      artifact: { verdict: "pass", checks: [{ id: "smoke", status: "passed" }] },
-      progress: ["dynamic contract satisfied"],
-    }));
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  try {
-    const address = server.address();
-    assert.equal(typeof address, "object");
-    const exitCode = await runAgentRunnerCli([
-      "--envelope",
-      envelopePath,
-      "--attempt-id",
-      "attempt-1",
-      "--result",
-      resultPath,
-      "--harness-endpoint",
-      `http://127.0.0.1:${address?.port}`,
-    ]);
-    assert.equal(exitCode, 0);
-    const result = JSON.parse(await readFile(resultPath, "utf8"));
-    assert.equal(result.ok, true);
-    assert.equal(result.events.some((event: { eventType: string }) => event.eventType === "repair.requested"), false);
-    assert.deepEqual(result.artifact.verdict, "pass");
-    assert.deepEqual(result.artifact.checks, [{ id: "smoke", status: "passed" }]);
-  } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
-});
-
 test("agent runner CLI sends heartbeat without a Tork job id", async () => {
   const root = await mkdtemp(join(tmpdir(), "southstar-agent-runner-heartbeat-"));
   const envelopePath = join(root, "envelope-heartbeat.json");
@@ -229,7 +192,8 @@ test("agent runner CLI sends heartbeat without a Tork job id", async () => {
       await waitFor(() => heartbeatCalls > 0);
       response.setHeader("content-type", "application/json");
       response.end(JSON.stringify({
-        artifact: { summary: "done", commandsRun: ["npm test"], risks: [] },
+        submission: { output: { bindingId: "output:task-v2", payload: { status: "complete", changes: ["implemented"], evidenceRefs: ["artifact:task-v2"] } }, decisions: [] },
+        observations: [],
         progress: ["heartbeat observed"],
         metrics: { tokens: 10 },
       }));
@@ -312,7 +276,7 @@ test("agent runner harness timeout follows the task timeout budget", () => {
   const longEnvelope = envelopeV2();
   longEnvelope.agentProfile.budgetPolicy = { ...longEnvelope.agentProfile.budgetPolicy, maxWallTimeSeconds: 900 };
 
-  assert.equal(timeoutFromEnvelope(longEnvelope), 870_000);
+  assert.equal(timeoutFromEnvelope(longEnvelope), 900_000);
 });
 
 function envelopeV2(): TaskEnvelopeV2 {
@@ -388,14 +352,47 @@ function envelopeV2(): TaskEnvelopeV2 {
       {
         id: "implementation_report",
         artifactType: "implementation-report",
-        requiredFields: ["summary"],
-        evidenceFields: ["testResults"],
+        schemaRef: "schema.implementation-report.v1",
+        payloadSchema: {
+          type: "object",
+          required: ["status", "changes", "evidenceRefs"],
+          properties: {
+            status: { type: "string", minLength: 1 },
+            changes: { type: "array", items: { type: "string", minLength: 1 } },
+            evidenceRefs: { type: "array", items: { type: "string", minLength: 1 } },
+          },
+          additionalProperties: false,
+        },
+        mediaTypes: ["application/json"],
+        provenanceRequirements: ["task-callback"],
+        libraryObjectRef: "artifact.implementation_report",
+        libraryVersionRef: "artifact.implementation_report@v1",
       },
     ],
+    resultContract: freezeTaskResultContract({
+      outputBinding: {
+        id: "output:task-v2",
+        ownerTaskId: "task-v2",
+        artifactContractRef: "implementation_report",
+        artifactContractVersionRef: "artifact.implementation_report@v1",
+        schemaRef: "schema.implementation-report.v1",
+        payloadSchema: {
+          type: "object",
+          required: ["status", "changes", "evidenceRefs"],
+          properties: {
+            status: { type: "string", minLength: 1 },
+            changes: { type: "array", items: { type: "string", minLength: 1 } },
+            evidenceRefs: { type: "array", items: { type: "string", minLength: 1 } },
+          },
+          additionalProperties: false,
+        },
+      },
+      observationBindings: [],
+      decisionBindings: [],
+    }),
     evaluatorPipeline: {
       id: "software-feature-quality",
       evaluators: [],
-      onFailure: { defaultStrategy: "retry-same-agent" },
     },
     session: {
       sessionId: "session-v2",

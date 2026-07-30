@@ -5,6 +5,7 @@ import { observeDispatchPreparationException } from "../../src/v2/scheduler/disp
 import { createWorkflowRunPg, createWorkflowTaskPg, listResourcesPg } from "../../src/v2/stores/postgres-runtime-store.ts";
 import type { SouthstarDb } from "../../src/v2/db/postgres.ts";
 import { createTestPostgresDb, initSouthstarSchema } from "./postgres-test-utils.ts";
+import { implementationReportContract, implementationResultContract } from "./fixtures/runtime-manifest-primitives.ts";
 
 test("dispatch preparation helper observes exception and records retry decision with redacted provider evidence", async () => {
   const db = await createTestPostgresDb();
@@ -53,6 +54,7 @@ test("dispatch preparation helper observes exception and records retry decision 
 
 async function seedRun(db: SouthstarDb, runId: string, taskId: string): Promise<void> {
   await seedSoftwareLibraryGraph(db);
+  const artifactContract = implementationReportContract();
   await createWorkflowRunPg(db, {
     id: runId,
     status: "running",
@@ -63,6 +65,9 @@ async function seedRun(db: SouthstarDb, runId: string, taskId: string): Promise<
       workflowId: runId,
       title: "Dispatch preparation fixture",
       goalPrompt: "observe prep failures",
+      domain: "software",
+      intent: "observe_runtime_failure",
+      artifactContracts: [artifactContract],
       tasks: [{
         id: taskId,
         name: taskId,
@@ -72,6 +77,7 @@ async function seedRun(db: SouthstarDb, runId: string, taskId: string): Promise<
         agentProfileRef: "software-maker-pi",
         evaluatorPipelineRef: "software-feature-quality",
         requiredArtifactRefs: ["implementation_report"],
+        resultContract: implementationResultContract(taskId),
         skillRefs: ["skill.software-implementation"],
         mcpGrantRefs: [],
         execution: {
@@ -83,7 +89,7 @@ async function seedRun(db: SouthstarDb, runId: string, taskId: string): Promise<
           timeoutSeconds: 600,
           infraRetry: { maxAttempts: 1 },
         },
-        rootSession: { validator: "schema-evaluator-v1", maxRepairAttempts: 1 },
+        rootSession: { maxRepairAttempts: 1 },
         subagents: [],
       }],
       harnessDefinitions: [{
@@ -98,13 +104,10 @@ async function seedRun(db: SouthstarDb, runId: string, taskId: string): Promise<
         supportsSteering: true,
         supportsProgress: true,
       }],
-      evaluators: [],
-      vaultPolicy: { leaseTtlSeconds: 60, mountMode: "env" },
-      mcpServers: [],
-      mcpGrants: [],
-      progressPolicy: { firstEventWithinSeconds: 30, minEventsPerLongTask: 1 },
-      steeringPolicy: { enabled: true, acceptedSignals: [] },
-      learningPolicy: { recordMemoryDeltas: true, recordWorkflowLearnings: true },
+      contextPolicies: [],
+      sessionPolicies: [],
+      memoryPolicies: [],
+      workspacePolicies: [],
       effortPolicy: {
         complexity: "standard",
         maxBrains: 1,

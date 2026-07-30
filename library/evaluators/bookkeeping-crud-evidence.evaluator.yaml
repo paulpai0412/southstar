@@ -1,0 +1,46 @@
+schemaVersion: southstar.library.evaluator_profile_file.v2
+id: evaluator.bookkeeping-crud-evidence
+title: "Bookkeeping Transaction CRUD Evaluator"
+scope: "software"
+status: approved
+semanticTags:
+  - "bookkeeping"
+  - "transaction-crud"
+  - "local-ledger"
+validatesArtifactRefs:
+  - "artifact.bookkeeping-crud-evidence"
+requiredInputs:
+  - "artifact.bookkeeping-crud-evidence"
+verificationModes:
+  - "browser_interaction"
+  - "deterministic"
+  - "semantic_review"
+verificationProcedures:
+  - id: "crud-browser-evidence"
+    checkKind: "browser_interaction"
+    instruction: "Verify the artifact includes startup URL and screenshot-backed interaction evidence showing create, list, edit, and delete transaction flows with visible list updates."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-crud-evidence"
+    acceptedObservationSchemaRefs: []
+  - id: "crud-deterministic-tests"
+    checkKind: "deterministic"
+    instruction: "Verify command outputs and deterministic test results confirm transaction CRUD and input-validation suites pass with successful exits."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-crud-evidence"
+    acceptedObservationSchemaRefs: []
+  - id: "crud-ledger-semantic-review"
+    checkKind: "semantic_review"
+    instruction: "Review operation and ledger persistence evidence to confirm committed mutations are persisted in the local ledger and reflected after edit/delete changes."
+    acceptedArtifactContractRefs:
+      - "artifact.bookkeeping-crud-evidence"
+    acceptedObservationSchemaRefs: []
+independencePolicy: "independent"
+resultSchemaRef: "southstar.requirement_evaluator_result.v2"
+failureClassifications:
+  - "artifact-schema-invalid"
+  - "missing-required-evidence"
+  - "crud-flow-not-demonstrated"
+  - "validation-tests-failed"
+  - "ledger-persistence-not-demonstrated"
+importDraftId: "library-import-goal-46358af4b4e8fcb5d55acae67ec97c96"
+importCandidateKey: "evaluator.bookkeeping-crud-evidence"

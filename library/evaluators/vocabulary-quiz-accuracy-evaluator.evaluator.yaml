@@ -1,4 +1,4 @@
-schemaVersion: southstar.library.evaluator_profile_file.v1
+schemaVersion: southstar.library.evaluator_profile_file.v2
 id: evaluator.vocabulary-quiz-accuracy-evaluator
 title: "Vocabulary Quiz Accuracy Evaluator"
 scope: "engineering"
@@ -18,13 +18,6 @@ requiredInputs:
   - "test-result"
   - "screenshot"
   - "url"
-evidenceKinds:
-  - "artifact-ref"
-  - "command-output"
-  - "screenshot"
-  - "test-result"
-  - "url"
-  - "workspace-snapshot"
 verificationModes:
   - "deterministic"
   - "browser_interaction"
@@ -33,31 +26,27 @@ verificationProcedures:
   - id: "deterministic-answer-persistence-and-accuracy"
     checkKind: "deterministic"
     instruction: "Validate command output and automated test evidence prove quiz answers are persisted and both session and cumulative accuracy are computed from persisted answer history."
-    allowedEvidenceKinds:
-      - "command-output"
-      - "test-result"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-quiz-accuracy-record"
+    acceptedObservationSchemaRefs: []
   - id: "browser-session-accuracy-visibility"
     checkKind: "browser_interaction"
     instruction: "Validate screenshot and URL evidence shows quiz interaction in local UI and visible session accuracy after answers are submitted."
-    allowedEvidenceKinds:
-      - "screenshot"
-      - "url"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-quiz-accuracy-record"
+    acceptedObservationSchemaRefs: []
   - id: "persisted-artifact-derivation-check"
     checkKind: "semantic_review"
     instruction: "Validate artifact reference and workspace snapshot evidence contain persisted quiz answers and explicit session/cumulative accuracy values derived from that history."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-quiz-accuracy-record"
+    acceptedObservationSchemaRefs: []
   - id: "full-quiz-evidence-closure"
     checkKind: "semantic_review"
     instruction: "Cross-validate artifact, workspace snapshot, deterministic test evidence, and browser evidence for consistent persisted-answer and accuracy outcomes."
-    allowedEvidenceKinds:
-      - "artifact-ref"
-      - "command-output"
-      - "screenshot"
-      - "test-result"
-      - "url"
-      - "workspace-snapshot"
+    acceptedArtifactContractRefs:
+      - "artifact.vocabulary-quiz-accuracy-record"
+    acceptedObservationSchemaRefs: []
 independencePolicy: "independent"
 resultSchemaRef: "southstar.requirement_evaluator_result.v2"
 failureClassifications:
